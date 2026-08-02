@@ -28,6 +28,21 @@ jobs:
           npm install
           npm run build --if-present
 
+      - name: Set up Function App Python version
+        uses: actions/setup-python@v6
+        with:
+          # Match the legacy Linux Consumption runtime; it cannot be upgraded in place.
+          python-version: '3.9'
+          cache: 'pip'
+          cache-dependency-path: api/requirements.txt
+
+      - name: Build API dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            --target=api/.python_packages/lib/site-packages \
+            -r api/requirements.txt
+
       - name: Upload frontend artifact
         uses: actions/upload-artifact@v4
         with:
@@ -39,6 +54,7 @@ jobs:
         with:
           name: api
           path: api
+          include-hidden-files: true
 
   deploy-frontend:
     runs-on: ubuntu-latest
@@ -142,5 +158,5 @@ jobs:
           package: ./api
           publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}
           respect-funcignore: true
-          scm-do-build-during-deployment: true
-          enable-oryx-build: true
+          scm-do-build-during-deployment: false
+          enable-oryx-build: false
