@@ -29,21 +29,12 @@ def registry():
             name = (item.get("knownName") or {}).get("en")
             if not name or "orgName" in item:
                 continue
-            awards = []
-            for prize in item.get("nobelPrizes", []):
-                facts = next((link.get("href") for link in prize.get("links", [])
-                              if "laureate facts" in link.get("class", [])), "")
-                url = facts or f"https://www.nobelprize.org/laureate/{ident}"
-                if urlparse(url).netloc != "www.nobelprize.org" or urlparse(url).scheme != "https":
-                    raise ValueError(f"Unexpected source link for {ident}")
-                awards.append({
-                    "year": int(prize["awardYear"]),
-                    "field": prize["category"]["en"],
-                    "portion": (prize.get("portion") or None),
-                    "source": url,
-                })
-            if awards:
-                records.append({"id": ident, "name": name, "awards": sorted(awards, key=lambda value: (value["year"], value["field"]))})
+            profile = next((link.get("href") for link in item.get("links", [])
+                            if "laureate facts" in link.get("class", [])), None)
+            url = profile or f"https://www.nobelprize.org/laureate/{ident}"
+            if urlparse(url).netloc != "www.nobelprize.org" or urlparse(url).scheme != "https":
+                raise ValueError(f"Unexpected source link for {ident}")
+            records.append({"id": ident, "name": name, "source": url})
         offset += len(batch)
     if offset != expected:
         raise ValueError("Did not reconcile upstream total.")
@@ -58,5 +49,4 @@ if __name__ == "__main__":
     temp = args.output.with_suffix(".tmp")
     temp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     temp.replace(args.output)
-    print(f'{len(payload["people"])} people of {payload["registryEntries"]} entries; '
-          f'{sum(len(row["awards"]) for row in payload["people"])} award records.')
+    print(f'{len(payload["people"])} people of {payload["registryEntries"]} entries.')

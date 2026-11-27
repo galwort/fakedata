@@ -4,7 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { colorFor } from '../../shared/palette';
 import { FooterComponent } from '../../shared/footer.component';
-import { Person, Rating, Review, REVIEWS, RUBRICS, loadRegistry } from './people-data';
+import { Person, Review, REVIEWS, RUBRICS, loadRegistry, valueFor } from './people-data';
 
 @Component({
   selector: 'app-person',
@@ -16,7 +16,7 @@ import { Person, Rating, Review, REVIEWS, RUBRICS, loadRegistry } from './people
 export class PersonPage implements OnInit {
   person?: Person;
   review?: Review;
-  scores: { label: string; level: Rating['level'] }[] = [];
+  skills: { label: string; score: string }[] = [];
   color = '';
   loaded = false;
   failed = false;
@@ -27,14 +27,15 @@ export class PersonPage implements OnInit {
     try {
       const id = this.current.snapshot.paramMap.get('id');
       const registry = await loadRegistry();
-      this.person = registry.people.find((candidate) => candidate.id === id);
-      if (this.person) {
-        this.color = colorFor(this.person.id);
-        this.review = REVIEWS[this.person.id];
-        for (const [key, label] of RUBRICS) {
-          const rating = this.review?.ratings[key];
-          if (rating) this.scores.push({ label, level: rating.level });
-        }
+      const person = registry.people.find((candidate) => candidate.id === id);
+      if (person) {
+        this.person = person;
+        this.color = colorFor(person.id);
+        this.review = REVIEWS[person.id];
+        this.skills = RUBRICS.map(([key, label]) => {
+          const score = valueFor(person, key);
+          return { label, score: score === null ? '' : String(score) };
+        });
       }
     } catch {
       this.failed = true;

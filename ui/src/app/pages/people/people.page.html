@@ -26,37 +26,17 @@
           <th scope="col" (click)="sortBy('name')">
             Person <span class="arrow">{{ arrowFor('name') }}</span>
           </th>
-          <th scope="col" (click)="sortBy('firstYear')">
-            First award <span class="arrow">{{ arrowFor('firstYear') }}</span>
-          </th>
-          <th scope="col" (click)="sortBy('latestYear')">
-            Latest award <span class="arrow">{{ arrowFor('latestYear') }}</span>
-          </th>
-          <th scope="col" class="num" (click)="sortBy('awardCount')">
-            Awards <span class="arrow">{{ arrowFor('awardCount') }}</span>
-          </th>
-          <th scope="col" class="num" (click)="sortBy('charisma')">
-            Charisma <span class="arrow">{{ arrowFor('charisma') }}</span>
-          </th>
-          <th scope="col" class="num" (click)="sortBy('fieldCount')">
-            Fields <span class="arrow">{{ arrowFor('fieldCount') }}</span>
-          </th>
-          <th scope="col" class="num" (click)="sortBy('humor')">
-            Humor <span class="arrow">{{ arrowFor('humor') }}</span>
+          <th scope="col" class="num" *ngFor="let column of columns" (click)="sortBy(column[0])">
+            {{ column[1] }} <span class="arrow">{{ arrowFor(column[0]) }}</span>
           </th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let person of view; trackBy: trackId" (click)="open(person.id)">
+        <tr *ngFor="let row of view; trackBy: trackId" (click)="open(row.person.id)">
           <td class="name">
-            <span class="dot" [style.background]="person.color"></span><a [routerLink]="['/people', person.id]" (click)="$event.stopPropagation()">{{ person.name }}</a>
+            <span class="dot" [style.background]="row.color"></span><a [routerLink]="['/people', row.person.id]" (click)="$event.stopPropagation()">{{ row.person.name }}</a>
           </td>
-          <td class="mono">{{ person.firstYear ?? '—' }}</td>
-          <td class="mono">{{ person.latestYear ?? '—' }}</td>
-          <td class="mono num">{{ person.awardCount ?? '—' }}</td>
-          <td class="mono num">{{ displayScore(person.charisma) }}</td>
-          <td class="mono num">{{ person.fieldCount ?? '—' }}</td>
-          <td class="mono num">{{ displayScore(person.humor) }}</td>
+          <td class="mono num" *ngFor="let column of columns">{{ score(row, column[0]) }}</td>
         </tr>
       </tbody>
     </table>
@@ -65,5 +45,5 @@
   </div>
   <p class="fd-page empty" *ngIf="failed" role="status">Could not load people.</p>
 
-  <fd-footer *ngIf="loaded" line="Award records: Nobel Prize API. Speech ratings: AI estimates of public work. Dashes are unrated."></fd-footer>
+  <fd-footer *ngIf="loaded" line="Skill scores: 1–100 based on public work. Blank means unrated."></fd-footer>
 </ion-content>

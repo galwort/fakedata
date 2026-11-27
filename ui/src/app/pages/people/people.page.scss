@@ -2,3 +2,14 @@
 
 .name { text-transform: none; }
 .name a { text-decoration: none; }
+
+@media (max-width: 600px) {
+  table { table-layout: fixed; }
+  th, td { padding-inline: .3rem; overflow-wrap: anywhere; }
+  th { letter-spacing: .07em; white-space: normal; }
+  th:nth-child(1) { width: 34%; }
+  th:nth-child(4) { width: 29%; }
+  th:nth-child(5) { width: 23%; }
+  th:nth-child(7) { width: 14%; }
+  .arrow:empty { display: none; }
+}

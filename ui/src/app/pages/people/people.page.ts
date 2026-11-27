@@ -5,40 +5,21 @@ import { Router, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { FooterComponent } from '../../shared/footer.component';
 import { colorFor } from '../../shared/palette';
-import { Person, loadRegistry, valueFor } from './people-data';
+import { Person, RubricKey, loadRegistry, valueFor } from './people-data';
 
-type SortField = 'name' | 'firstYear' | 'latestYear' | 'awardCount' | 'charisma' | 'fieldCount' | 'humor';
-
-interface PersonRow {
-  id: string;
-  name: string;
-  searchName: string;
-  color: string;
-  firstYear: number | null;
-  latestYear: number | null;
-  awardCount: number | null;
-  charisma: number | null;
-  fieldCount: number | null;
-  humor: number | null;
-}
+const COLUMNS: ReadonlyArray<readonly [RubricKey, string]> = [
+  ['reasoning', 'Reasoning'],
+  ['clarity', 'Clarity'],
+  ['storytelling', 'Storytelling'],
+  ['charisma', 'Charisma'],
+  ['imagery', 'Imagery'],
+  ['humor', 'Humor'],
+];
+type SortField = 'name' | RubricKey;
+interface PersonRow { person: Person; searchName: string; color: string; }
 
 function normalize(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-}
-
-function rowFor(person: Person): PersonRow {
-  return {
-    id: person.id,
-    name: person.name,
-    searchName: normalize(person.name),
-    color: colorFor(person.id),
-    firstYear: valueFor(person, 'firstYear'),
-    latestYear: valueFor(person, 'latestYear'),
-    awardCount: valueFor(person, 'awardCount'),
-    charisma: valueFor(person, 'charisma'),
-    fieldCount: valueFor(person, 'fieldCount'),
-    humor: valueFor(person, 'humor'),
-  };
 }
 
 @Component({
@@ -49,6 +30,7 @@ function rowFor(person: Person): PersonRow {
   styleUrls: ['./people.page.scss'],
 })
 export class PeoplePage implements OnInit {
+  readonly columns = COLUMNS;
   people: PersonRow[] = [];
   view: PersonRow[] = [];
   searchQuery = '';
@@ -62,7 +44,9 @@ export class PeoplePage implements OnInit {
   async ngOnInit() {
     try {
       const registry = await loadRegistry();
-      this.people = registry.people.map(rowFor);
+      this.people = registry.people.map(person => ({
+        person, searchName: normalize(person.name), color: colorFor(person.id),
+      }));
       this.applySort();
       this.loaded = true;
     } catch {
@@ -84,11 +68,12 @@ export class PeoplePage implements OnInit {
     const dir = this.sortAsc ? 1 : -1;
     const field = this.sortField;
     this.people = [...this.people].sort((a, b) => {
-      const av = a[field];
-      const bv = b[field];
-      if (av === null || bv === null) return av === bv ? a.name.localeCompare(b.name) : av === null ? 1 : -1;
-      if (typeof av === 'string' && typeof bv === 'string') return av.localeCompare(bv) * dir;
-      return ((av as number) - (bv as number)) * dir || a.name.localeCompare(b.name);
+      const alpha = a.person.name.localeCompare(b.person.name);
+      if (field === 'name') return alpha * dir;
+      const av = valueFor(a.person, field);
+      const bv = valueFor(b.person, field);
+      if (av === null || bv === null) return av === bv ? alpha : av === null ? 1 : -1;
+      return (av - bv) * dir || alpha;
     });
     this.updateView();
   }
@@ -102,11 +87,12 @@ export class PeoplePage implements OnInit {
     return this.sortField === field ? this.sortAsc ? '▲' : '▼' : '';
   }
 
-  displayScore(value: number | null): string {
-    return value === null ? '—' : value + '/5';
+  score(row: PersonRow, key: RubricKey): string {
+    const score = valueFor(row.person, key);
+    return score === null ? '' : String(score);
   }
 
   open(id: string) { this.router.navigate(['/people', id]); }
 
-  trackId(_: number, person: PersonRow): string { return person.id; }
+  trackId(_: number, row: PersonRow): string { return row.person.id; }
 }

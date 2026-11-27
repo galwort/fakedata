@@ -6,20 +6,19 @@ The first phase of our project focuses on generating relevance scores for a wide
 
 ## People archive
 
-The People section is separate from topic generation. It combines a snapshot of
-public award records (currently Nobel Prize recipients) and a small set of
-clearly labeled AI readings of primary-source public speeches. The ratings
-apply to the linked speech, not an inferred personality or a person's private
-life. Missing ratings remain missing rather than being assigned zero, and all
-of the pilot estimates have limited evidence (a single work). The cohort is
-not representative.
+The People archive defines 55 observable skills across seven groups. Scores
+are on a 1–100 scale and must come from direct model API responses based on
+specific public work. They describe demonstrated skills in the selected work,
+not inherent traits, private character or compatibility. Blank means unrated.
+The initial roster is a cohort, not a representative population.
 
-Refresh the public award snapshot without an API key:
+Refresh the public identity snapshot without an API key:
 
 ```sh
 python3 tools/fetch_people.py ui/src/assets/people/registry.json
 ```
 
 Source: the [Nobel Prize API](https://www.nobelprize.org/about/developer-zone-2/)
-(CC0). Only the award recipients' public names, award fields, years, fractions,
-and primary-source links are retained; organization rows are excluded.
+(CC0). Only public names, stable IDs and profile links are retained. The scoring
+contract uses the versioned `RUBRICS` tuple array in `people-data.ts`, ordered
+as [ID, label, observable behavior, domain].
