@@ -132,6 +132,8 @@ jobs:
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_FEEC4714E9DD4685B9AF7BBEFF40F87F }}
 
   deploy-api:
+    # A frontend-only push must not replace the separately managed Function App.
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[frontend-only]') }}
     runs-on: ubuntu-latest
     needs: build
     environment:

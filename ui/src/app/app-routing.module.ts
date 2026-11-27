@@ -22,6 +22,14 @@ const routes: Routes = [
     loadChildren: () => import('./pages/about/about.module').then( m => m.AboutPageModule)
   },
   {
+    path: 'people/:id',
+    loadComponent: () => import('./pages/people/person.page').then(m => m.PersonPage),
+  },
+  {
+    path: 'people',
+    loadComponent: () => import('./pages/people/people.page').then(m => m.PeoplePage),
+  },
+  {
     path: 'topics',
     loadChildren: () => import('./pages/topics/topics.module').then( m => m.TopicsPageModule)
   },

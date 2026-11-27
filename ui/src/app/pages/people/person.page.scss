@@ -1,0 +1,7 @@
+@use '../on/on.page';
+
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+th, td { text-align: left; padding: .55rem 0; border-bottom: 1px solid var(--fd-rule); }
+th, .num { font-family: var(--fd-mono); color: var(--fd-gray); }
+th { font-size: .6875rem; text-transform: uppercase; letter-spacing: .14em; }
+.num { text-align: right; }
