@@ -15,8 +15,17 @@ class CleanupError(RuntimeError):
     pass
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key.")
+        result[key] = value
+    return result
+
+
 def load_manifest(raw):
-    obj = json.loads(raw)
+    obj = json.loads(raw, object_pairs_hook=unique_object)
     if not isinstance(obj, dict) or set(obj) != {"delete", "keep"}:
         raise ValueError("Expected exactly delete and keep arrays.")
     for values in obj.values():

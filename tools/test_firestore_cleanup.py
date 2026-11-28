@@ -99,6 +99,19 @@ class CleanupTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_manifest(json.dumps({"delete": bad, "keep": ["topics/keep"]}))
 
+    def test_raw_manifest_rejects_repeated_role_key(self):
+        raw = '{"delete":["topics/remove"],"keep":["topics/first"],"keep":["topics/keep"]}'
+        with self.assertRaisesRegex(ValueError, "Duplicate JSON object key"):
+            load_manifest(raw)
+
+    def test_failed_readback_never_retries_the_commit(self):
+        digest = execute(self.session, self.manifest)["plan_sha256"]
+        self.session.posts.clear()
+        self.session.mode = "unverifiable"
+        with self.assertRaisesRegex(RuntimeError, "Commit outcome unknown"):
+            execute(self.session, self.manifest, digest)
+        self.assertEqual(sum(u.endswith(":commit") for u, _ in self.session.posts), 1)
+
     def test_absent_targets_not_resubmitted(self):
         del self.session.state["topics/remove"]
         digest = execute(self.session, self.manifest)["plan_sha256"]
