@@ -5,7 +5,8 @@ import { Router, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { FooterComponent } from '../../shared/footer.component';
 import { colorFor } from '../../shared/palette';
-import { Person, RubricKey, loadRegistry, valueFor } from './people-data';
+import { Person, RubricKey, loadRegistry } from './people-data';
+import { Provider, PROVIDERS, Run, RUNS, ScoreArchive, loadScores, valueFor } from './people-scores';
 
 const COLUMNS: ReadonlyArray<readonly [RubricKey, string]> = [
   ['reasoning', 'Reasoning'],
@@ -31,6 +32,11 @@ function normalize(value: string): string {
 })
 export class PeoplePage implements OnInit {
   readonly columns = COLUMNS;
+  readonly providers = PROVIDERS;
+  readonly runs = RUNS;
+  scores?: ScoreArchive;
+  provider: Provider = 'openai';
+  run: Run = 1;
   people: PersonRow[] = [];
   view: PersonRow[] = [];
   searchQuery = '';
@@ -43,7 +49,8 @@ export class PeoplePage implements OnInit {
 
   async ngOnInit() {
     try {
-      const registry = await loadRegistry();
+      const [registry, scores] = await Promise.all([loadRegistry(), loadScores().catch(() => undefined)]);
+      this.scores = scores;
       this.people = registry.people.map(person => ({
         person, searchName: normalize(person.name), color: colorFor(person.id),
       }));
@@ -64,15 +71,16 @@ export class PeoplePage implements OnInit {
     this.applySort();
   }
 
-  private applySort() {
+  applySort() {
     const dir = this.sortAsc ? 1 : -1;
     const field = this.sortField;
     this.people = [...this.people].sort((a, b) => {
       const alpha = a.person.name.localeCompare(b.person.name);
       if (field === 'name') return alpha * dir;
-      const av = valueFor(a.person, field);
-      const bv = valueFor(b.person, field);
-      if (av === null || bv === null) return av === bv ? alpha : av === null ? 1 : -1;
+      const av = this.score(a, field);
+      const bv = this.score(b, field);
+      if (typeof av !== 'number') return typeof bv !== 'number' ? alpha : 1;
+      if (typeof bv !== 'number') return -1;
       return (av - bv) * dir || alpha;
     });
     this.updateView();
@@ -87,9 +95,13 @@ export class PeoplePage implements OnInit {
     return this.sortField === field ? this.sortAsc ? '▲' : '▼' : '';
   }
 
-  score(row: PersonRow, key: RubricKey): string {
-    const score = valueFor(row.person, key);
-    return score === null ? '' : String(score);
+  score(row: PersonRow, key: RubricKey) {
+    return valueFor(this.scores, row.person.id, this.provider, this.run, key);
+  }
+
+  display(row: PersonRow, key: RubricKey) {
+    const value = this.score(row, key);
+    return value === null ? '—' : value;
   }
 
   open(id: string) { this.router.navigate(['/people', id]); }

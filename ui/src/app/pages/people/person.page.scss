@@ -1,7 +1,30 @@
-@use '../on/on.page';
+.story { padding-top: 3.5rem; }
+.headline { font-size: clamp(2.25rem, 5vw, 3.5rem); max-width: 16em; overflow-wrap: anywhere; }
+.chart-card { margin-top: 2.5rem; border: 1px solid var(--fd-rule); padding: 1.5rem 1.75rem 1.25rem; }
+.chart-title { margin: 0; font-size: 1.25rem; font-weight: 800; }
+.chart-sub { margin: .35rem 0 0; color: var(--fd-gray); font-size: .9375rem; line-height: 1.5; }
+.source { margin: 1.25rem 0 0; font: .6875rem var(--fd-mono); letter-spacing: .12em; text-transform: uppercase; }
+table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; margin-top: 1rem; }
+thead { position: sticky; top: 0; z-index: 1; background: var(--fd-paper); }
+th, td { text-align: center; padding: .75rem 0; border-bottom: 1px solid var(--fd-rule); }
+thead th { border-bottom: 2px solid var(--fd-ink); vertical-align: bottom; }
+.skill { text-align: left; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+td, thead th + th { border-left: 1px solid var(--fd-rule); }
+.triplet { display: grid; grid-template-columns: repeat(3, 1fr); font: .875rem var(--fd-mono); }
+.model { display: block; font: .75rem var(--fd-mono); overflow-wrap: anywhere; padding: .35rem .25rem .6rem; }
+.model, .blank, th .triplet { color: var(--fd-gray); }
+th .triplet { font-size: .6875rem; }
+tbody tr:hover { background: var(--fd-paper-soft); }
 
-table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-th, td { text-align: left; padding: .55rem 0; border-bottom: 1px solid var(--fd-rule); }
-th, .num { font-family: var(--fd-mono); color: var(--fd-gray); }
-th { font-size: .6875rem; text-transform: uppercase; letter-spacing: .14em; }
-.num { text-align: right; }
+@media (max-width: 760px) {
+  .chart-card { margin-top: 1.5rem; border: 0; padding: 0; }
+  table, thead, tbody { display: block; }
+  tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  thead .skill { display: none; }
+  .skill { grid-column: 1 / -1; border-bottom: none; padding-bottom: 0; }
+  td:first-of-type, thead th:nth-child(2) { border-left: none; }
+  thead th { display: flex; flex-direction: column; justify-content: space-between; font-size: .875rem; }
+  .model, th .triplet { font-size: .625rem; }
+  .triplet { font-size: .75rem; }
+  td { padding: .5rem 0; }
+}

@@ -76,21 +76,6 @@ export type RubricKey = typeof RUBRICS[number][0];
 export const SCORE_MIN = 1;
 export const SCORE_MAX = 100;
 
-export type Rating = { score: number; why: string };
-export interface Review {
-  model: string;
-  source: string;
-  ratings: Partial<Record<RubricKey, Rating>>;
-}
-
-// No current ratings: only verified direct model API outputs may be imported.
-export const REVIEWS: Readonly<Partial<Record<string, Review>>> = {};
-
-export function valueFor(person: Person, key: RubricKey): number | null {
-  const score = REVIEWS[person.id]?.ratings[key]?.score;
-  return typeof score === 'number' && Number.isInteger(score) && score >= SCORE_MIN && score <= SCORE_MAX ? score : null;
-}
-
 let pendingRegistry: Promise<Registry> | undefined;
 
 export function loadRegistry(): Promise<Registry> {

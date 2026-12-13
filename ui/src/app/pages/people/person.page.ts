@@ -4,7 +4,8 @@ import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { colorFor } from '../../shared/palette';
 import { FooterComponent } from '../../shared/footer.component';
-import { Person, Review, REVIEWS, RUBRICS, loadRegistry, valueFor } from './people-data';
+import { Person, RUBRICS, loadRegistry } from './people-data';
+import { PROVIDERS, RUNS, Score, ScoreArchive, loadScores, valueFor } from './people-scores';
 
 @Component({
   selector: 'app-person',
@@ -14,9 +15,11 @@ import { Person, Review, REVIEWS, RUBRICS, loadRegistry, valueFor } from './peop
   templateUrl: './person.page.html',
 })
 export class PersonPage implements OnInit {
+  readonly providers = PROVIDERS;
+  readonly runs = RUNS;
   person?: Person;
-  review?: Review;
-  skills: { label: string; score: string }[] = [];
+  scores?: ScoreArchive;
+  skills: { label: string; values: Score[][] }[] = [];
   color = '';
   loaded = false;
   failed = false;
@@ -26,16 +29,16 @@ export class PersonPage implements OnInit {
   async ngOnInit() {
     try {
       const id = this.current.snapshot.paramMap.get('id');
-      const registry = await loadRegistry();
-      const person = registry.people.find((candidate) => candidate.id === id);
+      const [registry, scores] = await Promise.all([loadRegistry(), loadScores().catch(() => undefined)]);
+      const person = registry.people.find(candidate => candidate.id === id);
       if (person) {
         this.person = person;
         this.color = colorFor(person.id);
-        this.review = REVIEWS[person.id];
-        this.skills = RUBRICS.map(([key, label]) => {
-          const score = valueFor(person, key);
-          return { label, score: score === null ? '' : String(score) };
-        });
+        this.scores = scores;
+        this.skills = RUBRICS.map(([key, label]) => ({
+          label,
+          values: PROVIDERS.map(provider => RUNS.map(run => valueFor(scores, person.id, provider.id, run, key))),
+        }));
       }
     } catch {
       this.failed = true;

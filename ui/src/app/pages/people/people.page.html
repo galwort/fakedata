@@ -2,48 +2,56 @@
   <div class="fd-page" *ngIf="loaded">
     <header class="page-head">
       <p class="fd-kicker">The Archive</p>
-      <h1 class="fd-headline headline">
-        {{ people.length | number }} people
-      </h1>
+      <h1 class="fd-headline headline">{{ people.length | number }} people</h1>
     </header>
-
     <div class="controls">
       <input
         type="search"
         aria-label="Search people"
         placeholder="Search people"
         [(ngModel)]="searchQuery"
-        (input)="updateView()"
+        (ngModelChange)="updateView()"
       />
-      <p class="result-count" *ngIf="searchQuery">
-        {{ view.length | number }} match{{ view.length === 1 ? '' : 'es' }}
-      </p>
+      <div class="choices" *ngIf="scores">
+        <select aria-label="Model" [(ngModel)]="provider" (ngModelChange)="applySort()">
+          <option *ngFor="let p of providers" [ngValue]="p.id">
+            {{ scores.models[p.id] || p.name }}
+          </option>
+        </select>
+        <select aria-label="Run" [(ngModel)]="run" (ngModelChange)="applySort()">
+          <option *ngFor="let n of runs" [ngValue]="n">Run {{ n }}</option>
+        </select>
+      </div>
     </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th scope="col" (click)="sortBy('name')">
-            Person <span class="arrow">{{ arrowFor('name') }}</span>
-          </th>
-          <th scope="col" class="num" *ngFor="let column of columns" (click)="sortBy(column[0])">
-            {{ column[1] }} <span class="arrow">{{ arrowFor(column[0]) }}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let row of view; trackBy: trackId" (click)="open(row.person.id)">
-          <td class="name">
-            <span class="dot" [style.background]="row.color"></span><a [routerLink]="['/people', row.person.id]" (click)="$event.stopPropagation()">{{ row.person.name }}</a>
-          </td>
-          <td class="mono num" *ngFor="let column of columns">{{ score(row, column[0]) }}</td>
-        </tr>
-      </tbody>
-    </table>
-
+    <p class="legend" role="status">
+      <span *ngIf="searchQuery">{{ view.length | number }} match{{ view.length === 1 ? '' : 'es' }} · </span>
+      {{ scores ? '1–100 · Dash = abstained · Blank = no published run' : 'Skill scores unavailable.' }}
+    </p>
+    <div class="results" role="region" aria-label="Scores by person" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" [attr.aria-sort]="sortField === 'name' ? sortAsc ? 'ascending' : 'descending' : null">
+              <button type="button" (click)="sortBy('name')">Person <span>{{ arrowFor('name') }}</span></button>
+            </th>
+            <th scope="col" class="num" *ngFor="let column of columns"
+                [attr.aria-sort]="sortField === column[0] ? sortAsc ? 'ascending' : 'descending' : null">
+              <button type="button" (click)="sortBy(column[0])">{{ column[1] }} <span>{{ arrowFor(column[0]) }}</span></button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of view; trackBy: trackId" (click)="open(row.person.id)">
+            <td class="name">
+              <span class="dot" [style.background]="row.color"></span><a [routerLink]="['/people', row.person.id]" (click)="$event.stopPropagation()">{{ row.person.name }}</a>
+            </td>
+            <td class="num" *ngFor="let column of columns">{{ display(row, column[0]) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p class="empty" *ngIf="!view.length">No people match your search.</p>
   </div>
   <p class="fd-page empty" *ngIf="failed" role="status">Could not load people.</p>
-
-  <fd-footer *ngIf="loaded" line="Skill scores: 1–100 based on public work. Blank means unrated."></fd-footer>
+  <fd-footer *ngIf="loaded" line="Skill scores reflect public work. Each column shows the selected model and run."></fd-footer>
 </ion-content>
