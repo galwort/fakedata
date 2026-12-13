@@ -1,4 +1,4 @@
-import { RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry } from './people-data';
+import { LEGACY_RUBRIC_VERSION, RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry } from './people-data';
 
 export const PROVIDERS = [
   { id: 'openai', name: 'OpenAI', model: 'gpt-6.2-astra' },
@@ -13,6 +13,9 @@ type ScoreSet = Readonly<Record<RubricKey, number | null>>;
 type Review = { model: string; runs: readonly (ScoreSet | null)[] };
 type PersonReviews = Partial<Record<Provider, Review>>;
 export interface ScoreArchive {
+  readonly numericOnly: boolean;
+  readonly providers: readonly (typeof PROVIDERS[number])[];
+  readonly pendingProviders: string;
   people: Readonly<Record<string, PersonReviews>>;
   models: Partial<Record<Provider, string>>;
 }
@@ -31,12 +34,12 @@ function validRun(value: unknown): value is ScoreSet | null {
   });
 }
 
-// Version 2 packs three run slots per model in rubric-key order. Each byte
-// is an actual 1–100 score, 0 for abstention, or 255 throughout a missing run.
+// Format 2 packs three runs per model in rubric-key order. Only the legacy
+// rubric allows 0 for abstention or 255 throughout a missing run.
 const traits = RUBRICS.map(([key]) => key).sort();
 const missingRun = String.fromCharCode(255).repeat(traits.length);
 
-function unpackRuns(encoded: unknown): Review['runs'] {
+function unpackRuns(encoded: unknown, numericOnly: boolean): Review['runs'] {
   const length = RUNS.length * traits.length;
   if (typeof encoded !== 'string' || encoded.length !== 4 * Math.ceil(length / 3)) {
     throw new Error('Invalid packed length');
@@ -45,11 +48,11 @@ function unpackRuns(encoded: unknown): Review['runs'] {
   if (bytes.length !== length) throw new Error('Truncated score data');
   return RUNS.map((_, index) => {
     const slot = bytes.slice(index * traits.length, (index + 1) * traits.length);
-    if (slot === missingRun) return null;
+    if (!numericOnly && slot === missingRun) return null;
     const run = {} as Record<RubricKey, number | null>;
     traits.forEach((key, i) => {
       const value = slot.charCodeAt(i);
-      if (value > SCORE_MAX) throw new Error('Invalid packed score');
+      if (value > SCORE_MAX || (numericOnly && value < SCORE_MIN)) throw new Error('Invalid packed score');
       run[key] = value === 0 ? null : value;
     });
     return run;
@@ -58,9 +61,16 @@ function unpackRuns(encoded: unknown): Review['runs'] {
 
 function unpackScores(data: Record<string, unknown>, registryIds?: readonly string[]): ScoreArchive {
   const rows = data['rows'];
-  const providers = PROVIDERS.map(p => [p.id, p.model]);
-  if (data['rubric'] !== RUBRIC_VERSION || JSON.stringify(data['traits']) !== JSON.stringify(traits)
-      || JSON.stringify(data['providers']) !== JSON.stringify(providers)
+  const numericOnly = data['rubric'] === RUBRIC_VERSION;
+  // Only a whole provider can be pending, never an individual person, run or skill.
+  const [openai, anthropic, google] = PROVIDERS;
+  const groups = numericOnly ? [[openai], [openai, anthropic], [openai, google], PROVIDERS] : [PROVIDERS];
+  const header = JSON.stringify(data['providers']);
+  const providers = groups.find(group => JSON.stringify(group.map(p => [p.id, p.model])) === header);
+  if ((!numericOnly && data['rubric'] !== LEGACY_RUBRIC_VERSION)
+      || (numericOnly && registryIds?.length !== 1000)
+      || JSON.stringify(data['traits']) !== JSON.stringify(traits)
+      || !providers
       || !Array.isArray(rows) || !registryIds || rows.length !== registryIds.length) {
     throw new Error('Incompatible score archive');
   }
@@ -68,25 +78,26 @@ function unpackScores(data: Record<string, unknown>, registryIds?: readonly stri
   const people: Record<string, PersonReviews> = {};
   const models: ScoreArchive['models'] = {};
   for (const row of rows) {
-    if (!Array.isArray(row) || row.length !== PROVIDERS.length + 1
+    if (!Array.isArray(row) || row.length !== providers.length + 1
         || typeof row[0] !== 'string' || !/^[1-9]\d*$/.test(row[0]) || !expected.delete(row[0])) {
       throw new Error('Duplicate or unknown score row');
     }
     const reviews: PersonReviews = {};
-    PROVIDERS.forEach(({ id, model }, index) => {
+    providers.forEach(({ id, model }, index) => {
       const encoded: unknown = row[index + 1];
-      if (encoded === null) return;
-      reviews[id] = { model, runs: unpackRuns(encoded) };
+      if (!numericOnly && encoded === null) return;
+      reviews[id] = { model, runs: unpackRuns(encoded, numericOnly) };
       models[id] = model;
     });
     people[row[0]] = reviews;
   }
-  return { people, models };
+  const pendingProviders = numericOnly ? PROVIDERS.filter(p => !models[p.id]).map(p => p.name).join(' and ') : '';
+  return { numericOnly, providers, pendingProviders, people, models };
 }
 
 export function parseScores(data: unknown, registryIds?: readonly string[]): ScoreArchive {
   if (isRecord(data) && data['version'] === 2) return unpackScores(data, registryIds);
-  if (!isRecord(data) || data['version'] !== 1 || data['rubric'] !== RUBRIC_VERSION || !isRecord(data['people'])) {
+  if (!isRecord(data) || data['version'] !== 1 || data['rubric'] !== LEGACY_RUBRIC_VERSION || !isRecord(data['people'])) {
     throw new Error('Unsupported score archive');
   }
   const people: Record<string, PersonReviews> = {};
@@ -110,7 +121,7 @@ export function parseScores(data: unknown, registryIds?: readonly string[]): Sco
     }
     people[id] = reviews;
   }
-  return { people, models };
+  return { numericOnly: false, providers: PROVIDERS, pendingProviders: '', people, models };
 }
 
 export function valueFor(

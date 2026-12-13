@@ -19,7 +19,7 @@ tbody tr:hover { background: var(--fd-paper-soft); }
 @media (max-width: 760px) {
   .chart-card { margin-top: 1.5rem; border: 0; padding: 0; }
   table, thead, tbody { display: block; }
-  tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  tr { display: grid; grid-template-columns: repeat(var(--providers), minmax(0, 1fr)); }
   thead .skill { display: none; }
   .skill { grid-column: 1 / -1; border-bottom: none; padding-bottom: 0; }
   td:first-of-type, thead th:nth-child(2) { border-left: none; }

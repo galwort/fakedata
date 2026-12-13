@@ -11,7 +11,8 @@ export interface Registry {
   people: Person[];
 }
 
-export const RUBRIC_VERSION = 'public-work-skills-v2';
+export const LEGACY_RUBRIC_VERSION = 'public-work-skills-v2';
+export const RUBRIC_VERSION = 'public-work-skills-v3';
 
 // The tuple order is stable: key, display label, observable behavior, domain.
 export const RUBRICS = [

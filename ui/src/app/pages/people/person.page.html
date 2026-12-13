@@ -9,12 +9,17 @@
     <section class="chart-card">
       <h2 class="chart-title">Skills</h2>
       <ng-container *ngIf="scores as archive; else unavailable">
-        <p class="chart-sub">Scores range from 1 to 100 based on public work. A dash means the model abstained. A blank means no published run.</p>
-        <table aria-label="Skill scores by model and run">
+        <p class="chart-sub">
+          {{ archive.numericOnly
+            ? 'AI models estimate each skill from 1 to 100 based on public work. Estimates are less certain for skills with little evidence.'
+            : 'Scores range from 1 to 100 based on public work. A dash means the model abstained. A blank means no published run.' }}
+          <strong *ngIf="archive.pendingProviders">{{ archive.pendingProviders }} scores are pending.</strong>
+        </p>
+        <table aria-label="Skill scores by model and run" [style.--providers]="archive.providers.length">
           <thead>
             <tr>
               <th scope="col" class="skill">Skill</th>
-              <th scope="col" *ngFor="let provider of providers">
+              <th scope="col" *ngFor="let provider of archive.providers">
                 {{ provider.name }}
                 <span class="model">{{ archive.models[provider.id] || 'No published runs' }}</span>
                 <span class="triplet"><span *ngFor="let run of runs">Run {{ run }}</span></span>
@@ -41,5 +46,5 @@
     </section>
   </article>
   <p class="fd-page" role="status" *ngIf="loaded && !person">{{ failed ? 'Could not load this person.' : 'Person not found.' }}</p>
-  <fd-footer *ngIf="loaded" line="Skill scores reflect public work. Each model runs three times."></fd-footer>
+  <fd-footer *ngIf="loaded" line="Each run shows a separate AI estimate."></fd-footer>
 </ion-content>

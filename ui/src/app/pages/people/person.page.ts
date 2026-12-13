@@ -5,7 +5,7 @@ import { IonicModule } from '@ionic/angular';
 import { colorFor } from '../../shared/palette';
 import { FooterComponent } from '../../shared/footer.component';
 import { Person, RUBRICS, loadRegistry } from './people-data';
-import { PROVIDERS, RUNS, Score, ScoreArchive, loadScores, valueFor } from './people-scores';
+import { RUNS, Score, ScoreArchive, loadScores, valueFor } from './people-scores';
 
 @Component({
   selector: 'app-person',
@@ -15,7 +15,6 @@ import { PROVIDERS, RUNS, Score, ScoreArchive, loadScores, valueFor } from './pe
   templateUrl: './person.page.html',
 })
 export class PersonPage implements OnInit {
-  readonly providers = PROVIDERS;
   readonly runs = RUNS;
   person?: Person;
   scores?: ScoreArchive;
@@ -37,7 +36,7 @@ export class PersonPage implements OnInit {
         this.scores = scores;
         this.skills = RUBRICS.map(([key, label]) => ({
           label,
-          values: PROVIDERS.map(provider => RUNS.map(run => valueFor(scores, person.id, provider.id, run, key))),
+          values: scores?.providers.map(provider => RUNS.map(run => valueFor(scores, person.id, provider.id, run, key))) ?? [],
         }));
       }
     } catch {

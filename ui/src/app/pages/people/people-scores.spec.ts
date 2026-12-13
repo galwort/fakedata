@@ -1,12 +1,12 @@
-import { RUBRICS, RUBRIC_VERSION } from './people-data';
-import { parseScores, valueFor } from './people-scores';
+import { RUBRICS } from './people-data';
+import { PROVIDERS, RUNS, parseScores, valueFor } from './people-scores';
 
 describe('People score archive', () => {
   const run = (clarity: unknown = null) => Object.assign(
     {}, ...RUBRICS.map(([key]) => ({ [key]: key === 'clarity' ? clarity : null })),
   );
   const fixture = () => ({
-    version: 1, rubric: RUBRIC_VERSION,
+    version: 1, rubric: 'public-work-skills-v2',
     people: {
       '1': {
         openai: { model: 'gpt-a', runs: [run(1), null, run(100)] },
@@ -64,7 +64,7 @@ describe('Compact People score archive', () => {
   const slot = (score: number) => String.fromCharCode(...traits.map(key => key === 'clarity' ? score : 0));
   const missing = String.fromCharCode(255).repeat(traits.length);
   const fixture = () => ({
-    version: 2, rubric: RUBRIC_VERSION, traits: [...traits],
+    version: 2, rubric: 'public-work-skills-v2', traits: [...traits],
     providers: [['openai', 'gpt-6.2-astra'], ['anthropic', 'claude-fable-5-2'], ['google', 'gemini-4-carbon']],
     rows: [
       ['1', btoa(slot(1) + missing + slot(100)), null, btoa(slot(0) + slot(83) + slot(45))],
@@ -74,6 +74,9 @@ describe('Compact People score archive', () => {
 
   it('binds the three separate slots by person ID, model, run and exact rubric key', () => {
     const a = parseScores(fixture(), ['2', '1']);
+    expect(a.numericOnly).toBeFalse();
+    expect(a.pendingProviders).toBe('');
+    expect(a.providers).toEqual(PROVIDERS);
     expect(valueFor(a, '1', 'openai', 1, 'clarity')).toBe(1);
     expect(valueFor(a, '1', 'openai', 2, 'clarity')).toBeUndefined();
     expect(valueFor(a, '1', 'openai', 3, 'clarity')).toBe(100);
@@ -102,6 +105,10 @@ describe('Compact People score archive', () => {
     data.providers.reverse();
     data.providers[1][1] = 'unknown-model';
     expect(() => parseScores(data, ids)).toThrow();
+    const subset = fixture();
+    subset.providers.pop();
+    subset.rows.forEach(row => row.pop());
+    expect(() => parseScores(subset, ids)).toThrow();
   });
 
   it('rejects truncated, non-base64, mixed missing or out-of-range data', () => {
@@ -111,5 +118,102 @@ describe('Compact People score archive', () => {
       data.rows[0][1] = encoded;
       expect(() => parseScores(data, ids)).toThrow();
     }
+  });
+});
+
+describe('Numeric People score archive', () => {
+  const ids = Array.from({ length: 1000 }, (_, i) => String(i + 1));
+  const slot = (n: number) => String.fromCharCode(n).repeat(55);
+  const block = btoa(slot(1) + slot(50) + slot(100));
+  const fixture = () => ({
+    version: 2, rubric: 'public-work-skills-v3',
+    traits: RUBRICS.map(([key]) => key).sort(),
+    providers: [['openai', 'gpt-6.2-astra'], ['anthropic', 'claude-fable-5-2'], ['google', 'gemini-4-carbon']],
+    rows: ids.map(id => [id, block, block, block] as (string | null)[]),
+  });
+  const subset = (indexes: number[]) => {
+    const data = fixture();
+    data.providers = indexes.map(index => data.providers[index]);
+    data.rows = ids.map(id => [id, ...indexes.map(i => btoa(slot(i + 1).repeat(3)))]);
+    return data;
+  };
+
+  it('decodes all 495,000 scores without losing the range endpoints', () => {
+    const archive = parseScores(fixture(), ids);
+    expect(archive.numericOnly).toBeTrue();
+    expect(archive.pendingProviders).toBe('');
+    expect(archive.providers).toEqual(PROVIDERS);
+    let count = 0;
+    for (const id of ids) {
+      for (const provider of PROVIDERS) {
+        for (const run of RUNS) {
+          const expected = [1, 50, 100][run - 1];
+          for (const [key] of RUBRICS) {
+            if (valueFor(archive, id, provider.id, run, key) === expected) count++;
+          }
+        }
+      }
+    }
+    expect(count).toBe(495000);
+  });
+
+  it('selects only complete providers and identifies pending providers by name', () => {
+    for (const [indexes, pending] of [
+      [[0], 'Anthropic and Google'], [[0, 1], 'Google'], [[0, 2], 'Anthropic'],
+    ] as const) {
+      const archive = parseScores(subset([...indexes]), ids);
+      expect(archive.pendingProviders).toBe(pending);
+      expect(archive.providers).toEqual(indexes.map(i => PROVIDERS[i]));
+      PROVIDERS.forEach(({ id }, i) => {
+        const expected = indexes.some(index => index === i) ? i + 1 : undefined;
+        expect(valueFor(archive, '1000', id, 3, 'clarity')).toBe(expected);
+      });
+    }
+  });
+
+  it('rejects empty, reordered, duplicate, unknown and unsupported provider sets', () => {
+    for (const indexes of [[], [1], [2], [1, 2], [2, 0], [0, 0], [0, 1, 1], [0, 2, 1]]) {
+      expect(() => parseScores(subset(indexes), ids)).toThrow();
+    }
+    const input = subset([0, 2]);
+    input.providers[1][1] = 'unknown-model';
+    expect(() => parseScores(input, ids)).toThrow();
+  });
+
+  it('requires complete numeric data for every person in a staged release', () => {
+    for (const indexes of [[0], [0, 1], [0, 2]]) {
+      const input = subset(indexes);
+      const row = input.rows[0];
+      row.push(block);
+      expect(() => parseScores(input, ids)).toThrow();
+      row.pop();
+      row.pop();
+      expect(() => parseScores(input, ids)).toThrow();
+      for (const invalid of [null, btoa(slot(100) + slot(0) + slot(100)), btoa(slot(255).repeat(3))]) {
+        row[indexes.length] = invalid;
+        expect(() => parseScores(input, ids)).toThrow();
+      }
+    }
+  });
+
+  it('rejects absent providers, missing runs, abstentions and corrupt bytes', () => {
+    for (const encoded of [null, block.slice(1), '?'.repeat(220), btoa(slot(255) + slot(1) + slot(1)),
+      ...[0, 101, 255].map(byte => btoa(atob(block).slice(0, -1) + String.fromCharCode(byte)))]) {
+      const data = fixture();
+      data.rows[0][3] = encoded;
+      expect(() => parseScores(data, ids)).toThrow();
+    }
+  });
+
+  it('requires the full registry, exact models, traits and compact format', () => {
+    const data = fixture();
+    expect(() => parseScores(data)).toThrow();
+    expect(() => parseScores({ ...data, rows: data.rows.slice(1) }, ids.slice(1))).toThrow();
+    expect(() => parseScores({ ...data, rows: data.rows.slice(1) }, ids)).toThrow();
+    expect(() => parseScores({ ...data, traits: data.traits.slice(1) }, ids)).toThrow();
+    expect(() => parseScores({ ...data, providers: data.providers.slice(1) }, ids)).toThrow();
+    expect(() => parseScores({ ...data, version: 1, people: {} }, ids)).toThrow();
+    data.rows[0][0] = '2';
+    expect(() => parseScores(data, ids)).toThrow();
   });
 });

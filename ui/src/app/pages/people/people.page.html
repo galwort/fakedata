@@ -14,7 +14,7 @@
       />
       <div class="choices" *ngIf="scores">
         <select aria-label="Model" [(ngModel)]="provider" (ngModelChange)="applySort()">
-          <option *ngFor="let p of providers" [ngValue]="p.id">
+          <option *ngFor="let p of scores.providers" [ngValue]="p.id">
             {{ scores.models[p.id] || p.name }}
           </option>
         </select>
@@ -25,7 +25,13 @@
     </div>
     <p class="legend" role="status">
       <span *ngIf="searchQuery">{{ view.length | number }} match{{ view.length === 1 ? '' : 'es' }} · </span>
-      {{ scores ? '1–100 · Dash = abstained · Blank = no published run' : 'Skill scores unavailable.' }}
+      <ng-container *ngIf="scores as archive; else unavailable">
+        {{ archive.numericOnly
+          ? 'AI estimates (1–100) · Models score every skill, even when little is documented.'
+          : '1–100 · Dash = abstained · Blank = no published run' }}
+        <strong *ngIf="archive.pendingProviders">{{ archive.pendingProviders }} scores are pending.</strong>
+      </ng-container>
+      <ng-template #unavailable>Skill scores unavailable.</ng-template>
     </p>
     <div class="results" role="region" aria-label="Scores by person" tabindex="0">
       <table>
@@ -53,5 +59,5 @@
     <p class="empty" *ngIf="!view.length">No people match your search.</p>
   </div>
   <p class="fd-page empty" *ngIf="failed" role="status">Could not load people.</p>
-  <fd-footer *ngIf="loaded" line="Skill scores reflect public work. Each column shows the selected model and run."></fd-footer>
+  <fd-footer *ngIf="loaded" line="Each skill column shows estimates from the selected AI model and run."></fd-footer>
 </ion-content>

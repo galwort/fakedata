@@ -6,7 +6,7 @@ import { IonicModule } from '@ionic/angular';
 import { FooterComponent } from '../../shared/footer.component';
 import { colorFor } from '../../shared/palette';
 import { Person, RubricKey, loadRegistry } from './people-data';
-import { Provider, PROVIDERS, Run, RUNS, ScoreArchive, loadScores, valueFor } from './people-scores';
+import { Provider, Run, RUNS, ScoreArchive, loadScores, valueFor } from './people-scores';
 
 const COLUMNS: ReadonlyArray<readonly [RubricKey, string]> = [
   ['reasoning', 'Reasoning'],
@@ -31,8 +31,7 @@ function normalize(value: string): string {
   styleUrls: ['./people.page.scss'],
 })
 export class PeoplePage implements OnInit {
-  readonly columns = COLUMNS;
-  readonly providers = PROVIDERS;
+  get columns() { return this.scores ? COLUMNS : null; }
   readonly runs = RUNS;
   scores?: ScoreArchive;
   provider: Provider = 'openai';
