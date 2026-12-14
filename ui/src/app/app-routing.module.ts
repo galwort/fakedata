@@ -31,6 +31,11 @@ const routes: Routes = [
   },
   {
     path: 'topics',
+    redirectTo: 'things',
+    pathMatch: 'full',
+  },
+  {
+    path: 'things',
     loadChildren: () => import('./pages/topics/topics.module').then( m => m.TopicsPageModule)
   },
 ];

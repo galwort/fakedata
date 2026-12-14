@@ -6,35 +6,34 @@
         The fake data<fd-sparkle class="spark"></fd-sparkle> project
       </h1>
       <p class="fd-dek">
-        Generated data on topics that are difficult to quantify.
+        Generated data on things that are difficult to quantify.
       </p>
       <hr class="fd-rule" />
     </header>
 
     <div class="body">
       <p>
-        Most nuanced topics have no dataset behind them. How relevant was
-        democracy in 1994? How much did the world care about cultural history
-        in 2007? No one was measuring, so there is nothing to cite.
+        How relevant was democracy in 1994? How much did the world care about
+        cultural history in 2007? No one was measuring, so there is nothing
+        to cite.
       </p>
       <p>
-        This project uses AI to estimate those numbers. For every topic in the
-        archive, an AI rates the topic&rsquo;s relevance for each year from
-        1980 to 2020, on a scale from 0 to 1. The scores are stored, charted,
-        and compared against the trends of other topics.
+        This project uses AI to estimate those numbers. For each thing in the
+        archive, you can see how its relevance changed from 1980 to 2020 and
+        compare its trend with others.
       </p>
 
       <h2>How it works</h2>
       <ol>
-        <li>A topic enters the archive.</li>
+        <li>We add a new thing to the archive.</li>
         <li>
-          An AI scores the topic&rsquo;s relevance for each year from 1980 to
-          2020, on a scale from 0 to 1.
+          AI scores its relevance on a scale from 0 to 1 for each year from
+          1980 to 2020.
         </li>
-        <li>Topics are re-scored across multiple runs over time.</li>
+        <li>We repeat the scoring process over time.</li>
         <li>
-          The resulting series are charted and correlated against other
-          topics&rsquo; trends.
+          We chart the scores and look for other things with similar trends
+          using Pearson correlation.
         </li>
       </ol>
 
