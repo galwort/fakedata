@@ -20,24 +20,35 @@ available score from the selected runs for each year.
 
 ## People archive
 
-The People archive defines 55 observable skills across seven groups. Scores
-are on a 1–100 scale and must come from direct model API responses based on
-specific public work. They describe demonstrated skills in the selected work,
-not inherent traits, private character or compatibility. Blank means unrated.
-The roster contains 1,000 individual Nobel laureates. We excluded
-organizations. The focus on prize winners makes this a poor sample of the
-general population.
+Browse 1,981 people at `/people`. The original 1,000 individuals retain their
+[Nobel Prize API](https://www.nobelprize.org/about/developer-zone-2/) IDs,
+links and scores. A sample of 1,000 public figures based on recurring
+readership in 93 Wikipedia editions and [QRank](https://qrank.toolforge.org/)
+overlapped with 19 original profiles. The other 981 use [Wikidata](https://www.wikidata.org/)
+IDs such as `/people/Q11571`. The archive overrepresents prize winners and
+people with extensive Wikipedia coverage.
 
-Refresh the public identity snapshot without an API key:
+We selected and adapted the added roster from [Pantheon by Datawheel](https://pantheon.world/en/data/permissions)
+([Yu et al.](https://doi.org/10.1038/sdata.2015.75)) and share the adapted list
+under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Wikidata, QRank and the Nobel Prize API supply CC0 data.
+
+Each model estimated 55 skills across seven groups three times on a 1–100
+scale. The skills concern observable public work. The versioned `RUBRICS`
+in `people-data.ts` define the ID, label, behavior and domain of each skill.
+For the additions GPT-6.2 Astra scored one person per request via the Batch
+API. Claude Fable 5.2 received groups of up to ten, shuffled for each run.
+The group context may affect the scores. The original estimates are unchanged.
+
+Publish `registry.json` and `scores.json` together and update `peopleAsset` in
+`people-data.ts` to version both requests. Each score row identifies one person
+and stores a base64 block per provider. Each block contains three runs of 55
+bytes in the order given by `traits`. The Nobel import produces only the
+laureate portion. Write it to a separate file for comparison.
 
 ```sh
-python3 tools/fetch_people.py ui/src/assets/people/registry.json
+python3 tools/fetch_people.py /tmp/nobel-registry.json
 ```
-
-Source: the [Nobel Prize API](https://www.nobelprize.org/about/developer-zone-2/)
-(CC0). Only public names, stable IDs and profile links are retained. The scoring
-contract uses the versioned `RUBRICS` tuple array in `people-data.ts`, ordered
-as [ID, label, observable behavior, domain].
 
 ## Places archive
 

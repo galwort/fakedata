@@ -1,7 +1,14 @@
-import { RUBRICS } from './people-data';
+import { RUBRICS, peopleAsset } from './people-data';
 import { PROVIDERS, RUNS, parseScores, skillMean, valueFor } from './people-scores';
 
 describe('People score archive', () => {
+  it('requests the registry and scores with the same release version', () => {
+    const registry = new URL(peopleAsset('registry'), 'https://example.org/');
+    const scores = new URL(peopleAsset('scores'), 'https://example.org/');
+    expect(registry.searchParams.get('v')).toBeTruthy();
+    expect(scores.searchParams.get('v')).toBe(registry.searchParams.get('v'));
+  });
+
   const run = (clarity: unknown = null) => Object.assign(
     {}, ...RUBRICS.map(([key]) => ({ [key]: key === 'clarity' ? clarity : null })),
   );
@@ -141,13 +148,14 @@ describe('Compact People score archive', () => {
 
 describe('Numeric People score archive', () => {
   const ids = Array.from({ length: 1000 }, (_, i) => String(i + 1));
+  const expanded = [...ids, 'Q11571', ...Array.from({ length: 980 }, (_, i) => `Q${i + 1}`)];
   const slot = (n: number) => String.fromCharCode(n).repeat(55);
   const block = btoa(slot(1) + slot(50) + slot(100));
-  const fixture = () => ({
+  const fixture = (roster = ids) => ({
     version: 2, rubric: 'public-work-skills-v3',
     traits: RUBRICS.map(([key]) => key).sort(),
     providers: [['openai', 'gpt-6.2-astra'], ['anthropic', 'claude-fable-5-2'], ['google', 'gemini-4-carbon']],
-    rows: ids.map(id => [id, block, block, block] as (string | null)[]),
+    rows: roster.map(id => [id, block, block, block] as (string | null)[]),
   });
   const subset = (indexes: number[]) => {
     const data = fixture();
@@ -156,7 +164,7 @@ describe('Numeric People score archive', () => {
     return data;
   };
 
-  it('decodes all 495,000 scores without losing the range endpoints', () => {
+  it('still decodes all 495,000 original scores without losing the range endpoints', () => {
     const archive = parseScores(fixture(), ids);
     expect(archive.numericOnly).toBeTrue();
     expect(archive.pendingProviders).toBe('');
@@ -173,6 +181,32 @@ describe('Numeric People score archive', () => {
       }
     }
     expect(count).toBe(495000);
+  });
+
+  it('keeps all 1,981 IDs distinct even when the score rows are reordered', () => {
+    const data = fixture(expanded);
+    data.rows.find(row => row[0] === 'Q1')![1] = btoa(slot(80).repeat(3));
+    data.rows.reverse();
+    const archive = parseScores(data, expanded);
+    expect(Object.keys(archive.people).length).toBe(1981);
+    expect(valueFor(archive, '1', 'openai', 3, 'clarity')).toBe(100);
+    expect(valueFor(archive, 'Q1', 'openai', 3, 'clarity')).toBe(80);
+    expect(valueFor(archive, 'Q11571', 'google', 2, 'reasoning')).toBe(50);
+    expect(skillMean(archive, 'Q11571', 'humor', [])).toBeCloseTo(151 / 3);
+  });
+
+  it('rejects partial extensions, mixed releases and malformed or duplicate Wikidata IDs', () => {
+    const partial = expanded.slice(0, -1);
+    expect(() => parseScores(fixture(partial), partial)).toThrow();
+    expect(() => parseScores(fixture(), expanded)).toThrow();
+    expect(() => parseScores(fixture(expanded), ids)).toThrow();
+    for (const invalid of ['Q', 'Q0', 'Q01', 'q11571', 'Q-1', 'Q1', '11571']) {
+      const roster = [invalid, ...expanded.filter(id => id !== 'Q11571')];
+      expect(() => parseScores(fixture(roster), roster)).withContext(invalid).toThrow();
+    }
+    const data = fixture(expanded);
+    data.rows[0][0] = 'Q999999';
+    expect(() => parseScores(data, expanded)).toThrow();
   });
 
   it('selects only complete providers and identifies pending providers by name', () => {

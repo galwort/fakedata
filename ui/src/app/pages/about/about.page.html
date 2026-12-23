@@ -24,10 +24,31 @@
 
       <h2><a routerLink="/people">People</a></h2>
       <p>
-        All 1,000 people in this collection are
-        <a href="https://www.nobelprize.org/prizes/lists/all-nobel-prizes/">Nobel laureates</a>.
-        We excluded organizations. The prizes cover only a few fields, so
-        this group can’t represent the range of skills in the general population.
+        We kept our original 1,000
+        <a href="https://www.nobelprize.org/prizes/lists/all-nobel-prizes/">Nobel laureates</a>
+        and looked for people known beyond the prize categories. To estimate
+        recognition, we counted repeat appearances among the most read
+        biographies in 93 language editions of Wikipedia. We checked eight
+        months spread over three years.
+      </p>
+      <p>
+        We gave bigger editions more influence, but an edition with eight
+        times the traffic got just twice the weight. Those readings counted
+        for two thirds of our estimate. The remaining third came from
+        worldwide readership across three releases of
+        <a href="https://qrank.toolforge.org/">QRank</a>.
+      </p>
+      <p>
+        We compared 1,024 possible lists of 1,000 names from 90,976 people.
+        Widely read biographies had a better chance of selection. We kept
+        the list that most closely matched the readership pattern by
+        occupation, birthplace, era and number of languages with regular
+        readers. Matching <a href="https://www.wikidata.org/">Wikidata</a> IDs
+        revealed 19 people already in the archive, so we added 981.
+      </p>
+      <p>
+        Nobel laureates still make up about half of the 1,981 profiles.
+        The selection also favors people with extensive Wikipedia coverage.
       </p>
       <p>
         We defined 55 skills across seven groups by describing what each skill looks
@@ -37,9 +58,18 @@
       </p>
       <p>
         Two models each scored all 55 skills three times per person on a
-        scale of 1 to 100. Each profile shows all six estimates for each skill.
-        We required a score even when the public record offered few clues,
-        so some estimates rest on very little evidence.
+        scale of 1 to 100. For the 981 additions, one model received one
+        person at a time. The other received groups of up to ten, reshuffled
+        for each run. The other names in a group can influence a score.
+        Each profile shows all six estimates for each skill. We required a
+        score even when the public record offered few clues.
+      </p>
+      <p class="credit">
+        We selected and adapted biography records from
+        <a href="https://pantheon.world/en/data/permissions">Pantheon by Datawheel</a>
+        (<a href="https://doi.org/10.1038/sdata.2015.75">Yu et al.</a>).
+        We share the adapted list under
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
       </p>
 
       <h2><a routerLink="/places">Places</a></h2>

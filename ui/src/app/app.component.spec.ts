@@ -29,6 +29,7 @@ describe('AppComponent', () => {
     expect(links.map(link => link.textContent)).toEqual(['People', 'Places', 'Things']);
     for (const [url, label] of [
       ['/people/1', 'People'],
+      ['/people/Q11571', 'People'],
       ['/places?search=Rome', 'Places'],
       ['/places/3169070?run=2#scores', 'Places'],
       ['/on/coffee', 'Things'],

@@ -1,5 +1,7 @@
 import { mean } from '../../shared/models';
-import { LEGACY_RUBRIC_VERSION, RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry } from './people-data';
+import {
+  LEGACY_RUBRIC_VERSION, RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry, peopleAsset,
+} from './people-data';
 
 export const PROVIDERS = [
   { id: 'openai', name: 'OpenAI', model: 'gpt-6.2-astra' },
@@ -60,6 +62,23 @@ function unpackRuns(encoded: unknown, numericOnly: boolean): Review['runs'] {
   });
 }
 
+const nobelId = /^[1-9]\d*$/;
+const wikidataId = /^Q[1-9]\d*$/;
+
+// The original release uses Nobel IDs only. The expanded release keeps them
+// intact and adds a separate set of Wikidata IDs, so "1" and "Q1" never alias.
+function validRoster(ids: readonly string[], numericOnly: boolean): boolean {
+  let nobel = 0;
+  let wikidata = 0;
+  for (const id of ids) {
+    if (typeof id !== 'string') return false;
+    if (nobelId.test(id)) nobel++;
+    else if (numericOnly && wikidataId.test(id)) wikidata++;
+    else return false;
+  }
+  return !numericOnly || (nobel === 1000 && (wikidata === 0 || wikidata === 981));
+}
+
 function unpackScores(data: Record<string, unknown>, registryIds?: readonly string[]): ScoreArchive {
   const rows = data['rows'];
   const numericOnly = data['rubric'] === RUBRIC_VERSION;
@@ -69,10 +88,10 @@ function unpackScores(data: Record<string, unknown>, registryIds?: readonly stri
   const header = JSON.stringify(data['providers']);
   const providers = groups.find(group => JSON.stringify(group.map(p => [p.id, p.model])) === header);
   if ((!numericOnly && data['rubric'] !== LEGACY_RUBRIC_VERSION)
-      || (numericOnly && registryIds?.length !== 1000)
+      || !registryIds || !validRoster(registryIds, numericOnly)
       || JSON.stringify(data['traits']) !== JSON.stringify(traits)
       || !providers
-      || !Array.isArray(rows) || !registryIds || rows.length !== registryIds.length) {
+      || !Array.isArray(rows) || rows.length !== registryIds.length) {
     throw new Error('Incompatible score archive');
   }
   const expected = new Set(registryIds);
@@ -80,7 +99,7 @@ function unpackScores(data: Record<string, unknown>, registryIds?: readonly stri
   const models: ScoreArchive['models'] = {};
   for (const row of rows) {
     if (!Array.isArray(row) || row.length !== providers.length + 1
-        || typeof row[0] !== 'string' || !/^[1-9]\d*$/.test(row[0]) || !expected.delete(row[0])) {
+        || typeof row[0] !== 'string' || !expected.delete(row[0])) {
       throw new Error('Duplicate or unknown score row');
     }
     const reviews: PersonReviews = {};
@@ -104,7 +123,7 @@ export function parseScores(data: unknown, registryIds?: readonly string[]): Sco
   const people: Record<string, PersonReviews> = {};
   const models: ScoreArchive['models'] = {};
   for (const [id, entry] of Object.entries(data['people'])) {
-    if (!/^[1-9]\d*$/.test(id) || !isRecord(entry)) throw new Error('Invalid person');
+    if (!nobelId.test(id) || !isRecord(entry)) throw new Error('Invalid person');
     const reviews: PersonReviews = {};
     for (const [key, value] of Object.entries(entry)) {
       const provider = PROVIDERS.find(p => p.id === key)?.id;
@@ -146,7 +165,7 @@ let pending: Promise<ScoreArchive> | undefined;
 
 export function loadScores(): Promise<ScoreArchive> {
   if (!pending) {
-    pending = Promise.all([loadRegistry(), fetch('assets/people/scores.json')]).then(async ([registry, response]) => {
+    pending = Promise.all([loadRegistry(), fetch(peopleAsset('scores'))]).then(async ([registry, response]) => {
       if (!response.ok) throw new Error('Scores fetch failed');
       return parseScores(await response.json(), registry.people.map(person => person.id));
     }).catch(error => {

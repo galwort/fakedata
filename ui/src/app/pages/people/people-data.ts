@@ -77,11 +77,16 @@ export type RubricKey = typeof RUBRICS[number][0];
 export const SCORE_MIN = 1;
 export const SCORE_MAX = 100;
 
+// Bump the release once for both files so cached rows and names stay in sync.
+export function peopleAsset(name: 'registry' | 'scores'): string {
+  return `assets/people/${name}.json?v=people-1981-1`;
+}
+
 let pendingRegistry: Promise<Registry> | undefined;
 
 export function loadRegistry(): Promise<Registry> {
   if (!pendingRegistry) {
-    pendingRegistry = fetch('assets/people/registry.json').then(async (response) => {
+    pendingRegistry = fetch(peopleAsset('registry')).then(async (response) => {
       if (!response.ok) throw new Error('Registry fetch failed');
       return await response.json() as Registry;
     }).catch((error) => {
