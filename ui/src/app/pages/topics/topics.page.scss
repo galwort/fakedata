@@ -15,6 +15,7 @@
 
   input {
     flex: 1;
+    min-width: 0;
     max-width: 380px;
     font-family: var(--fd-mono);
     font-size: 0.8125rem;
@@ -85,34 +86,34 @@ td {
 
 tbody tr {
   cursor: pointer;
-  transition: background-color 0.1s ease;
 
   &:hover {
     background-color: var(--fd-paper-soft);
 
     .name {
-      text-decoration: underline;
-      text-decoration-thickness: 2px;
+      text-decoration: underline 2px;
       text-underline-offset: 3px;
     }
   }
 }
 
 .name {
+  position: relative;
+  padding-left: 1.85rem;
   font-weight: 600;
   text-transform: capitalize;
 
   .dot {
-    display: inline-block;
+    position: absolute;
+    left: 0.5rem;
+    top: 1.15rem;
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    margin-right: 0.75rem;
-    vertical-align: baseline;
   }
 }
 
-.mono {
+.mono, .empty {
   font-family: var(--fd-mono);
   font-size: 0.8125rem;
   color: var(--fd-gray);
@@ -124,19 +125,31 @@ tbody tr {
 
 .empty {
   margin: 2rem 0 0;
-  font-family: var(--fd-mono);
-  font-size: 0.8125rem;
-  letter-spacing: 0.06em;
-  color: var(--fd-gray);
 }
 
-@media (max-width: 600px) {
-  th:nth-child(2),
-  td:nth-child(2),
-  th:nth-child(3),
-  td:nth-child(3),
-  th:nth-child(6),
-  td:nth-child(6) {
+@media (max-width: 740px) {
+  tr > :is(:nth-child(2), :nth-child(3), :nth-child(6)) {
+    display: none;
+  }
+
+  th, td {
+    padding-inline: 0.25rem;
+  }
+
+  th {
+    letter-spacing: 0.04em;
+    font-size: 0.625rem;
+  }
+
+  .name {
+    padding-left: 1.5rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 359px) {
+  tr > :nth-child(4) {
     display: none;
   }
 }

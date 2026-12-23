@@ -2,19 +2,16 @@
   <section class="hero" *ngIf="currentTopic">
     <div class="fd-page">
       <p class="fd-kicker">The Fake Data Project</p>
-      <h1 class="fd-headline headline">
-        Data on
-        <span
-          class="topic"
-          [class.fading]="fading"
-          [style.--c]="accent"
-          (click)="navigateToTopic()"
-          >{{ currentTopic }}</span
-        ><fd-sparkle
-          class="spark"
-          [class.fading]="fading"
-          [style.color]="accent"
-        ></fd-sparkle>
+      <h1 class="headline">
+        <span #headlineLine class="fd-headline line" [class.fading]="fading">
+          Data on
+          <span
+            class="topic"
+            [style.--c]="accent"
+            (click)="navigateToTopic()"
+            >{{ currentTopic }}</span
+          ><fd-sparkle class="spark" [style.color]="accent"></fd-sparkle>
+        </span>
       </h1>
       <p class="fd-dek">
         AI-generated relevance data on things that are difficult to measure.

@@ -77,3 +77,13 @@ nav {
     }
   }
 }
+
+@media (max-width: 360px) {
+  nav {
+    gap: 0.875rem;
+
+    a {
+      letter-spacing: 0.1em;
+    }
+  }
+}

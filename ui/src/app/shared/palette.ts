@@ -7,9 +7,47 @@ export const PALETTE = [
   '#810f7c', // purple
 ];
 
-// Topic ids use underscores (and occasionally dashes) as separators.
+// Keep Firestore IDs stable for links, score history and colors. These labels
+// are also used mid-sentence, where CSS title casing can't fix the spelling.
+const labels = new Map([
+  ['ai', 'AI'],
+  ['amazon', 'Amazon'],
+  ['america', 'America'],
+  ['american-football', 'American football'],
+  ['apple', 'Apple'],
+  ['bangladesh', 'Bangladesh'],
+  ['brazil', 'Brazil'],
+  ['britain', 'Britain'],
+  ['canada', 'Canada'],
+  ['china', 'China'],
+  ['democrat', 'Democrat'],
+  ['earth', 'Earth'],
+  ['france', 'France'],
+  ['germany', 'Germany'],
+  ['google', 'Google'],
+  ['india', 'India'],
+  ['indonesia', 'Indonesia'],
+  ['italy', 'Italy'],
+  ['japan', 'Japan'],
+  ['lgbtq-rights', 'LGBTQ rights'],
+  ['meta', 'Meta'],
+  ['mexico', 'Mexico'],
+  ['microsoft', 'Microsoft'],
+  ['nigeria', 'Nigeria'],
+  ['pakistan', 'Pakistan'],
+  ['republican', 'Republican'],
+  ['russia', 'Russia'],
+  ['self-driving-cars', 'self-driving cars'],
+  ['sportsrivalries', 'sports rivalries'],
+  ['super-bowl', 'Super Bowl'],
+  ['tv', 'TV'],
+  ['walmart', 'Walmart'],
+  ['wellbeing', 'well-being'],
+]);
+
 export function topicTitle(id: string): string {
-  return id.replace(/[-_]/g, ' ');
+  const slug = id.replace(/[-_\s]+/g, '-');
+  return labels.get(slug) ?? slug.replace(/-/g, ' ');
 }
 
 // Deterministic color per topic, so a topic looks the same everywhere.

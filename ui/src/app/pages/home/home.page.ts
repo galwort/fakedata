@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   getFirestore,
@@ -48,6 +48,7 @@ export class HomePage implements OnInit, OnDestroy {
   accent = 'var(--fd-gold)';
   fading = false;
   private timer: any;
+  private stopFitting?: () => void;
 
   constructor(private router: Router) {}
 
@@ -57,6 +58,36 @@ export class HomePage implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     clearInterval(this.timer);
+    this.stopFitting?.();
+  }
+
+  @ViewChild('headlineLine')
+  set headlineLine(ref: ElementRef<HTMLElement> | undefined) {
+    this.stopFitting?.();
+    if (!ref) return;
+
+    const line = ref.nativeElement;
+    const heading = line.parentElement!;
+    const fit = () => {
+      // Measure the whole line at its original size, including the sparkle.
+      line.style.fontSize = '';
+      const available = heading.getBoundingClientRect().width;
+      const natural = line.getBoundingClientRect().width;
+      if (available > 0 && natural > available) {
+        line.style.fontSize = `${(available - 1) / natural}em`;
+      }
+    };
+
+    const resize = new ResizeObserver(fit);
+    resize.observe(heading);
+    const changes = new MutationObserver(fit);
+    changes.observe(line, { characterData: true, childList: true, subtree: true });
+    document.fonts.addEventListener('loadingdone', fit);
+    this.stopFitting = () => {
+      resize.disconnect();
+      changes.disconnect();
+      document.fonts.removeEventListener('loadingdone', fit);
+    };
   }
 
   async fetchData() {

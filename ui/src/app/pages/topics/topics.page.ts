@@ -154,9 +154,13 @@ export class TopicsPage implements OnInit {
   }
 
   updateView() {
-    const query = this.searchQuery.trim().toLowerCase();
+    const normalize = (value: string) =>
+      value.toLowerCase().replace(/[-_\s]+/g, ' ').trim();
+    const query = normalize(this.searchQuery);
     this.view = query
-      ? this.topics.filter((t) => t.title.toLowerCase().includes(query))
+      ? this.topics.filter((t) =>
+          normalize(t.title).includes(query) || normalize(t.id).includes(query)
+        )
       : this.topics;
   }
 

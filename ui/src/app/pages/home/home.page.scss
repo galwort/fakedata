@@ -4,7 +4,17 @@
 }
 
 .headline {
+  display: flex;
+  align-items: center;
+  margin: 0;
   font-size: clamp(2.5rem, 6.5vw, 4.5rem);
+  height: 1.05em;
+}
+
+.line {
+  flex: none;
+  white-space: nowrap;
+  transition: opacity 0.25s ease;
 }
 
 .topic {
@@ -13,7 +23,7 @@
   background-repeat: no-repeat;
   background-size: 100% 0.14em;
   background-position: 0 100%;
-  transition: background-size 0.2s ease, opacity 0.25s ease;
+  transition: background-size 0.2s ease;
 
   &:hover {
     background-size: 100% 0.28em;
@@ -24,7 +34,6 @@
   font-size: 0.5em;
   margin-left: 0.12em;
   transform: translateY(-0.45em);
-  transition: opacity 0.25s ease;
 }
 
 .fading {

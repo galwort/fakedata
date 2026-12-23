@@ -8,8 +8,13 @@ export const LAST_YEAR = 2020;
 export function seriesFor(records: any[]): number[] {
   const series: number[] = [];
   for (let year = FIRST_YEAR; year <= LAST_YEAR; year++) {
-    const record = records.find((r) => r[year.toString()] !== undefined);
-    series.push(record ? record[year.toString()] : 0);
+    const record = records.find((r) => r[year] !== undefined);
+    // Three historical runs stored 2011 as "20111". Prefer a correctly
+    // keyed estimate whenever one is available.
+    const legacy = year === 2011 && !record
+      ? records.find((r) => r['20111'] !== undefined)?.['20111']
+      : undefined;
+    series.push(record ? record[year] : legacy ?? 0);
   }
   return series;
 }
