@@ -22,6 +22,7 @@ describe('Browser tab titles', () => {
       ['/on/ai', 'data on AI'],
       ['/on/self-driving-cars', 'data on self-driving cars'],
       ['/about', 'data on about'],
+      ['/download', 'data on download'],
       ['/home', 'data'],
     ]) {
       await zone.run(() => router.navigateByUrl(url));

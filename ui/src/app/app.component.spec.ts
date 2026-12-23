@@ -42,19 +42,22 @@ describe('AppComponent', () => {
     }
   });
 
-  it('links to About from the footer without highlighting an archive', async () => {
+  it('links to About and Download from the footer without highlighting an archive', async () => {
     const header = TestBed.createComponent(AppComponent);
     const footer = TestBed.createComponent(FooterComponent);
     header.detectChanges();
     footer.detectChanges();
-    const link = footer.nativeElement.querySelector('a[href="/about"]');
-    expect(link.textContent).toBe('About');
-    await TestBed.inject(NgZone).run(() => TestBed.inject(Router).navigateByUrl('/about'));
-    await footer.whenStable();
-    header.detectChanges();
-    footer.detectChanges();
-    expect(link.getAttribute('aria-current')).toBe('page');
-    expect(header.nativeElement.querySelector('nav .active')).toBeNull();
+    const links = Array.from((footer.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('nav a'));
+    expect(links.map(link => link.textContent)).toEqual(['About', 'Download']);
+    expect(links.map(link => link.pathname)).toEqual(['/about', '/download']);
+    for (const link of links) {
+      await TestBed.inject(NgZone).run(() => TestBed.inject(Router).navigateByUrl(link.pathname));
+      await footer.whenStable();
+      header.detectChanges();
+      footer.detectChanges();
+      expect(link.getAttribute('aria-current')).toBe('page');
+      expect(header.nativeElement.querySelector('nav .active')).toBeNull();
+    }
   });
 
 });

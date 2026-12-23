@@ -18,7 +18,10 @@ import { SparkleComponent } from './sparkle.component';
         </p>
         <div class="fine">
           <span>THE FAKE DATA PROJECT</span>
-          <a routerLink="/about" routerLinkActive="active" ariaCurrentWhenActive="page">About</a>
+          <nav aria-label="Footer">
+            <a routerLink="/about" routerLinkActive="active" ariaCurrentWhenActive="page">About</a>
+            <a routerLink="/download" routerLinkActive="active" ariaCurrentWhenActive="page">Download</a>
+          </nav>
         </div>
       </div>
     </footer>
@@ -78,6 +81,11 @@ import { SparkleComponent } from './sparkle.component';
         font-size: 0.6875rem;
         letter-spacing: 0.2em;
         color: #989898;
+      }
+
+      .fine nav {
+        display: flex;
+        gap: 1.5rem;
       }
 
       .fine a {

@@ -26,6 +26,11 @@ const routes: Routes = [
     loadChildren: () => import('./pages/about/about.module').then( m => m.AboutPageModule)
   },
   {
+    path: 'download',
+    title: 'data on download',
+    loadComponent: () => import('./pages/download/download.page').then(m => m.DownloadPage),
+  },
+  {
     path: 'people/:id',
     title: async route => {
       const { loadRegistry } = await import('./pages/people/people-data');
