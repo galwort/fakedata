@@ -104,7 +104,7 @@ def publish(blob, path, revision):
     if previous == artifact:
         print("The requested package is already present.")
         return
-    snapshot = blob.create_snapshot(**condition)["snapshot"]
+    snapshot = str(blob.create_snapshot(**condition)["snapshot"])
     print("Created a rollback snapshot.")
     result = blob.upload_blob(
         artifact, overwrite=True, **condition,
