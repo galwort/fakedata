@@ -21,7 +21,10 @@
               <th scope="col" class="skill">Skill</th>
               <th scope="col" *ngFor="let provider of archive.providers">
                 {{ provider.name }}
-                <span class="model">{{ archive.models[provider.id] || 'No published runs' }}</span>
+                <span class="model">
+                  @if (archive.models[provider.id]; as model) { {{ modelLabel(model) }} }
+                  @else { No published runs }
+                </span>
                 <span class="triplet"><span *ngFor="let run of runs">Run {{ run }}</span></span>
               </th>
             </tr>

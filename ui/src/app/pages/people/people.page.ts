@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
+import { ArchiveComponent } from '../../shared/archive.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { colorFor } from '../../shared/palette';
 import { Person, RubricKey, loadRegistry } from './people-data';
-import { Provider, Run, RUNS, ScoreArchive, loadScores, valueFor } from './people-scores';
+import { ScoreArchive, loadScores, skillMean } from './people-scores';
 
 const COLUMNS: ReadonlyArray<readonly [RubricKey, string]> = [
   ['reasoning', 'Reasoning'],
@@ -17,7 +17,12 @@ const COLUMNS: ReadonlyArray<readonly [RubricKey, string]> = [
   ['humor', 'Humor'],
 ];
 type SortField = 'name' | RubricKey;
-interface PersonRow { person: Person; searchName: string; color: string; }
+interface PersonRow {
+  person: Person;
+  searchName: string;
+  color: string;
+  values: Partial<Record<RubricKey, number>>;
+}
 
 function normalize(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -26,16 +31,14 @@ function normalize(value: string): string {
 @Component({
   selector: 'app-people',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonicModule, RouterModule, FooterComponent],
+  imports: [CommonModule, IonicModule, RouterModule, ArchiveComponent, FooterComponent],
   templateUrl: './people.page.html',
-  styleUrls: ['./people.page.scss'],
 })
 export class PeoplePage implements OnInit {
-  get columns() { return this.scores ? COLUMNS : null; }
-  readonly runs = RUNS;
+  columns: typeof COLUMNS = [];
   scores?: ScoreArchive;
-  provider: Provider = 'openai';
-  run: Run = 1;
+  models: string[] = [];
+  selected: string[] = [];
   people: PersonRow[] = [];
   view: PersonRow[] = [];
   searchQuery = '';
@@ -50,14 +53,31 @@ export class PeoplePage implements OnInit {
     try {
       const [registry, scores] = await Promise.all([loadRegistry(), loadScores().catch(() => undefined)]);
       this.scores = scores;
+      if (scores) {
+        this.columns = COLUMNS;
+        this.models = scores.providers.map(({ id }) => scores.models[id])
+          .filter((model): model is string => !!model);
+      }
       this.people = registry.people.map(person => ({
-        person, searchName: normalize(person.name), color: colorFor(person.id),
+        person, searchName: normalize(person.name), color: colorFor(person.id), values: {},
       }));
-      this.applySort();
+      this.selectModels(this.selected);
       this.loaded = true;
     } catch {
       this.failed = true;
     }
+  }
+
+  selectModels(selected: string[]) {
+    this.selected = selected;
+    if (this.scores) {
+      for (const row of this.people) {
+        for (const [key] of this.columns) {
+          row.values[key] = skillMean(this.scores, row.person.id, key, selected);
+        }
+      }
+    }
+    this.applySort();
   }
 
   sortBy(field: SortField) {
@@ -76,8 +96,8 @@ export class PeoplePage implements OnInit {
     this.people = [...this.people].sort((a, b) => {
       const alpha = a.person.name.localeCompare(b.person.name);
       if (field === 'name') return alpha * dir;
-      const av = this.score(a, field);
-      const bv = this.score(b, field);
+      const av = a.values[field];
+      const bv = b.values[field];
       if (typeof av !== 'number') return typeof bv !== 'number' ? alpha : 1;
       if (typeof bv !== 'number') return -1;
       return (av - bv) * dir || alpha;
@@ -90,20 +110,5 @@ export class PeoplePage implements OnInit {
     this.view = query ? this.people.filter(p => p.searchName.includes(query)) : this.people;
   }
 
-  arrowFor(field: SortField): string {
-    return this.sortField === field ? this.sortAsc ? '▲' : '▼' : '';
-  }
-
-  score(row: PersonRow, key: RubricKey) {
-    return valueFor(this.scores, row.person.id, this.provider, this.run, key);
-  }
-
-  display(row: PersonRow, key: RubricKey) {
-    const value = this.score(row, key);
-    return value === null ? '—' : value;
-  }
-
   open(id: string) { this.router.navigate(['/people', id]); }
-
-  trackId(_: number, row: PersonRow): string { return row.person.id; }
 }

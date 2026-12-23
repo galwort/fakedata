@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { colorFor } from '../../shared/palette';
 import { FooterComponent } from '../../shared/footer.component';
+import { modelLabel } from '../../shared/models';
 import { Person, RUBRICS, loadRegistry } from './people-data';
 import { RUNS, Score, ScoreArchive, loadScores, valueFor } from './people-scores';
 
@@ -16,6 +17,7 @@ import { RUNS, Score, ScoreArchive, loadScores, valueFor } from './people-scores
 })
 export class PersonPage implements OnInit {
   readonly runs = RUNS;
+  readonly modelLabel = modelLabel;
   person?: Person;
   scores?: ScoreArchive;
   skills: { label: string; values: Score[][] }[] = [];

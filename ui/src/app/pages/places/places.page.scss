@@ -1,21 +1,14 @@
-.archive { max-width: 1220px; padding-top: 3.5rem; }
-h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); }
-.controls { display: flex; gap: .5rem; margin: 1.8rem 0 .8rem; flex-wrap: wrap; }
-input, select { padding: .7rem; font: .8125rem var(--fd-mono); background: white; min-width: 0; }
-input { width: 100%; max-width: 380px; margin-right: auto; border: 2px solid; }
-input::placeholder { text-transform: uppercase; letter-spacing: .07em; }
-select { border: 1px solid var(--fd-rule-dark); cursor: pointer; }
-:focus-visible { outline: 3px solid var(--fd-gold); outline-offset: -3px; }
-.legend, .source { font: .75rem/1.6 var(--fd-mono); color: #606060; }
-.legend { display: flex; gap: .5rem; justify-content: space-between; flex-wrap: wrap; }
-.legend p { margin: 0; }
-details[open] { width: 100%; }
-summary { cursor: pointer; color: var(--fd-ink); }
-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; font: .875rem/1.5 var(--fd-sans); }
-dt { font-weight: 700; color: var(--fd-ink); }
-dd { margin: .2rem 0; }
-@media (max-width: 760px) {
-  .archive { padding: 2rem 1rem 0; }
-  input { max-width: none; }
-  select { flex: 1 0 auto; }
+thead th.num button {
+  white-space: normal;
+  letter-spacing: .045em;
+  padding-inline: .45rem;
 }
+th.name { width: 17%; }
+.name small {
+  display: block;
+  margin-top: .18rem;
+  font-size: .75rem;
+  color: var(--fd-gray);
+  font-weight: 400;
+}
+td.num { padding-inline: .45rem; }

@@ -1,70 +1,33 @@
 <ion-content>
-  <div class="fd-page" *ngIf="loaded">
-    <header class="page-head">
-      <p class="fd-kicker">The Archive</p>
-      <h1 class="fd-headline headline">
-        {{ topics.length | number }} thing{{ topics.length === 1 ? '' : 's' }}
-        scored by AI
-      </h1>
-    </header>
-
-    <div class="controls">
-      <input
-        type="search"
-        aria-label="Search things"
-        placeholder="Search things"
-        [(ngModel)]="searchQuery"
-        (input)="updateView()"
-      />
-      <p class="result-count" *ngIf="searchQuery">
-        {{ view.length | number }} match{{ view.length === 1 ? '' : 'es' }}
-      </p>
-    </div>
-
-    <table>
+  <app-archive *ngIf="loaded" kind="things" [count]="topics.length" [models]="models"
+    [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"
+    [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
+    <table aria-label="Relevance by thing">
       <thead>
         <tr>
-          <th (click)="sortBy('title')">
-            Thing <span class="arrow">{{ arrowFor('title') }}</span>
-          </th>
-          <th (click)="sortBy('insertMs')">
-            Created <span class="arrow">{{ arrowFor('insertMs') }}</span>
-          </th>
-          <th (click)="sortBy('modifiedMs')">
-            Updated <span class="arrow">{{ arrowFor('modifiedMs') }}</span>
-          </th>
-          <th class="num" (click)="sortBy('runs')">
-            Runs <span class="arrow">{{ arrowFor('runs') }}</span>
-          </th>
-          <th class="num" (click)="sortBy('avg')">
-            Avg <span class="arrow">{{ arrowFor('avg') }}</span>
-          </th>
-          <th class="num" (click)="sortBy('peak')">
-            Peak <span class="arrow">{{ arrowFor('peak') }}</span>
-          </th>
-          <th class="num" (click)="sortBy('peakYear')">
-            Peak year <span class="arrow">{{ arrowFor('peakYear') }}</span>
+          <th *ngFor="let column of columns" scope="col" [class.num]="column.numeric"
+            [attr.aria-sort]="sortField === column.field ? (sortAsc ? 'ascending' : 'descending') : null">
+            <button type="button" (click)="sortBy(column.field)">{{ column.label }}</button>
           </th>
         </tr>
       </thead>
       <tbody>
         <tr *ngFor="let topic of view" (click)="navigateToTopic(topic.id)">
-          <td class="name">
-            <span class="dot" [style.background]="topic.color"></span
-            >{{ topic.title }}
-          </td>
-          <td class="mono">{{ topic.formattedInsertTime }}</td>
-          <td class="mono">{{ topic.formattedModifiedTime }}</td>
-          <td class="mono num">{{ topic.runs }}</td>
-          <td class="mono num">{{ topic.avgDisplay }}</td>
-          <td class="mono num">{{ topic.peakDisplay }}</td>
-          <td class="mono num">{{ topic.peakYearDisplay }}</td>
+          <th scope="row" class="name">
+            <a [routerLink]="['/on', topic.id]" (click)="$event.stopPropagation()">
+              <span class="dot" [style.background]="topic.color"></span>{{ topic.title }}
+            </a>
+          </th>
+          <td class="date" [class.sorted]="sortField === 'insertMs'">{{ topic.formattedInsertTime }}</td>
+          <td class="date" [class.sorted]="sortField === 'modifiedMs'">{{ topic.formattedModifiedTime }}</td>
+          <td class="num" [class.sorted]="sortField === 'runs'">{{ topic.runs }}</td>
+          <td class="num" [class.sorted]="sortField === 'avg'">{{ topic.avgDisplay }}</td>
+          <td class="num" [class.sorted]="sortField === 'peak'">{{ topic.peakDisplay }}</td>
+          <td class="num" [class.sorted]="sortField === 'peakYear'">{{ topic.peakYearDisplay }}</td>
         </tr>
       </tbody>
     </table>
-
-    <p class="empty" *ngIf="!view.length">Nothing matches your search.</p>
-  </div>
+  </app-archive>
 
   <fd-footer *ngIf="loaded"></fd-footer>
 </ion-content>

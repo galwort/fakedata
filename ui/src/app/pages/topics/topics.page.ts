@@ -18,7 +18,9 @@ type SortField =
   | 'peak'
   | 'peakYear';
 
-interface TopicRow {
+type Relevance = Record<string, unknown>;
+
+interface Topic {
   id: string;
   title: string;
   color: string;
@@ -26,6 +28,10 @@ interface TopicRow {
   formattedModifiedTime: string;
   insertMs: number;
   modifiedMs: number;
+  records: Relevance[];
+}
+
+interface TopicRow extends Topic {
   runs: number;
   hasData: boolean;
   avg: number;
@@ -36,9 +42,13 @@ interface TopicRow {
   peakYearDisplay: string;
 }
 
-// Session cache so revisiting the page renders instantly while a fresh
-// snapshot loads in the background.
-let cachedRows: TopicRow[] | null = null;
+function modelId(record: Relevance): string {
+  const model = record['model'];
+  return typeof model === 'string' ? model.trim() : '';
+}
+
+// Cache the original records so a revisit never inherits a filtered set of rows.
+let cachedTopics: Topic[] | undefined;
 
 @Component({
   selector: 'app-topics',
@@ -46,7 +56,19 @@ let cachedRows: TopicRow[] | null = null;
   styleUrls: ['./topics.page.scss'],
 })
 export class TopicsPage implements OnInit {
-  topics: TopicRow[] = [];
+  readonly columns: { field: SortField; label: string; numeric?: boolean }[] = [
+    { field: 'title', label: 'Thing' },
+    { field: 'insertMs', label: 'Created' },
+    { field: 'modifiedMs', label: 'Updated' },
+    { field: 'runs', label: 'Runs', numeric: true },
+    { field: 'avg', label: 'Avg', numeric: true },
+    { field: 'peak', label: 'Peak', numeric: true },
+    { field: 'peakYear', label: 'Peak year', numeric: true },
+  ];
+  topics: Topic[] = [];
+  models: string[] = [];
+  selected: string[] = [];
+  private rows: TopicRow[] = [];
   view: TopicRow[] = [];
   searchQuery = '';
   loaded = false;
@@ -56,11 +78,7 @@ export class TopicsPage implements OnInit {
   constructor(private router: Router) {}
 
   ngOnInit() {
-    if (cachedRows) {
-      this.topics = cachedRows;
-      this.applySort();
-      this.loaded = true;
-    }
+    if (cachedTopics) this.setTopics(cachedTopics);
     this.fetchTopics();
   }
 
@@ -70,19 +88,58 @@ export class TopicsPage implements OnInit {
       getDocs(collection(db, 'relevance')),
     ]);
 
-    const recordsByTopic: Record<string, any[]> = {};
+    const recordsByTopic = new Map<string, Relevance[]>();
     for (const d of relevanceSnap.docs) {
-      const data = d.data() as any;
-      if (!data['topic']) continue;
-      (recordsByTopic[data['topic']] ||= []).push(data);
+      const data = d.data();
+      const id = data['topic'];
+      if (typeof id !== 'string' || !id) continue;
+      const records = recordsByTopic.get(id) ?? [];
+      records.push(data);
+      recordsByTopic.set(id, records);
     }
 
-    cachedRows = topicsSnap.docs.map((doc) => {
-      const data = doc.data() as any;
+    cachedTopics = topicsSnap.docs.map((doc) => {
+      const data = doc.data();
       const insertTime = data['insert_time']?.toDate?.();
       const modifiedTime = data['modified_time']?.toDate?.();
+      return {
+        id: doc.id,
+        title: topicTitle(doc.id),
+        color: colorFor(doc.id),
+        formattedInsertTime: this.formatDate(insertTime),
+        formattedModifiedTime: this.formatDate(modifiedTime),
+        insertMs: insertTime ? insertTime.getTime() : 0,
+        modifiedMs: modifiedTime ? modifiedTime.getTime() : 0,
+        records: recordsByTopic.get(doc.id) ?? [],
+      };
+    });
+    this.setTopics(cachedTopics);
+  }
 
-      const series = seriesFor(recordsByTopic[doc.id] ?? []);
+  setTopics(topics: Topic[]) {
+    this.topics = topics;
+    const models = new Set<string>();
+    for (const topic of topics) {
+      for (const record of topic.records) {
+        const id = modelId(record);
+        if (id) models.add(id);
+      }
+    }
+    this.models = [...models].sort();
+    this.selectModels(this.selected.filter(id => models.has(id)));
+    this.loaded = true;
+  }
+
+  selectModels(selected: string[]) {
+    this.selected = selected;
+    this.rows = [];
+    for (const topic of this.topics) {
+      // Preserve Firestore order: the first matching estimate for each year wins.
+      const records = selected.length
+        ? topic.records.filter(record => selected.includes(modelId(record)))
+        : topic.records;
+      if (selected.length && !records.length) continue;
+      const series = seriesFor(records);
       const hasData = series.some((v) => v > 0);
       let avg = 0;
       let peak = 0;
@@ -97,15 +154,10 @@ export class TopicsPage implements OnInit {
         peakYear = FIRST_YEAR + peakIndex;
       }
 
-      return {
-        id: doc.id,
-        title: topicTitle(doc.id),
-        color: colorFor(doc.id),
-        formattedInsertTime: this.formatDate(insertTime),
-        formattedModifiedTime: this.formatDate(modifiedTime),
-        insertMs: insertTime ? insertTime.getTime() : 0,
-        modifiedMs: modifiedTime ? modifiedTime.getTime() : 0,
-        runs: data['runs'] ?? 0,
+      this.rows.push({
+        ...topic,
+        records,
+        runs: records.length,
         hasData,
         avg,
         peak,
@@ -113,11 +165,9 @@ export class TopicsPage implements OnInit {
         avgDisplay: hasData ? `${Math.round(avg * 100)}%` : '—',
         peakDisplay: hasData ? `${Math.round(peak * 100)}%` : '—',
         peakYearDisplay: hasData ? `${peakYear}` : '—',
-      };
-    });
-    this.topics = cachedRows;
+      });
+    }
     this.applySort();
-    this.loaded = true;
   }
 
   private formatDate(date?: Date): string {
@@ -140,7 +190,7 @@ export class TopicsPage implements OnInit {
     const dir = this.sortAsc ? 1 : -1;
     const field = this.sortField;
     const isStat = field === 'avg' || field === 'peak' || field === 'peakYear';
-    this.topics = [...this.topics].sort((a, b) => {
+    this.rows.sort((a, b) => {
       // Topics with no relevance data sort last on stat columns either way.
       if (isStat && a.hasData !== b.hasData) return a.hasData ? -1 : 1;
       const av = a[field];
@@ -158,15 +208,10 @@ export class TopicsPage implements OnInit {
       value.toLowerCase().replace(/[-_\s]+/g, ' ').trim();
     const query = normalize(this.searchQuery);
     this.view = query
-      ? this.topics.filter((t) =>
+      ? this.rows.filter((t) =>
           normalize(t.title).includes(query) || normalize(t.id).includes(query)
         )
-      : this.topics;
-  }
-
-  arrowFor(field: SortField): string {
-    if (this.sortField !== field) return '';
-    return this.sortAsc ? '▲' : '▼';
+      : this.rows;
   }
 
   navigateToTopic(topicId: string) {

@@ -1,5 +1,5 @@
 import { RUBRICS } from './people-data';
-import { PROVIDERS, RUNS, parseScores, valueFor } from './people-scores';
+import { PROVIDERS, RUNS, parseScores, skillMean, valueFor } from './people-scores';
 
 describe('People score archive', () => {
   const run = (clarity: unknown = null) => Object.assign(
@@ -32,6 +32,24 @@ describe('People score archive', () => {
     expect(valueFor(archive, '2', 'google', 1, 'clarity')).toBeUndefined();
     expect(valueFor(archive, '3', 'openai', 1, 'clarity')).toBeUndefined();
     expect(valueFor(undefined, '1', 'openai', 1, 'clarity')).toBeUndefined();
+  });
+
+  it('weights each model equally across different numbers of available runs', () => {
+    const input = fixture();
+    input.people['1'].google.runs[1] = run(56);
+    const archive = parseScores(input);
+    expect(skillMean(archive, '1', 'clarity', [])).toBe(53.25);
+    expect(skillMean(archive, '1', 'clarity', ['gemini-b', 'gpt-a'])).toBe(53.25);
+    expect(skillMean(archive, '1', 'clarity', ['gpt-a'])).toBe(50.5);
+  });
+
+  it('filters by model ID and skips missing scores without filling them from another model', () => {
+    const archive = parseScores(fixture());
+    expect(skillMean(archive, '1', 'clarity', ['gemini-b'])).toBe(56);
+    expect(skillMean(archive, '2', 'clarity', [])).toBe(51.5);
+    expect(skillMean(archive, '2', 'clarity', ['gemini-b'])).toBeUndefined();
+    expect(skillMean(archive, '1', 'humor', [])).toBeUndefined();
+    expect(skillMean(archive, '3', 'clarity', [])).toBeUndefined();
   });
 
   it('rejects out-of-range or malformed scores and incomplete runs', () => {

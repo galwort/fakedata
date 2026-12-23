@@ -1,77 +1,38 @@
 <ion-content>
-  <main class="fd-page archive" *ngIf="archive as data; else status">
-    <header>
-      <p class="fd-kicker">The Archive</p>
-      <h1 class="fd-headline">{{ data.places.length | number }} places</h1>
-    </header>
-
-    <div class="controls">
-      <input type="search" aria-label="Search places" placeholder="Search places or countries"
-             [(ngModel)]="query" (ngModelChange)="updateView()" />
-      <select aria-label="Model" [(ngModel)]="model" (ngModelChange)="updateScores()">
-        <option *ngFor="let m of data.models; index as i" [ngValue]="i">{{ m.name }}</option>
-        <option [ngValue]="-1">Model gap</option>
-      </select>
-      <select aria-label="Run" [(ngModel)]="run" (ngModelChange)="updateScores()">
-        <option [ngValue]="-1">Average</option>
-        <option *ngFor="let r of [0, 1, 2]" [ngValue]="r">Run {{ r + 1 }}</option>
-      </select>
-    </div>
-    <div class="legend">
-      <p role="status">
-        <strong *ngIf="query">{{ view.length | number }} match{{ view.length === 1 ? '' : 'es' }} · </strong>
-        {{ model === -1
-          ? (run === -1 ? 'Absolute difference between model averages, in points.' : 'Absolute difference between models for this run, in points.')
-          : (run === -1 ? 'AI estimates (1–100) · Average of three runs.' : 'AI estimates (1–100) · One run.') }}
-        Select a place to compare both models.
-      </p>
-      <details>
-        <summary>Scoring questions</summary>
-        <dl>
-          <div *ngFor="let q of data.questions">
-            <dt>{{ q.name }}</dt>
-            <dd>{{ q.question }}</dd>
-          </div>
-        </dl>
-      </details>
-    </div>
-
-    <div class="results" #results role="region" aria-label="Scores by place" tabindex="0">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col" [attr.aria-sort]="field === -1 ? ascending ? 'ascending' : 'descending' : null">
-              <button type="button" (click)="sortBy(-1)">Place</button>
+  <app-archive *ngIf="archive as data; else status" kind="places" [count]="data.places.length" [models]="models"
+              [query]="query" (queryChange)="query = $event; updateView()"
+              [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" [attr.aria-sort]="field === -1 ? ascending ? 'ascending' : 'descending' : null">
+            <button type="button" (click)="sortBy(-1)">Place</button>
+          </th>
+          <th scope="col" *ngFor="let q of data.questions; index as i" class="num"
+              [attr.aria-sort]="field === i ? ascending ? 'ascending' : 'descending' : null">
+            <button type="button" [title]="q.question" (click)="sortBy(i)">{{ q.name }}</button>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of view; track row.place.id) {
+          <tr (click)="open(row.place.id)">
+            <th scope="row" class="name">
+              <a [routerLink]="['/places', row.place.id]" (click)="$event.stopPropagation()">
+                <span class="dot" [style.background]="row.color"></span>
+                {{ row.place.name }}<small>{{ row.place.country }}</small>
+              </a>
             </th>
-            <th scope="col" *ngFor="let q of data.questions; index as i" [attr.data-group]="q.group"
-                [attr.aria-sort]="field === i ? ascending ? 'ascending' : 'descending' : null">
-              <button type="button" [title]="q.question" (click)="sortBy(i)">{{ q.name }}</button>
-            </th>
+            @for (score of row.values; track $index) {
+              <td class="num" [class.sorted]="field === $index">{{ score.toFixed(1) }}</td>
+            }
           </tr>
-        </thead>
-        <tbody>
-          @for (row of view; track row.place.id) {
-            <tr (click)="open(row.place.id)">
-              <th scope="row">
-                <a [routerLink]="['/places', row.place.id]" (click)="$event.stopPropagation()">
-                  <span class="dot" [style.background]="row.color"></span>
-                  {{ row.place.name }}<small>{{ row.place.country }}</small>
-                </a>
-              </th>
-              @for (score of row.values; track $index) {
-                <td [class.sorted]="field === $index">{{ run === -1 ? score.toFixed(1) : score }}</td>
-              }
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <p *ngIf="!view.length">No places match your search.</p>
-    <p class="source">Place names adapted from <a href="https://www.geonames.org/">GeoNames</a> under
-      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
-  </main>
+        }
+      </tbody>
+    </table>
+  </app-archive>
   <ng-template #status>
     <p class="fd-page" role="status">{{ failed ? 'Could not load places.' : 'Loading places…' }}</p>
   </ng-template>
-  <fd-footer *ngIf="archive" line="AI models scored each place on ten questions about everyday public life."></fd-footer>
+  <fd-footer *ngIf="archive"></fd-footer>
 </ion-content>

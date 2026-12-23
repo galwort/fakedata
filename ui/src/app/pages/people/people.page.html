@@ -1,63 +1,39 @@
 <ion-content>
-  <div class="fd-page" *ngIf="loaded">
-    <header class="page-head">
-      <p class="fd-kicker">The Archive</p>
-      <h1 class="fd-headline headline">{{ people.length | number }} people</h1>
-    </header>
-    <div class="controls">
-      <input
-        type="search"
-        aria-label="Search people"
-        placeholder="Search people"
-        [(ngModel)]="searchQuery"
-        (ngModelChange)="updateView()"
-      />
-      <div class="choices" *ngIf="scores">
-        <select aria-label="Model" [(ngModel)]="provider" (ngModelChange)="applySort()">
-          <option *ngFor="let p of scores.providers" [ngValue]="p.id">
-            {{ scores.models[p.id] || p.name }}
-          </option>
-        </select>
-        <select aria-label="Run" [(ngModel)]="run" (ngModelChange)="applySort()">
-          <option *ngFor="let n of runs" [ngValue]="n">Run {{ n }}</option>
-        </select>
-      </div>
-    </div>
-    <p class="legend" role="status">
-      <span *ngIf="searchQuery">{{ view.length | number }} match{{ view.length === 1 ? '' : 'es' }} · </span>
-      <ng-container *ngIf="scores as archive; else unavailable">
-        {{ archive.numericOnly
-          ? 'AI estimates (1–100) · Models score every skill, even when little is documented.'
-          : '1–100 · Dash = abstained · Blank = no published run' }}
-        <strong *ngIf="archive.pendingProviders">{{ archive.pendingProviders }} scores are pending.</strong>
-      </ng-container>
-      <ng-template #unavailable>Skill scores unavailable.</ng-template>
-    </p>
-    <div class="results" role="region" aria-label="Scores by person" tabindex="0">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col" [attr.aria-sort]="sortField === 'name' ? sortAsc ? 'ascending' : 'descending' : null">
-              <button type="button" (click)="sortBy('name')">Person <span>{{ arrowFor('name') }}</span></button>
+  <p *ngIf="!loaded" class="fd-page" role="status">{{ failed ? 'Could not load people.' : 'Loading people…' }}</p>
+  <p *ngIf="loaded && !scores" class="fd-page" role="status">Skill scores unavailable.</p>
+  <app-archive *ngIf="loaded" kind="people" [count]="people.length" [models]="models"
+              [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"
+              [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" [attr.aria-sort]="sortField === 'name' ? sortAsc ? 'ascending' : 'descending' : null">
+            <button type="button" (click)="sortBy('name')">Person</button>
+          </th>
+          <th scope="col" class="num" *ngFor="let column of columns"
+              [attr.aria-sort]="sortField === column[0] ? sortAsc ? 'ascending' : 'descending' : null">
+            <button type="button" (click)="sortBy(column[0])">{{ column[1] }}</button>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of view; track row.person.id) {
+          <tr (click)="open(row.person.id)">
+            <th scope="row" class="name">
+              <a [routerLink]="['/people', row.person.id]" (click)="$event.stopPropagation()">
+                <span class="dot" [style.background]="row.color"></span>
+                {{ row.person.name }}
+              </a>
             </th>
-            <th scope="col" class="num" *ngFor="let column of columns"
-                [attr.aria-sort]="sortField === column[0] ? sortAsc ? 'ascending' : 'descending' : null">
-              <button type="button" (click)="sortBy(column[0])">{{ column[1] }} <span>{{ arrowFor(column[0]) }}</span></button>
-            </th>
+            @for (column of columns; track column[0]) {
+              <td class="num" [class.sorted]="sortField === column[0]">
+                {{ (row.values[column[0]] | number:'1.1-1') ?? '—' }}
+              </td>
+            }
           </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let row of view; trackBy: trackId" (click)="open(row.person.id)">
-            <td class="name">
-              <span class="dot" [style.background]="row.color"></span><a [routerLink]="['/people', row.person.id]" (click)="$event.stopPropagation()">{{ row.person.name }}</a>
-            </td>
-            <td class="num" *ngFor="let column of columns">{{ display(row, column[0]) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="empty" *ngIf="!view.length">No people match your search.</p>
-  </div>
-  <p class="fd-page empty" *ngIf="failed" role="status">Could not load people.</p>
-  <fd-footer *ngIf="loaded" line="Each skill column shows estimates from the selected AI model and run."></fd-footer>
+        }
+      </tbody>
+    </table>
+  </app-archive>
+  <fd-footer *ngIf="loaded"></fd-footer>
 </ion-content>

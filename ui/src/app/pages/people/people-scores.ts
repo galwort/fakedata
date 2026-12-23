@@ -1,3 +1,4 @@
+import { mean } from '../../shared/models';
 import { LEGACY_RUBRIC_VERSION, RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry } from './people-data';
 
 export const PROVIDERS = [
@@ -128,6 +129,17 @@ export function valueFor(
   scores: ScoreArchive | undefined, id: string, provider: Provider, run: Run, key: RubricKey,
 ): Score {
   return scores?.people[id]?.[provider]?.runs[run - 1]?.[key];
+}
+
+// Each model counts once even when some of its runs or skill ratings are missing.
+export function skillMean(
+  scores: ScoreArchive, id: string, key: RubricKey, selected: readonly string[],
+): number | undefined {
+  return mean(scores.providers.map(provider => {
+    const review = scores.people[id]?.[provider.id];
+    if (!review || (selected.length && !selected.includes(review.model))) return undefined;
+    return mean(review.runs.map(run => run?.[key]));
+  }));
 }
 
 let pending: Promise<ScoreArchive> | undefined;

@@ -1,0 +1,89 @@
+// Tables are projected into the same scroller by each archive page.
+app-archive .results {
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: left;
+  }
+  th, td { padding: 0; border-bottom: 1px solid var(--fd-rule); }
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--fd-paper);
+    // Cover any subpixel seam between a sticky cell and its scroll container.
+    box-shadow: 0 -3px var(--fd-paper);
+    border-bottom: 2px solid var(--fd-ink);
+    text-align: left;
+  }
+  thead th:first-child { left: 0; z-index: 3; }
+  thead button {
+    display: block;
+    width: 100%;
+    position: relative;
+    min-height: 2.75rem;
+    padding: .5rem .7rem .75rem;
+    background: transparent;
+    color: var(--fd-gray);
+    text-transform: uppercase;
+    font: 700 .6875rem/1.2 var(--fd-mono);
+    letter-spacing: .1em;
+    text-align: inherit;
+    white-space: nowrap;
+  }
+  thead [aria-sort] button, thead button:hover { color: var(--fd-ink); }
+  [aria-sort] button::after {
+    content: '';
+    position: absolute;
+    bottom: .25rem;
+    left: .75rem;
+    border: 4px solid transparent;
+    border-bottom: none;
+    border-top: 4px solid;
+  }
+  [aria-sort=ascending] button::after { transform: rotate(180deg); }
+  .num { text-align: right; }
+  .num[aria-sort] button::after { left: auto; right: .75rem; }
+  tbody tr { cursor: pointer; background: var(--fd-paper); }
+  tbody tr:hover, tbody tr:focus-within { background: var(--fd-paper-soft); }
+  tbody tr:hover a { text-decoration: underline; text-underline-offset: 3px; }
+  td {
+    padding: .85rem .7rem;
+    font: .8125rem var(--fd-mono);
+    color: #565656;
+  }
+  td.sorted { color: var(--fd-ink); font-weight: 600; }
+  .name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    text-align: left;
+    min-width: 10rem;
+    width: 24%;
+    background: inherit;
+  }
+  .name a {
+    display: block;
+    position: relative;
+    padding: .85rem .7rem .85rem 1.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .dot {
+    position: absolute;
+    left: .5rem;
+    top: 1.12rem;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  :focus-visible { outline: 3px solid var(--fd-gold); outline-offset: -3px; }
+  @media (max-width: 760px) {
+    .name { width: 36vw; min-width: 8rem; }
+    .name a { font-size: .875rem; padding-left: 1.35rem; }
+    .dot { left: .25rem; width: 8px; height: 8px; }
+    td, thead button { padding-inline: .55rem; }
+  }
+}
