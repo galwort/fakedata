@@ -42,7 +42,7 @@ def package_target(settings):
     return storage, container, name, url.hostname
 
 
-def configured_blob(auth):
+def configured_blob(auth, diagnose=False):
     from azure.storage.blob import BlobClient
 
     connection = http.client.HTTPSConnection(SCM, timeout=30)
@@ -60,7 +60,32 @@ def configured_blob(auth):
     target = urlsplit(blob.url)
     if target.scheme != "https" or target.netloc != host or unquote(target.path) != f"/{container}/{name}":
         raise RuntimeError("Storage endpoint does not match the running application")
+    if diagnose:
+        from azure.storage.blob import ContainerClient
+        hosts = ContainerClient.from_connection_string(storage, "azure-webjobs-hosts")
+        if urlsplit(hosts.url).netloc != host:
+            raise RuntimeError("Unexpected host storage endpoint")
+        inspect_timer(hosts)
     return blob
+
+
+def inspect_timer(hosts):
+    # The timer extension advances this checkpoint after an invocation,
+    # including failed invocations. It is distinct from a successful refresh.
+    prefix = "timers/fa-fakedata/"
+    statuses = [b.name for b in hosts.list_blobs(name_starts_with=prefix)
+                if re.fullmatch(re.escape(prefix) + r"(?:[\w.]+\.)?timer/status", b.name, re.I)]
+    if len(statuses) == 1:
+        data = json.loads(hosts.download_blob(statuses[0], length=4096).readall())
+        for field in ("Last", "Next", "LastUpdated"):
+            date = str(data.get(field, ""))
+            if re.fullmatch(r"[0-9T:.+Z-]{10,40}", date):
+                print(f"Timer {field}: {date}")
+    else:
+        print(f"Timer checkpoints found: {len(statuses)}")
+    lock = hosts.get_blob_client("locks/fa-fakedata/host")
+    if lock.exists():
+        print("Active Functions host lease:", lock.get_blob_properties().lease.status == "locked")
 
 
 def inspect_package(content, revision=None):
@@ -122,7 +147,7 @@ if __name__ == "__main__":
     try:
         auth = authorization(os.environ["AZURE_FUNCTIONAPP_PUBLISH_PROFILE"])
         path = None if sys.argv[1:] == ["--diagnose"] else Path("function.zip")
-        publish(configured_blob(auth), path, os.environ["GITHUB_SHA"])
+        publish(configured_blob(auth, diagnose=path is None), path, os.environ["GITHUB_SHA"])
     except Exception as error:
         if type(error) is RuntimeError:
             sys.exit(str(error))

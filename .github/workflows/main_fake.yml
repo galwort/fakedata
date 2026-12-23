@@ -24,6 +24,10 @@ jobs:
         env:
           AZURE_FUNCTIONAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}
         run: python tools/deploy_functions.py --diagnose
+      - name: Check availability of Azure restart and trigger sync
+        env:
+          ARM_CONFIGURED: ${{ secrets.AZURE_CREDENTIALS != '' || (secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_SUBSCRIPTION_ID != '' && secrets.AZURE_TENANT_ID != '') }}
+        run: echo "Azure deployment login configured = $ARM_CONFIGURED"
 
   build:
     if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[inspect-api]') }}

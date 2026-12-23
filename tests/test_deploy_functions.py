@@ -1,6 +1,8 @@
 import io
 import json
+from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 from tools import deploy_functions as release
@@ -37,3 +39,18 @@ class ReleaseChecks(TestCase):
         release.inspect_package(data.getvalue(), "revision")
         with self.assertRaises(RuntimeError):
             release.inspect_package(data.getvalue(), "other")
+
+    def test_timer_check_reads_only_the_production_timer_status(self):
+        hosts = Mock()
+        timer = "timers/fa-fakedata/Microsoft.Azure.WebJobs.Script.WebHost.Functions.timer/status"
+        names = [timer, "timers/fa-fakedata/other/status", "timers/another/timer/status"]
+        hosts.list_blobs.return_value = [SimpleNamespace(name=name) for name in names]
+        hosts.download_blob.return_value.readall.return_value = json.dumps({
+            "Last": "2026-12-23T02:00:00+00:00", "Next": "private", "Other": "other"
+        })
+        hosts.get_blob_client.return_value.exists.return_value = False
+        with patch("builtins.print") as output:
+            release.inspect_timer(hosts)
+        hosts.list_blobs.assert_called_once_with(name_starts_with="timers/fa-fakedata/")
+        hosts.download_blob.assert_called_once_with(timer, length=4096)
+        output.assert_called_once_with("Timer Last: 2026-12-23T02:00:00+00:00")
