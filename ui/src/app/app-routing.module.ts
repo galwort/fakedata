@@ -30,6 +30,14 @@ const routes: Routes = [
     loadComponent: () => import('./pages/people/people.page').then(m => m.PeoplePage),
   },
   {
+    path: 'places/:id',
+    loadComponent: () => import('./pages/places/place.page').then(m => m.PlacePage),
+  },
+  {
+    path: 'places',
+    loadComponent: () => import('./pages/places/places.page').then(m => m.PlacesPage),
+  },
+  {
     path: 'topics',
     redirectTo: 'things',
     pathMatch: 'full',

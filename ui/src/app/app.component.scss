@@ -9,8 +9,10 @@
   max-width: 1080px;
   margin: 0 auto;
   padding: 0 1.5rem;
-  height: 60px;
+  min-height: 60px;
   display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
   align-items: center;
   justify-content: space-between;
 }
@@ -78,12 +80,37 @@ nav {
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 480px) {
+  .inner {
+    padding: 0.4rem 0.875rem;
+  }
+
+  .wordmark {
+    font-size: 1.5rem;
+  }
+
   nav {
+    margin-left: auto;
     gap: 0.875rem;
 
     a {
+      font-size: 0.6875rem;
       letter-spacing: 0.1em;
+      padding: 0.75rem 0;
+    }
+  }
+}
+
+@media (max-width: 360px) {
+  .wordmark {
+    font-size: 1.25rem;
+  }
+
+  nav {
+    gap: 0.625rem;
+
+    a {
+      letter-spacing: 0.04em;
     }
   }
 }

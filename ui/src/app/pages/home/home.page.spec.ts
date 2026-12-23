@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 
 import { HomePageModule } from './home.module';
@@ -11,6 +12,7 @@ describe('HomePage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [IonicModule.forRoot(), HomePageModule],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HomePage);
@@ -21,6 +23,13 @@ describe('HomePage', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('links to all three archives before the latest things load', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('a[href="/people"]')).toBeTruthy();
+    expect(host.querySelector('a[href="/places"]')).toBeTruthy();
+    expect(host.querySelector('a[href="/things"]')).toBeTruthy();
   });
 
   it('fits each full headline without moving the text below it', async () => {

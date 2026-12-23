@@ -1,0 +1,51 @@
+<ion-content>
+  <article class="fd-page story">
+    <a class="back" routerLink="/places" routerDirection="back">← All places</a>
+    <ng-container *ngIf="place as p; else unavailable">
+      <header>
+        <p class="fd-kicker" [style.color]="color">Fake data on</p>
+        <h1 class="fd-headline">{{ p.name }}</h1>
+        <p class="fd-dek">{{ region }}</p>
+        <hr class="fd-rule" />
+      </header>
+
+      <section>
+        <h2>Ten questions about {{ p.name }}</h2>
+        <p>Each model answered three times on a scale of 1 to 100. A higher score means more of that quality.</p>
+        <table aria-label="Place scores by model and run">
+          <thead>
+            <tr>
+              <th scope="col" class="question">Quality</th>
+              <th scope="col" *ngFor="let name of models">
+                {{ name }}
+                <span class="numbers"><span>Run 1</span><span>Run 2</span><span>Run 3</span><span>Avg.</span></span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of rows">
+              <th scope="row" class="question">
+                {{ row.quality.name }}
+                <span>{{ row.quality.question }}</span>
+              </th>
+              <td *ngFor="let model of row.values">
+                <span class="numbers">
+                  <span *ngFor="let score of model.scores">{{ score }}</span>
+                  <strong>{{ model.mean.toFixed(1) }}</strong>
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <p class="source">Location adapted from
+        <a [href]="'https://www.geonames.org/' + p.id + '/'">GeoNames</a>
+        (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+        <a routerLink="/about">How we score places</a>
+      </p>
+    </ng-container>
+    <ng-template #unavailable><p role="status">{{ status }}</p></ng-template>
+  </article>
+  <fd-footer line="Each run shows a separate AI estimate."></fd-footer>
+</ion-content>

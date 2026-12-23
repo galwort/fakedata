@@ -40,6 +40,50 @@
   opacity: 0;
 }
 
+.archives {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-top: 2.5rem;
+
+  a {
+    border-top: 3px solid var(--fd-blue);
+    padding-top: 0.875rem;
+    text-decoration: none;
+
+    &:nth-child(2) {
+      border-color: var(--fd-green);
+    }
+
+    &:last-child {
+      border-color: var(--fd-red);
+    }
+
+    &:hover .fd-headline,
+    &:focus-visible .fd-headline {
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+  }
+
+  .fd-kicker {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+  }
+
+  .fd-headline {
+    display: block;
+    font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+}
+
+@media (max-width: 720px) {
+  .archives { grid-template-columns: 1fr; }
+}
+
 .latest {
   padding: 3rem 0 0;
 }

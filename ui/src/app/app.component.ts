@@ -1,6 +1,5 @@
 import { Component } from '@angular/core';
-import { Router, NavigationEnd } from '@angular/router';
-import { filter } from 'rxjs/operators';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-root',
@@ -8,27 +7,10 @@ import { filter } from 'rxjs/operators';
   styleUrls: ['app.component.scss'],
 })
 export class AppComponent {
-  currentUrl: string = '';
+  constructor(private router: Router) {}
 
-  constructor(private router: Router) {
-    this.router.events
-      .pipe(
-        filter(
-          (event): event is NavigationEnd => event instanceof NavigationEnd
-        )
-      )
-      .subscribe((event: NavigationEnd) => {
-        this.currentUrl = event.urlAfterRedirects;
-      });
-  }
-
-  isActive(url: string): boolean {
-    if (
-      url === '/' &&
-      (this.currentUrl === '/' || this.currentUrl === '/home')
-    ) {
-      return true;
-    }
-    return this.currentUrl === url;
+  // Thing detail pages use /on/:topic, outside the /things archive.
+  get inThings(): boolean {
+    return this.router.isActive('/things', false) || this.router.isActive('/on', false);
   }
 }

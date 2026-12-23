@@ -27,3 +27,17 @@ Source: the [Nobel Prize API](https://www.nobelprize.org/about/developer-zone-2/
 (CC0). Only public names, stable IDs and profile links are retained. The scoring
 contract uses the versioned `RUBRICS` tuple array in `people-data.ts`, ordered
 as [ID, label, observable behavior, domain].
+
+## Places archive
+
+Browse 1,000 places at `/places`. A place page at `/places/:id` uses the
+[GeoNames](https://www.geonames.org/) ID. The project selected places and
+adapted display names under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The versioned snapshot in `ui/src/assets/places/scores.json` contains ten
+questions, location metadata and model estimates of everyday public life.
+Each model stores three arrays per GeoNames ID in question order. Values
+range from 1 to 100. GPT-6.2 Astra scored one place per request. Claude
+Fable 5.2 scored groups of ten, shuffled for each pass. The archive keeps
+model averages separate. Model gap shows the absolute difference in points
+before rounding. No API keys are needed to browse the snapshot.

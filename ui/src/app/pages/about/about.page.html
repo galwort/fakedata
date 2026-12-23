@@ -6,24 +6,56 @@
         The fake data<fd-sparkle class="spark"></fd-sparkle> project
       </h1>
       <p class="fd-dek">
-        Generated data on things that are difficult to quantify.
+        We ask AI models to put numbers on qualities that are hard to measure.
       </p>
       <hr class="fd-rule" />
     </header>
 
     <div class="body">
       <p>
-        How relevant was democracy in 1994? How much did the world care about
-        cultural history in 2007? No one was measuring, so there is nothing
-        to cite.
-      </p>
-      <p>
-        This project uses AI to estimate those numbers. For each thing in the
-        archive, you can see how its relevance changed from 1980 to 2020 and
-        compare its trend with others.
+        The scores tell you how a model answers a question. Different models
+        can disagree, and even the same model can give a different answer
+        the next time we ask.
       </p>
 
-      <h2>How it works</h2>
+      <h2><a routerLink="/people">People</a></h2>
+      <p>
+        How well can a scientist tell a story? We ask models to estimate
+        55 skills on a scale of 1 to 100 using each person’s public work.
+        Estimates are less certain when little of that work shows the skill.
+      </p>
+
+      <h2><a routerLink="/places">Places</a></h2>
+      <p>
+        Could you recognize a city from a street photo with the landmarks
+        cropped out? That’s one of ten questions we ask about each place.
+        Scores run from 1 to 100. Higher means more of a quality. For
+        mythology, for example, a high score means a wide gap between the
+        place’s reputation and an ordinary day there.
+      </p>
+      <p>
+        Each model makes three passes through the archive. GPT-6.2 Astra
+        scores one place per request. We shuffle the places for each pass
+        and send Claude Fable 5.2 ten places per request. Open a place to
+        compare the runs side by side.
+      </p>
+      <p>
+        We selected places and adapted names from
+        <a href="https://www.geonames.org/">GeoNames</a> under
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        The models supply the scores.
+      </p>
+
+      <h2><a routerLink="/things">Things</a></h2>
+      <p>
+        How relevant was democracy in 1994? How much did the world care about
+        cultural history in 2007?
+      </p>
+      <p>
+        For each thing in the archive, you can see how its estimated relevance
+        changed from 1980 to 2020 and compare its trend with others.
+      </p>
+
       <ol>
         <li>We add a new thing to the archive.</li>
         <li>
@@ -36,12 +68,6 @@
           using Pearson correlation.
         </li>
       </ol>
-
-      <p>
-        None of this is measured data. Every figure is an estimate produced by
-        AI, without sources or verification. Read it as a record of how an AI
-        summarizes the world, not as fact.
-      </p>
     </div>
   </article>
 

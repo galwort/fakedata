@@ -18,6 +18,28 @@
   margin-top: 2rem;
   padding-bottom: 1rem;
 
+  a {
+    text-underline-offset: 0.18em;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration-color: var(--fd-gold);
+    }
+  }
+
+  h2 a {
+    text-decoration: none;
+
+    &::after {
+      content: " →";
+    }
+
+    &:hover,
+    &:focus-visible {
+      text-decoration-line: underline;
+    }
+  }
+
   p {
     margin: 0 0 1.5rem;
     font-size: 1.0625rem;
