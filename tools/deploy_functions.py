@@ -3,6 +3,7 @@ import base64
 import http.client
 import json
 import os
+import re
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -42,6 +43,40 @@ def request(host, path, auth=None, body=None, content_type=None):
         connection.close()
 
 
+def report_failure(result, auth):
+    # Logs may contain signed blob URLs. Report only known milestones and
+    # error categories, never the raw Azure responses.
+    stages = [
+        "extracting", "repository", "build", "oryx", "python", "unsupported",
+        "no space", "kudusync", "failed", "error", "denied", "not found",
+        "does not exist", "permission", "out of memory", "storage", "blob",
+        "container", "squashfs", "upload", "package", "updating", "reset",
+        "sync", "timeout", "forbidden", "authentication", "authorization",
+        "expired", "conflict", "invalid", "400", "401", "403", "404", "500",
+    ]
+
+    def report(message):
+        matched = [s for s in stages if s in str(message).lower()]
+        if matched:
+            print("Deployment log keywords:", ", ".join(matched))
+
+    report(result.get("status_text"))
+    deployment = result.get("id", "")
+    if not re.fullmatch(r"[\w-]+", deployment):
+        return
+    path = f"/api/deployments/{deployment}/log"
+    code, _, data = request(SCM, path, auth)
+    if code != 200:
+        print(f"Deployment log unavailable (HTTP {code})")
+        return
+    for item in json.loads(data):
+        report(item.get("message"))
+        if item.get("details_url") and re.fullmatch(r"[\w-]+", item.get("id", "")):
+            code, _, details = request(SCM, path + "/" + item["id"], auth)
+            if code == 200:
+                report(" ".join(str(row.get("message")) for row in json.loads(details)))
+
+
 def deploy(path, revision, auth):
     with ZipFile(path) as package:
         required = {"host.json", "scores/function.json", "topics/function.json",
@@ -69,9 +104,14 @@ def deploy(path, revision, auth):
             continue
         if code != 200:
             raise RuntimeError(f"Azure deployment status unavailable (HTTP {code})")
-        status = int(json.loads(data)["status"])
+        result = json.loads(data)
+        if result.get("deployer") != "github-" + revision[:12]:
+            print("Waiting for this deployment to start", flush=True)
+            continue
+        status = int(result["status"])
         print(f"Azure deployment status {status}", flush=True)
         if status == 3:
+            report_failure(result, auth)
             raise RuntimeError("Azure reported deployment failure")
         if status == 4:
             return
@@ -95,5 +135,11 @@ def check_release(revision):
 
 if __name__ == "__main__":
     commit = os.environ["GITHUB_SHA"]
-    deploy(Path("function.zip"), commit, authorization(os.environ["AZURE_FUNCTIONAPP_PUBLISH_PROFILE"]))
+    auth = authorization(os.environ["AZURE_FUNCTIONAPP_PUBLISH_PROFILE"])
+    # The package already contains the pinned Python 3.9 dependencies.
+    settings = {"SCM_DO_BUILD_DURING_DEPLOYMENT": "false", "ENABLE_ORYX_BUILD": "false"}
+    status, _, _ = request(SCM, "/api/settings", auth, json.dumps(settings).encode(), "application/json")
+    if status not in (200, 204):
+        raise RuntimeError(f"Could not disable remote build (HTTP {status})")
+    deploy(Path("function.zip"), commit, auth)
     check_release(commit)

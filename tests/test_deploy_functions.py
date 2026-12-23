@@ -37,7 +37,7 @@ class ReleaseChecks(TestCase):
         send.side_effect = [
             (202, "/api/deployments/latest?deployer=github-revision", b""),
             (202, None, b""),
-            (200, None, b'{"status":4}'),
+            (200, None, b'{"status":4,"deployer":"github-revision"}'),
             (200, None, b'previous'),
             (200, None, b'revision'),
         ]
