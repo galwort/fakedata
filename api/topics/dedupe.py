@@ -7,6 +7,10 @@ from difflib import SequenceMatcher
 NEIGHBORS = 5
 JUDGE_BATCH = 8
 
+# Existing IDs also identify prior score runs. Use the corrected spelling
+# for prompts and comparisons without renaming any Firestore documents.
+LABEL_ALIASES = {"sportsrivalries": "sports-rivalries", "wellbeing": "well-being"}
+
 # Exact names from the three confirmed November 27 cleanup decisions.
 # Absent topics have no embedding in the live catalog, so the similarity
 # review alone cannot prevent them from being generated again. Do not
@@ -51,11 +55,11 @@ def candidate_slug(value):
     if not isinstance(value, str):
         return ""
     slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
-    return "" if slug in RETIRED_SLUGS else slug
+    return "" if slug in RETIRED_SLUGS else LABEL_ALIASES.get(slug, slug)
 
 
 def surface(value):
-    return value.replace("-", " ")
+    return LABEL_ALIASES.get(value, value).replace("-", " ")
 
 def indexed_embeddings(items, count):
     """Bind provider vectors to their actual inputs, not response order."""
@@ -108,12 +112,12 @@ def shortlist(topic, refs, unit):
 def review_topics(pools, existing, embed, judge, limit=3):
     """Review both sources in order; exact catalog hits never reach the judge."""
     base = list(dict.fromkeys(existing))
-    seen = set(base)
+    seen = {surface(slug) for slug in base}
     candidates = []
     for source, pool in enumerate(pools):
         for topic in pool:
-            if topic and topic not in seen:
-                seen.add(topic)
+            if topic and surface(topic) not in seen:
+                seen.add(surface(topic))
                 candidates.append((source, topic))
     accepted = [[] for _ in pools]
     if not candidates:

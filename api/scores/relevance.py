@@ -1,4 +1,3 @@
-from argparse import ArgumentParser
 from azure.identity import DefaultAzureCredential
 from azure.keyvault.secrets import SecretClient
 from datetime import datetime, timezone
@@ -13,10 +12,15 @@ secret_client = SecretClient(vault_url=vault_url, credential=credential)
 
 client = OpenAI(api_key=secret_client.get_secret("OAIKey").value)
 
-firestore_sdk = secret_client.get_secret("FirebaseSDK").value
-cred = credentials.Certificate(loads(firestore_sdk))
-firebase_admin.initialize_app(cred)
+# The generator may have initialized the default app in this worker.
+try:
+    firebase_admin.get_app()
+except ValueError:
+    firestore_sdk = secret_client.get_secret("FirebaseSDK").value
+    firebase_admin.initialize_app(credentials.Certificate(loads(firestore_sdk)))
 db = firestore.client()
+
+SCORE_YEARS = frozenset(str(year) for year in range(1980, 2021))
 
 
 def gen_relevance_scores(topic, model):
@@ -42,6 +46,12 @@ def gen_relevance_scores(topic, model):
 
 
 def update_firestore(topic, relevance_scores, model):
+    if not isinstance(relevance_scores, dict) or relevance_scores.keys() != SCORE_YEARS:
+        raise ValueError("Expected relevance scores for exactly 1980 through 2020")
+    for year, score in relevance_scores.items():
+        if type(score) not in (int, float) or not 0 <= score <= 1:
+            raise ValueError(f"Expected a numeric relevance score from 0 to 1 for {year}")
+
     topic = topic.replace(" ", "-").lower()
     topic_ref = db.collection("topics").document(topic)
     topic_doc = topic_ref.get()

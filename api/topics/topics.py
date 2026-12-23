@@ -1,3 +1,5 @@
+import logging
+from azure.core.exceptions import AzureError
 from azure.identity import DefaultAzureCredential
 from azure.keyvault.secrets import SecretClient
 from datetime import datetime, timezone
@@ -8,8 +10,8 @@ from heapq import nlargest
 from json import loads, dumps
 from math import sqrt
 from openai import OpenAI
-from requests import get
-from .dedupe import candidate_slug, indexed_embeddings, review_topics
+from requests import get, RequestException
+from .dedupe import candidate_slug, indexed_embeddings, review_topics, surface
 import firebase_admin
 
 vault_url = "https://kv-galwort.vault.azure.net/"
@@ -18,15 +20,13 @@ secret_client = SecretClient(vault_url=vault_url, credential=credential)
 
 client = OpenAI(api_key=secret_client.get_secret("OAIKey").value)
 
-firestore_sdk = secret_client.get_secret("FirebaseSDK").value
-cred = credentials.Certificate(loads(firestore_sdk))
 try:
     firebase_admin.get_app()
 except ValueError:
-    firebase_admin.initialize_app(cred)
+    firestore_sdk = secret_client.get_secret("FirebaseSDK").value
+    firebase_admin.initialize_app(credentials.Certificate(loads(firestore_sdk)))
 db = firestore.client()
 
-news_key = secret_client.get_secret("NewsAPIKey").value
 MATERIAL_ICONS_URL = "https://fonts.google.com/metadata/icons"
 EMBEDDING_MODEL = "text-embedding-3-small"
 ICON_CANDIDATE_COUNT = 12
@@ -187,7 +187,7 @@ def gen_topics_from_topics(model, topics, num_topics=3):
     )
     user_message = {
         "role": "user",
-        "content": dumps({"topics": topics, "num_topics": num_candidates}),
+        "content": dumps({"topics": [surface(t) for t in topics], "num_topics": num_candidates}),
     }
 
     messages = [{"role": "system", "content": system_message}, user_message]
@@ -202,25 +202,38 @@ def gen_topics_from_topics(model, topics, num_topics=3):
 
 
 def get_news_topics():
-    news_url = f"https://newsapi.org/v2/top-headlines?country=us&apiKey={news_key}"
-    response = get(news_url)
+    response = get(
+        "https://newsapi.org/v2/top-headlines?country=us",
+        headers={"X-Api-Key": secret_client.get_secret("NewsAPIKey").value},
+        timeout=20,
+    )
+    response.raise_for_status()
     news = response.json()
-    topics = ""
-    for topic in [article["title"] for article in news["articles"]]:
-        if "[Removed]" in topic:
+    if not isinstance(news, dict) or not isinstance(news.get("articles"), list):
+        raise ValueError("Invalid headlines response")
+    titles = []
+    for article in news["articles"]:
+        title = article.get("title") if isinstance(article, dict) else None
+        if not isinstance(title, str) or "[Removed]" in title:
             continue
-
-        last_hyphen = topic.rfind(" - ")
-        if last_hyphen != -1:
-            topic = topic[:last_hyphen]
-
-        topics += topic + "\n"
-    topics = topics.rstrip("\n")
-
-    return topics
+        title = title.rsplit(" - ", 1)[0].strip()
+        if title:
+            titles.append(title)
+    return "\n".join(titles)
 
 
 def gen_topics_from_news(model, num_topics=3):
+    # A missing news key, quota error or outage must not discard candidates
+    # from the catalog. Both sources still pass through the same review.
+    try:
+        headlines = get_news_topics()
+    except (AzureError, RequestException, ValueError) as error:
+        logging.warning("News source unavailable (%s), using catalog only", type(error).__name__)
+        return []
+    if not headlines:
+        logging.warning("No usable headlines, using catalog only")
+        return []
+
     num_candidates = max(num_topics * 4, 12)
     system_message = (
         f"You are tasked to generate {num_candidates} candidate topics "
@@ -235,7 +248,7 @@ def gen_topics_from_news(model, num_topics=3):
     )
     user_message = {
         "role": "user",
-        "content": get_news_topics(),
+        "content": headlines,
     }
 
     messages = [{"role": "system", "content": system_message}, user_message]
@@ -322,7 +335,8 @@ def judge_topic_neighbors(model, batch):
                 "or broader/narrower are not duplicates: weather is not weather disasters, "
                 "and health is not healthcare. For each other verdict set match to null. "
                 "Mark unsuitable for vague, speculative, or essay-like labels without a "
-                "clear stable subject, such as Ancient Migration Pathways or Philosophical "
+                "clear stable subject, or missing word boundaries such as sportsrivalries. "
+                "Examples of vague labels include Ancient Migration Pathways and Philosophical "
                 "Musings on Time and Space. A real, recognizable topic can be specialized; "
                 "don't reject a subject solely for its length or academic field. "
                 "Use uncertain when you cannot justify publishing it. Distinct means "
@@ -341,6 +355,12 @@ def main():
     candidates = (gen_topics_from_topics(model, known), gen_topics_from_news(model))
     accepted = review_topics(candidates, known, embed_texts,
                              lambda batch: judge_topic_neighbors(model, batch))
+    created = 0
     for pool in accepted:
         for topic in pool:
-            update_firestore(topic, model)
+            if update_firestore(topic, model):
+                created += 1
+    logging.info("Daily generation proposed %d from catalog and %d from news, created %d",
+                 len(candidates[0]), len(candidates[1]), created)
+    if not created:
+        logging.warning("Daily generation produced no new things")

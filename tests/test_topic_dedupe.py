@@ -98,6 +98,14 @@ class AdmissionChecks(unittest.TestCase):
         self.assertEqual(review_topics((['ai', ''], ['ai']), ['ai'],
                                        self.fail, self.fail), [[], []])
 
+    def test_legacy_word_boundaries_do_not_create_a_second_history(self):
+        self.assertEqual(dedupe.candidate_slug('sportsrivalries'), 'sports-rivalries')
+        self.assertEqual(dedupe.surface('sportsrivalries'), 'sports rivalries')
+        self.assertEqual(dedupe.candidate_slug('sportsmanship'), 'sportsmanship')
+        self.assertEqual(review_topics((['sports-rivalries'], ['well-being']),
+                                       ['sportsrivalries', 'wellbeing'],
+                                       self.fail, self.fail), [[], []])
+
     def test_alias_reaches_judge_even_when_other_neighbors_rank_higher(self):
         # More than five closer vectors and two closer spellings in both directions.
         cases = [
@@ -192,12 +200,14 @@ class PublicationChecks(unittest.TestCase):
         vault = Mock()
         vault.get_secret.return_value.value = '{}'
         modules = {
+            'azure.core.exceptions': SimpleNamespace(AzureError=PermissionError),
             'azure.identity': SimpleNamespace(DefaultAzureCredential=Mock()),
             'azure.keyvault.secrets': SimpleNamespace(SecretClient=Mock(return_value=vault)),
             'firebase_admin': Mock(),
             'google.api_core.exceptions': SimpleNamespace(AlreadyExists=AlreadyExists),
             'openai': SimpleNamespace(OpenAI=Mock()),
-            'requests': SimpleNamespace(get=Mock(side_effect=AssertionError('unexpected HTTP'))),
+            'requests': SimpleNamespace(get=Mock(side_effect=AssertionError('unexpected HTTP')),
+                                        RequestException=TimeoutError),
             '_test_topics.dedupe': dedupe,
         }
         path = Path(dedupe.__file__).with_name('topics.py')
@@ -292,6 +302,47 @@ class PublicationChecks(unittest.TestCase):
                  dict(index=0, verdict='distinct', match=None)
              ]), self.assertRaises(ValueError):
             self.app.main()
+        self.collection.document.assert_not_called()
+
+    def test_failed_news_source_still_reviews_catalog_candidates(self):
+        self.collection.stream.return_value = [SimpleNamespace(id='sportsrivalries')]
+        for error in (PermissionError(), TimeoutError(), ValueError()):
+            with self.subTest(error=type(error)), \
+                 patch.object(self.app, 'gen_topics_from_topics',
+                              return_value=['sports-rivalries', 'coffee']), \
+                 patch.object(self.app, 'get_news_topics', side_effect=error), \
+                 patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
+                 patch.object(self.app, 'judge_topic_neighbors', return_value=[
+                     dict(index=0, verdict='distinct', match=None)
+                 ]) as judge, patch('builtins.print'), self.assertLogs(level='WARNING'):
+                self.app.main()
+                self.assertEqual(judge.call_args.args[1][0]['topic'], 'coffee')
+                self.collection.document.assert_called_once_with('coffee')
+                self.ref.create.assert_called_once()
+                self.collection.reset_mock()
+
+    def test_headlines_are_checked_and_malformed_titles_ignored(self):
+        with patch.object(self.app, 'get') as get:
+            response = get.return_value
+            response.json.return_value = {
+                'articles': [None, {}, {'title': None}, {'title': '[Removed]'},
+                             {'title': 'A story - Publisher'}],
+            }
+            self.assertEqual(self.app.get_news_topics(), 'A story')
+            response.raise_for_status.assert_called_once()
+            self.assertNotIn('apiKey', get.call_args.args[0])
+            self.assertGreater(get.call_args.kwargs['timeout'], 0)
+            response.json.return_value = {'status': 'error'}
+            with self.assertRaises(ValueError):
+                self.app.get_news_topics()
+
+    def test_no_new_things_is_visible_without_relaxing_review(self):
+        self.collection.stream.return_value = [SimpleNamespace(id='coffee')]
+        with patch.object(self.app, 'gen_topics_from_topics', return_value=['coffee']), \
+             patch.object(self.app, 'get_news_topics', return_value=''), \
+             self.assertLogs(level='WARNING') as logs:
+            self.app.main()
+        self.assertIn('no new things', ' '.join(logs.output))
         self.collection.document.assert_not_called()
 
 
