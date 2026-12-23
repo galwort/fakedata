@@ -12,25 +12,16 @@
             >{{ currentTopic }}</span
           ><fd-sparkle class="spark" [style.color]="accent"></fd-sparkle>
         </span>
+        <span class="measure" aria-hidden="true">
+          <span class="fd-headline sample">
+            <span *ngFor="let card of cards">Data on {{ card.title }}</span>
+            <fd-sparkle class="spark"></fd-sparkle>
+          </span>
+        </span>
       </h1>
       <p class="fd-dek">AI estimates of things that are hard to measure.</p>
     </div>
   </section>
-
-  <nav class="fd-page archives" aria-label="Explore the archives">
-    <a routerLink="/people">
-      <span class="fd-kicker">People <span aria-hidden="true">→</span></span>
-      <span class="fd-headline">How well can a scientist tell a story?</span>
-    </a>
-    <a routerLink="/places">
-      <span class="fd-kicker">Places <span aria-hidden="true">→</span></span>
-      <span class="fd-headline">Would you recognize a city without its landmarks?</span>
-    </a>
-    <a routerLink="/things">
-      <span class="fd-kicker">Things <span aria-hidden="true">→</span></span>
-      <span class="fd-headline">How relevant was democracy in 1994?</span>
-    </a>
-  </nav>
 
   <section class="latest" *ngIf="cards.length">
     <div class="fd-page">

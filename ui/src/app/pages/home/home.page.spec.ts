@@ -25,18 +25,15 @@ describe('HomePage', () => {
     expect(component).toBeTruthy();
   });
 
-  it('links to all three archives before the latest things load', () => {
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('a[href="/people"]')).toBeTruthy();
-    expect(host.querySelector('a[href="/places"]')).toBeTruthy();
-    expect(host.querySelector('a[href="/things"]')).toBeTruthy();
-  });
-
-  it('fits each full headline without moving the text below it', async () => {
+  it('uses the widest headline to fit every topic at one size until resize', async () => {
     // Allow the browser to deliver layout and resize notifications.
     const render = () => new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
     );
+    const longest = 'international sports rivalries';
+    component.cards = ['AI', longest].map(title => ({
+      title, id: title, icon: '', color: '', meta: '', points: '', endX: 0, endY: 0, modifiedMs: 0,
+    }));
     component.currentTopic = 'AI';
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
@@ -49,12 +46,13 @@ describe('HomePage', () => {
     heading.style.fontSize = '40px';
     await render();
     const top = dek.getBoundingClientRect().top;
-    expect(getComputedStyle(line).fontSize).toBe('40px');
+    const shortSize = getComputedStyle(line).fontSize;
+    expect(parseFloat(shortSize)).toBeLessThan(40);
 
-    component.currentTopic = 'international sports rivalries';
+    component.currentTopic = longest;
     fixture.detectChanges();
     await render();
-    expect(parseFloat(getComputedStyle(line).fontSize)).toBeLessThan(40);
+    expect(getComputedStyle(line).fontSize).toBe(shortSize);
     expect(line.getBoundingClientRect().width).toBeLessThanOrEqual(300);
     expect(line.querySelector('.topic')!.getClientRects().length).toBe(1);
     expect(dek.getBoundingClientRect().top).toBe(top);
@@ -62,6 +60,11 @@ describe('HomePage', () => {
     heading.style.width = '1000px';
     await render();
     expect(getComputedStyle(line).fontSize).toBe('40px');
-    expect(dek.getBoundingClientRect().top).toBe(top);
+    const wideTop = dek.getBoundingClientRect().top;
+    component.currentTopic = 'AI';
+    fixture.detectChanges();
+    await render();
+    expect(getComputedStyle(line).fontSize).toBe('40px');
+    expect(dek.getBoundingClientRect().top).toBe(wideTop);
   });
 });

@@ -1,14 +1,37 @@
 .hero {
-  padding: 4.5rem 0 4rem;
+  padding: 1.75rem 0;
   border-bottom: 1px solid var(--fd-rule);
 }
 
 .headline {
+  position: relative;
   display: flex;
   align-items: center;
   margin: 0;
-  font-size: clamp(2.5rem, 6.5vw, 4.5rem);
-  height: 1.05em;
+  font-size: 2.5rem;
+  line-height: 1.05;
+}
+
+.hero .fd-kicker { margin-bottom: .5rem; }
+.hero .fd-dek { margin-top: .5rem; font-size: 1rem; }
+
+// All candidates share one grid cell, so its intrinsic width is the widest label.
+.measure {
+  position: absolute;
+  visibility: hidden;
+  left: 0;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+}
+
+.sample {
+  display: grid;
+  width: max-content;
+  white-space: nowrap;
+
+  span { grid-area: 1 / 1; }
+  .spark { grid-area: 1 / 2; }
 }
 
 .line {
@@ -40,52 +63,8 @@
   opacity: 0;
 }
 
-.archives {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem;
-  margin-top: 2.5rem;
-
-  a {
-    border-top: 3px solid var(--fd-blue);
-    padding-top: 0.875rem;
-    text-decoration: none;
-
-    &:nth-child(2) {
-      border-color: var(--fd-green);
-    }
-
-    &:last-child {
-      border-color: var(--fd-red);
-    }
-
-    &:hover .fd-headline,
-    &:focus-visible .fd-headline {
-      text-decoration: underline;
-      text-underline-offset: 0.15em;
-    }
-  }
-
-  .fd-kicker {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 0.5rem;
-  }
-
-  .fd-headline {
-    display: block;
-    font-size: clamp(1.25rem, 2.2vw, 1.625rem);
-    line-height: 1.2;
-    text-wrap: balance;
-  }
-}
-
-@media (max-width: 720px) {
-  .archives { grid-template-columns: 1fr; }
-}
-
 .latest {
-  padding: 3rem 0 0;
+  padding-top: 2rem;
 }
 
 .section-head {

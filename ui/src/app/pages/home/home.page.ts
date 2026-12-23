@@ -68,26 +68,23 @@ export class HomePage implements OnInit, OnDestroy {
 
     const line = ref.nativeElement;
     const heading = line.parentElement!;
+    // Observe a zero-height ruler so changing the visible font cannot resize it.
+    const ruler = heading.querySelector<HTMLElement>('.measure')!;
+    const sample = ruler.querySelector<HTMLElement>('.sample')!;
     const fit = () => {
-      // Measure the whole line at its original size, including the sparkle.
-      line.style.fontSize = '';
-      const available = heading.getBoundingClientRect().width;
-      const natural = line.getBoundingClientRect().width;
-      if (available > 0 && natural > available) {
-        line.style.fontSize = `${(available - 1) / natural}em`;
+      const available = ruler.getBoundingClientRect().width;
+      const widest = sample.getBoundingClientRect().width;
+      if (available > 1 && widest > 0) {
+        line.style.fontSize = `${Math.min(1, (available - 1) / widest)}em`;
       }
     };
 
+    // The sample stays at the design size. Only a new set of labels, a font
+    // change or a resize can affect the fit, never the current rotation index.
     const resize = new ResizeObserver(fit);
-    resize.observe(heading);
-    const changes = new MutationObserver(fit);
-    changes.observe(line, { characterData: true, childList: true, subtree: true });
-    document.fonts.addEventListener('loadingdone', fit);
-    this.stopFitting = () => {
-      resize.disconnect();
-      changes.disconnect();
-      document.fonts.removeEventListener('loadingdone', fit);
-    };
+    resize.observe(ruler);
+    resize.observe(sample);
+    this.stopFitting = () => resize.disconnect();
   }
 
   async fetchData() {
