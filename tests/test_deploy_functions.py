@@ -52,5 +52,5 @@ class ReleaseChecks(TestCase):
         with patch("builtins.print") as output:
             release.inspect_timer(hosts)
         hosts.list_blobs.assert_called_once_with(name_starts_with="timers/fa-fakedata/")
-        hosts.download_blob.assert_called_once_with(timer, length=4096)
+        hosts.download_blob.assert_called_once_with(timer, offset=0, length=4096)
         output.assert_called_once_with("Timer Last: 2026-12-23T02:00:00+00:00")

@@ -76,7 +76,7 @@ def inspect_timer(hosts):
     statuses = [b.name for b in hosts.list_blobs(name_starts_with=prefix)
                 if re.fullmatch(re.escape(prefix) + r"(?:[\w.]+\.)?timer/status", b.name, re.I)]
     if len(statuses) == 1:
-        data = json.loads(hosts.download_blob(statuses[0], length=4096).readall())
+        data = json.loads(hosts.download_blob(statuses[0], offset=0, length=4096).readall())
         for field in ("Last", "Next", "LastUpdated"):
             date = str(data.get(field, ""))
             if re.fullmatch(r"[0-9T:.+Z-]{10,40}", date):
