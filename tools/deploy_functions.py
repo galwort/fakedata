@@ -5,6 +5,7 @@ import json
 import os
 import re
 import time
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -44,21 +45,14 @@ def request(host, path, auth=None, body=None, content_type=None):
 
 
 def report_failure(result, auth):
-    # Logs may contain signed blob URLs. Report only known milestones and
-    # error categories, never the raw Azure responses.
-    stages = [
-        "extracting", "repository", "build", "oryx", "python", "unsupported",
-        "no space", "kudusync", "failed", "error", "denied", "not found",
-        "does not exist", "permission", "out of memory", "storage", "blob",
-        "container", "squashfs", "upload", "package", "updating", "reset",
-        "sync", "timeout", "forbidden", "authentication", "authorization",
-        "expired", "conflict", "invalid", "400", "401", "403", "404", "500",
-    ]
-
+    # Deployment messages can contain signed URLs. Only include sanitized
+    # build messages and never include settings or application logs.
     def report(message):
-        matched = [s for s in stages if s in str(message).lower()]
-        if matched:
-            print("Deployment log keywords:", ", ".join(matched))
+        for line in str(message or "").splitlines():
+            if re.search(r"(?i)(token|bearer|password|secret|accountkey|sig=|authorization:|connectionstring)", line):
+                continue
+            line = re.sub(r"https?://\S+|\S*[?=]\S+|[a-zA-Z0-9+_%-]{24,}", "[omitted]", line)
+            print("Azure build:", line[:240])
 
     report(result.get("status_text"))
     deployment = result.get("id", "")
@@ -71,10 +65,11 @@ def report_failure(result, auth):
         return
     for item in json.loads(data):
         report(item.get("message"))
-        if item.get("details_url") and re.fullmatch(r"[\w-]+", item.get("id", "")):
+        if re.fullmatch(r"[\w-]+", str(item.get("id", ""))):
             code, _, details = request(SCM, path + "/" + item["id"], auth)
             if code == 200:
-                report(" ".join(str(row.get("message")) for row in json.loads(details)))
+                for detail in json.loads(details)[-10:]:
+                    report(detail.get("message"))
 
 
 def deploy(path, revision, auth):
@@ -136,6 +131,12 @@ def check_release(revision):
 if __name__ == "__main__":
     commit = os.environ["GITHUB_SHA"]
     auth = authorization(os.environ["AZURE_FUNCTIONAPP_PUBLISH_PROFILE"])
+    if sys.argv[1:] == ["--diagnose"]:
+        status, _, data = request(SCM, "/api/deployments/latest", auth)
+        if status != 200:
+            raise RuntimeError(f"Deployment history unavailable (HTTP {status})")
+        report_failure(json.loads(data), auth)
+        sys.exit(0)
     # The package already contains the pinned Python 3.9 dependencies.
     settings = {"SCM_DO_BUILD_DURING_DEPLOYMENT": "false", "ENABLE_ORYX_BUILD": "false"}
     status, _, _ = request(SCM, "/api/settings", auth, json.dumps(settings).encode(), "application/json")

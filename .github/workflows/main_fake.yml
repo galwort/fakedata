@@ -10,7 +10,21 @@ on:
   workflow_dispatch:
 
 jobs:
+  inspect-api:
+    if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[inspect-api]') }}
+    runs-on: ubuntu-latest
+    environment: Production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect most recent Function App deployment
+        env:
+          AZURE_FUNCTIONAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}
+        run: python tools/deploy_functions.py --diagnose
+
   build:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[inspect-api]') }}
     runs-on: ubuntu-22.04
 
     steps:
