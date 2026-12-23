@@ -16,7 +16,10 @@ import { SparkleComponent } from './sparkle.component';
         <p class="line">
           {{ line }}
         </p>
-        <p class="fine">THE FAKE DATA PROJECT</p>
+        <div class="fine">
+          <span>THE FAKE DATA PROJECT</span>
+          <a routerLink="/about" routerLinkActive="active" ariaCurrentWhenActive="page">About</a>
+        </div>
       </div>
     </footer>
   `,
@@ -65,11 +68,33 @@ import { SparkleComponent } from './sparkle.component';
       }
 
       .fine {
-        margin: 1.5rem 0 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+        margin-top: 0.5rem;
         font-family: var(--fd-mono);
         font-size: 0.6875rem;
         letter-spacing: 0.2em;
-        color: #777;
+        color: #989898;
+      }
+
+      .fine a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: #d6d6d6;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        text-underline-offset: 0.3em;
+      }
+
+      .fine a:hover,
+      .fine a:focus-visible,
+      .fine a.active {
+        color: var(--fd-gold);
       }
     `,
   ],

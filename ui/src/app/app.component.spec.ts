@@ -1,15 +1,16 @@
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterModule } from '@angular/router';
 
 import { AppComponent } from './app.component';
+import { FooterComponent } from './shared/footer.component';
 
 describe('AppComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [AppComponent],
-      imports: [RouterModule],
+      imports: [RouterModule, FooterComponent],
       providers: [provideRouter([{ path: '**', children: [] }])],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
@@ -25,21 +26,35 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a'));
-    expect(links.map(link => link.textContent)).toEqual(['People', 'Places', 'Things', 'About']);
+    expect(links.map(link => link.textContent)).toEqual(['People', 'Places', 'Things']);
     for (const [url, label] of [
       ['/people/1', 'People'],
       ['/places?search=Rome', 'Places'],
       ['/places/3169070?run=2#scores', 'Places'],
       ['/on/coffee', 'Things'],
-      ['/about', 'About'],
     ]) {
-      await TestBed.inject(Router).navigateByUrl(url);
+      await TestBed.inject(NgZone).run(() => TestBed.inject(Router).navigateByUrl(url));
       await fixture.whenStable();
       fixture.detectChanges();
       const active = links.filter(link => link.classList.contains('active'));
       expect(active.map(link => link.textContent)).toEqual([label]);
       expect(active[0].getAttribute('aria-current')).toBe('location');
     }
+  });
+
+  it('links to About from the footer without highlighting an archive', async () => {
+    const header = TestBed.createComponent(AppComponent);
+    const footer = TestBed.createComponent(FooterComponent);
+    header.detectChanges();
+    footer.detectChanges();
+    const link = footer.nativeElement.querySelector('a[href="/about"]');
+    expect(link.textContent).toBe('About');
+    await TestBed.inject(NgZone).run(() => TestBed.inject(Router).navigateByUrl('/about'));
+    await footer.whenStable();
+    header.detectChanges();
+    footer.detectChanges();
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(header.nativeElement.querySelector('nav .active')).toBeNull();
   });
 
 });

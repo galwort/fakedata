@@ -6,68 +6,85 @@
         The fake data<fd-sparkle class="spark"></fd-sparkle> project
       </h1>
       <p class="fd-dek">
-        We ask AI models to put numbers on qualities that are hard to measure.
+        We ask AI to put numbers on things that are hard to measure.
+        Then we ask again.
       </p>
       <hr class="fd-rule" />
     </header>
 
     <div class="body">
       <p>
-        The scores tell you how a model answers a question. Different models
-        can disagree, and even the same model can give a different answer
-        the next time we ask.
+        We call the data “fake” because the scores come from AI estimates.
+        We define what to score and give the model a scale.
+        We call one set of answers for one subject a <strong>run</strong>.
+        We check for missing scores and values outside the scale. Comparing
+        runs shows how consistent the answers are. Even a consistent
+        estimate can be wrong.
       </p>
 
       <h2><a routerLink="/people">People</a></h2>
       <p>
-        How well can a scientist tell a story? We ask models to estimate
-        55 skills on a scale of 1 to 100 using each person’s public work.
-        Estimates are less certain when little of that work shows the skill.
+        We started with the <a href="https://www.nobelprize.org/prizes/lists/all-nobel-prizes/">Nobel Prize roster</a>
+        and left out organizations. That gave us 1,000 people. We defined
+        55 skills across seven groups by describing what each skill looks
+        like in someone’s public work. For teaching, we asked whether the
+        person used examples or a sequence of steps to make an unfamiliar
+        idea clear to a newcomer.
+      </p>
+      <p>
+        Two models each scored all 55 skills three times per person on a
+        scale of 1 to 100. Each profile shows all six estimates for each skill.
+        We required a score even when the public record offered few clues,
+        so some estimates rest on very little evidence.
       </p>
 
       <h2><a routerLink="/places">Places</a></h2>
       <p>
-        Could you recognize a city from a street photo with the landmarks
-        cropped out? That’s one of ten questions we ask about each place.
-        Scores run from 1 to 100. Higher means more of a quality. For
-        mythology, for example, a high score means a wide gap between the
-        place’s reputation and an ordinary day there.
+        We selected 1,000 cities, towns and smaller settlements across 243
+        countries and territories. We gave the models each place’s name and
+        location along with ten questions about everyday life. For visible
+        history, we asked how clearly someone running errands could see
+        different eras side by side.
       </p>
       <p>
-        Each model makes three passes through the archive. GPT-6.2 Astra
-        scores one place per request. We shuffle the places for each pass
-        and send Claude Fable 5.2 ten places per request. Open a place to
-        compare the runs side by side.
+        We used the same scale everywhere. A 1 meant the quality was barely
+        evident, 50 meant typical worldwide and 100 meant exceptionally strong.
+        We asked both models to judge each place independently. One received
+        a single place at a time. The other received groups of ten that we
+        reshuffled for each of three runs.
       </p>
       <p>
-        We selected places and adapted names from
+        We average each model’s three scores for each question separately.
+        <strong>Model gap</strong> shows how many points apart the two
+        averages are. Select a single run to compare just that pair of scores.
+      </p>
+      <p class="credit">
+        We adapted place names and locations from
         <a href="https://www.geonames.org/">GeoNames</a> under
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
-        The models supply the scores.
       </p>
 
       <h2><a routerLink="/things">Things</a></h2>
       <p>
-        How relevant was democracy in 1994? How much did the world care about
-        cultural history in 2007?
+        Each day we ask AI to suggest new topics based on the archive and
+        current U.S. headlines. We screen out duplicates, including alternate
+        names for the same subject. For scoring, we pass along just the topic
+        name and ask for an estimate of its relevance in each year from 1980
+        through 2020.
       </p>
       <p>
-        For each thing in the archive, you can see how its estimated relevance
-        changed from 1980 to 2020 and compare its trend with others.
+        Each run produces 41 scores from 0 to 1. We aim for three runs per
+        topic. The chart uses the first available score for each year.
+        The archive’s <strong>Avg</strong> column averages those 41 annual
+        values. A score of 0.75 appears as 75%. That’s a relevance score.
+        We didn’t survey people to find out how many followed the topic.
       </p>
-
-      <ol>
-        <li>We add a new thing to the archive.</li>
-        <li>
-          AI scores its relevance on a scale from 0 to 1 for each year from
-          1980 to 2020.
-        </li>
-        <li>We repeat the scoring process over time.</li>
-        <li>
-          We chart the scores and look for other things with similar trends
-          using Pearson correlation.
-        </li>
-      </ol>
+      <p>
+        To find <strong>Similar trends</strong>, we compare the chart with
+        a changing sample of other topics. We use Pearson correlation to
+        measure how closely their scores rise and fall together. We show
+        up to three matches with a correlation of at least 0.5.
+      </p>
     </div>
   </article>
 
