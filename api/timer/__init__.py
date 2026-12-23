@@ -1,32 +1,26 @@
-from azure.identity import DefaultAzureCredential
-from azure.keyvault.secrets import SecretClient
-from datetime import datetime, timezone
-from logging import info
-from requests import post
+import logging
 
 import azure.functions as func
 
-vault_url = "https://kv-fakedata.vault.azure.net/"
-credential = DefaultAzureCredential()
-secret_client = SecretClient(vault_url=vault_url, credential=credential)
-funckey_topics = secret_client.get_secret("TopicsFunctionKey").value
-funckey_scores = secret_client.get_secret("ScoresFunctionKey").value
-
 
 def main(mytimer: func.TimerRequest) -> None:
-    utc_timestamp = datetime.utcnow().replace(tzinfo=timezone.utc).isoformat()
-
     if mytimer.past_due:
-        info("The timer is past due!")
+        logging.warning("Daily refresh is past due")
 
-    info("Python timer trigger function ran at %s", utc_timestamp)
+    # Both stages live in this Function App. Calling them directly lets Azure
+    # record failures, without two HTTP round trips or extra Key Vault keys.
+    # Import at invocation so a provider outage cannot stop timer discovery.
+    try:
+        logging.info("Daily refresh starting generation")
+        from topics.topics import main as generate
 
-    response_one = post(
-        "https://fa-fakedata.azurewebsites.net/api/topics?code=" + funckey_topics
-    )
-    info("Topics response: %s", response_one.status_code)
+        generate()
+    finally:
+        # An earlier run may have left things waiting for scores. Still honor
+        # the original failure even when the scoring queue is empty.
+        logging.info("Daily refresh starting scoring")
+        from scores.relevance import main as score
 
-    response_two = post(
-        "https://fa-fakedata.azurewebsites.net/api/scores?code=" + funckey_scores
-    )
-    info("Scores response: %s", response_two.status_code)
+        score()
+
+    logging.info("Daily refresh completed")

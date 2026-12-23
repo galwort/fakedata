@@ -1,4 +1,3 @@
-from argparse import ArgumentParser
 from azure.identity import DefaultAzureCredential
 from azure.keyvault.secrets import SecretClient
 from datetime import datetime, timezone
@@ -11,12 +10,37 @@ vault_url = "https://kv-galwort.vault.azure.net/"
 credential = DefaultAzureCredential()
 secret_client = SecretClient(vault_url=vault_url, credential=credential)
 
-client = OpenAI(api_key=secret_client.get_secret("OAIKey").value)
+client = OpenAI(api_key=secret_client.get_secret("OAIKey").value, timeout=60, max_retries=1)
 
-firestore_sdk = secret_client.get_secret("FirebaseSDK").value
-cred = credentials.Certificate(loads(firestore_sdk))
-firebase_admin.initialize_app(cred)
+# The generator may have initialized the default app in this worker.
+try:
+    firebase_admin.get_app()
+except ValueError:
+    firestore_sdk = secret_client.get_secret("FirebaseSDK").value
+    firebase_admin.initialize_app(credentials.Certificate(loads(firestore_sdk)))
 db = firestore.client()
+
+SCORE_YEARS = {str(year): {"type": "number"} for year in range(1980, 2021)}
+SCORE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "annual_relevance",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "relevance": {
+                    "type": "object",
+                    "properties": SCORE_YEARS,
+                    "required": list(SCORE_YEARS),
+                    "additionalProperties": False,
+                },
+            },
+            "required": ["relevance"],
+            "additionalProperties": False,
+        },
+    },
+}
 
 
 def gen_relevance_scores(topic, model):
@@ -33,7 +57,7 @@ def gen_relevance_scores(topic, model):
 
     response = client.chat.completions.create(
         model=model,
-        response_format={"type": "json_object"},
+        response_format=SCORE_FORMAT,
         messages=messages,
     )
 
@@ -42,6 +66,12 @@ def gen_relevance_scores(topic, model):
 
 
 def update_firestore(topic, relevance_scores, model):
+    if not isinstance(relevance_scores, dict) or relevance_scores.keys() != SCORE_YEARS.keys():
+        raise ValueError("Expected relevance scores for exactly 1980 through 2020")
+    for year, score in relevance_scores.items():
+        if type(score) not in (int, float) or not 0 <= score <= 1:
+            raise ValueError(f"Expected a numeric relevance score from 0 to 1 for {year}")
+
     topic = topic.replace(" ", "-").lower()
     topic_ref = db.collection("topics").document(topic)
     topic_doc = topic_ref.get()
