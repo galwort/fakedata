@@ -33,6 +33,7 @@ class ReleaseChecks(TestCase):
                 package.writestr(f"{name}/function.json",
                                  json.dumps({"bindings": [{"schedule": "0 0 2 * * *"}]}))
                 package.writestr(f"{name}/__init__.py", "")
+            package.writestr("refresh.py", "")
             package.writestr("revision.txt", "revision\n")
             package.writestr("host.json", "{}")
             package.writestr(".python_packages/lib/site-packages/openai/__init__.py", "")

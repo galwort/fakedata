@@ -1,0 +1,89 @@
+"""Run the deployed refresh with its own Python dependencies.
+
+The Azure Python worker imports its own gRPC and protobuf libraries before
+function discovery. Changing sys.path inside that process cannot replace
+those modules safely. Keep the daily job and both manual entry points on
+the same, isolated set of packaged libraries.
+"""
+import logging
+from pathlib import Path
+import re
+import subprocess
+import sys
+import traceback
+
+
+ROOT = Path(__file__).resolve().parent
+PACKAGES = ROOT / ".python_packages" / "lib" / "site-packages"
+
+
+class RefreshFailed(RuntimeError):
+    """A sanitized failure category for the operation."""
+
+
+def failure_kind(error):
+    if isinstance(error, AttributeError):
+        # Distinguish client initialization failures without returning paths,
+        # stack frames or the contents of the exception to a public caller.
+        components = {"azure": "Azure", "openai": "Provider", "firebase_admin": "Firebase",
+                      "google": "Google", "grpc": "Grpc", "pydantic": "Validation"}
+        module = ""
+        for frame, _ in traceback.walk_tb(error.__traceback__):
+            module = frame.f_globals.get("__name__", "").partition(".")[0]
+        return components.get(module, "Runtime") + "AttributeError"
+    return type(error).__name__
+
+
+def execute(stage):
+    if stage == "generate":
+        from topics.topics import main
+        main()
+    elif stage in ("score", "ready"):
+        from scores.relevance import main
+        if stage == "score":
+            main()
+    elif stage == "daily":
+        try:
+            logging.info("Daily refresh starting generation")
+            execute("generate")
+        finally:
+            # An earlier run may have left things waiting for scores.
+            logging.info("Daily refresh starting scoring")
+            execute("score")
+        logging.info("Daily refresh completed")
+    else:
+        raise ValueError("Unknown refresh stage")
+
+
+def run(stage):
+    if not PACKAGES.is_dir():
+        # Local development uses the active virtual environment.
+        return execute(stage)
+
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve()), stage],
+        capture_output=True, text=True, errors="replace", timeout=570,
+    )
+    if result.stderr:
+        logging.info("%s", result.stderr.rstrip())
+    if result.returncode:
+        kind = result.stdout.strip()
+        raise RefreshFailed(kind if re.fullmatch(r"[A-Za-z_]\w{0,63}", kind) else "WorkerError")
+
+
+if __name__ == "__main__":
+    # -I -S excludes PYTHONPATH, user and system packages. Only stdlib and
+    # the contents of the deployed ZIP are available to application code.
+    sys.path.extend([str(ROOT), str(PACKAGES)])
+    logging.basicConfig(level=logging.INFO)
+    logging.getLogger("azure").setLevel(logging.WARNING)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    status = sys.stdout
+    sys.stdout = sys.stderr
+    try:
+        execute(sys.argv[1])
+    except Exception as error:
+        # Keep provider responses, request headers and credentials out of logs.
+        traceback.print_tb(error.__traceback__)
+        print(failure_kind(error), file=status)
+        sys.exit(1)

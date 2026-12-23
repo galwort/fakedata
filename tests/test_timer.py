@@ -5,6 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from api import refresh
+
 
 class TimerChecks(unittest.TestCase):
     def setUp(self):
@@ -16,9 +18,14 @@ class TimerChecks(unittest.TestCase):
         modules = {
             'azure': SimpleNamespace(functions=functions),
             'azure.functions': functions,
+            'refresh': refresh,
         }
         with patch.dict(sys.modules, modules):
             spec.loader.exec_module(self.timer)
+
+        packages = patch.object(refresh, "PACKAGES", Mock(is_dir=lambda: False))
+        packages.start()
+        self.addCleanup(packages.stop)
 
         self.generate = Mock()
         self.score = Mock()

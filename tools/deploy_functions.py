@@ -98,7 +98,7 @@ def inspect_package(content, revision=None):
             raise RuntimeError("Invalid package CRC")
         if revision:
             required = {f"{name}/__init__.py" for name in FUNCTIONS}
-            required.update({"revision.txt", ".python_packages/lib/site-packages/openai/__init__.py"})
+            required.update({"refresh.py", "revision.txt", ".python_packages/lib/site-packages/openai/__init__.py"})
             if not required <= names or package.read("revision.txt").decode().strip() != revision:
                 raise RuntimeError("Incomplete or mismatched Function App artifact")
         abis = sorted(set(re.findall(r"cpython-(\d+)-", " ".join(names))))
