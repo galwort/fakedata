@@ -8,7 +8,7 @@ import time
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from zipfile import ZipFile
 
 
@@ -44,12 +44,40 @@ def request(host, path, auth=None, body=None, content_type=None):
         connection.close()
 
 
+def check_package(auth):
+    # Only report compatibility with the current deployment mode. Never
+    # log the settings, package address or its SAS query.
+    code, _, raw = request(SCM, "/api/settings", auth)
+    if code != 200:
+        raise RuntimeError(f"Deployment configuration unavailable (HTTP {code})")
+    config = {k.lower(): v for k, v in json.loads(raw).items()}
+    url = urlsplit(config.get("website_run_from_package", ""))
+    if url.scheme != "https" or not re.fullmatch(r"[a-z0-9]+\.blob\.core\.windows\.net", url.hostname or ""):
+        print("Package check: no external Azure blob configured")
+        return
+    same_account = "AccountName=" + url.hostname.partition(".")[0] + ";" in config.get("azurewebjobsstorage", "") + ";"
+    print("Package check: using the Function App storage account:", same_account)
+    print("Package check: timer disabled:", str(config.get("azurewebjobs.timer.disabled", "")).lower() in ("true", "1"))
+    print("Package check: configured ZIP:", url.path.lower().endswith(".zip"))
+    if "sig" not in parse_qs(url.query):
+        print("Package check: requires identity-based access")
+        return
+    connection = http.client.HTTPSConnection(url.hostname, timeout=20)
+    try:
+        connection.request("HEAD", url.path + "?" + url.query)
+        response = connection.getresponse()
+        print("Package check: Azure blob availability HTTP", response.status)
+    finally:
+        connection.close()
+
+
 def report_failure(result, auth):
     # Deployment messages can contain signed URLs. Only include sanitized
     # build messages and never include settings or application logs.
     def report(message):
         for line in str(message or "").splitlines():
             if re.search(r"(?i)(token|bearer|password|secret|accountkey|sig=|authorization:|connectionstring)", line):
+                print("Azure build: protected log line omitted")
                 continue
             line = re.sub(r"https?://\S+|\S*[?=]\S+|[a-zA-Z0-9+_%-]{24,}", "[omitted]", line)
             print("Azure build:", line[:240])
@@ -132,6 +160,7 @@ if __name__ == "__main__":
     commit = os.environ["GITHUB_SHA"]
     auth = authorization(os.environ["AZURE_FUNCTIONAPP_PUBLISH_PROFILE"])
     if sys.argv[1:] == ["--diagnose"]:
+        check_package(auth)
         status, _, data = request(SCM, "/api/deployments/latest", auth)
         if status != 200:
             raise RuntimeError(f"Deployment history unavailable (HTTP {status})")
