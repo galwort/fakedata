@@ -1,19 +1,19 @@
-"""Publish the prebuilt Linux Consumption package with the app's SCM profile."""
+"""Publish a prebuilt ZIP to the Function App's configured private package."""
 import base64
 import http.client
+import io
 import json
 import os
 import re
-import time
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
 
 SCM = "fa-fakedata.scm.azurewebsites.net"
-SITE = "fa-fakedata.azurewebsites.net"
+FUNCTIONS = {"topics", "scores", "timer"}
 
 
 def authorization(xml):
@@ -26,150 +26,105 @@ def authorization(xml):
     raise RuntimeError("The Function App publish profile has no matching SCM service")
 
 
-def request(host, path, auth=None, body=None, content_type=None):
-    headers = {}
-    if auth:
-        if host != SCM:
-            raise ValueError("SCM authorization is restricted to the deployment service")
-        headers["Authorization"] = auth
-    if content_type:
-        headers["Content-Type"] = content_type
-    # Do not follow redirects with the publish credentials or log response bodies.
-    connection = http.client.HTTPSConnection(host, timeout=120 if body else 30)
+def package_target(settings):
+    # Restrict the deployment to the exact package configured on this app.
+    url = urlsplit(settings.get("website_run_from_package", ""))
+    storage = settings.get("azurewebjobsstorage", "")
+    if (url.scheme != "https" or not re.fullmatch(r"[a-z0-9]+\.blob\.core\.windows\.net", url.netloc)
+            or not url.path.lower().endswith(".zip") or url.query or url.fragment):
+        raise RuntimeError("Expected an identity-protected Azure package ZIP")
+    account = url.hostname.split(".")[0]
+    if "AccountName=" + account + ";" not in storage + ";":
+        raise RuntimeError("The package is outside the Function App storage account")
+    container, name = unquote(url.path.lstrip("/")).split("/", 1)
+    if not container or not name or ".." in name.split("/"):
+        raise RuntimeError("Invalid package path")
+    return storage, container, name, url.hostname
+
+
+def configured_blob(auth):
+    from azure.storage.blob import BlobClient
+
+    connection = http.client.HTTPSConnection(SCM, timeout=30)
     try:
-        connection.request("POST" if body else "GET", path, body, headers)
+        connection.request("GET", "/api/settings", headers={"Authorization": auth})
         response = connection.getresponse()
-        return response.status, response.getheader("Location"), response.read()
+        if response.status != 200:
+            raise RuntimeError(f"Deployment configuration unavailable (HTTP {response.status})")
+        settings = {k.lower(): v for k, v in json.load(response).items()}
     finally:
         connection.close()
 
+    storage, container, name, host = package_target(settings)
+    blob = BlobClient.from_connection_string(storage, container, name)
+    target = urlsplit(blob.url)
+    if target.scheme != "https" or target.netloc != host or unquote(target.path) != f"/{container}/{name}":
+        raise RuntimeError("Storage endpoint does not match the running application")
+    return blob
 
-def check_package(auth):
-    # Only report compatibility with the current deployment mode. Never
-    # log the settings, package address or its SAS query.
-    code, _, raw = request(SCM, "/api/settings", auth)
-    if code != 200:
-        raise RuntimeError(f"Deployment configuration unavailable (HTTP {code})")
-    config = {k.lower(): v for k, v in json.loads(raw).items()}
-    url = urlsplit(config.get("website_run_from_package", ""))
-    if url.scheme != "https" or not re.fullmatch(r"[a-z0-9]+\.blob\.core\.windows\.net", url.hostname or ""):
-        print("Package check: no external Azure blob configured")
+
+def inspect_package(content, revision=None):
+    with ZipFile(io.BytesIO(content)) as package:
+        names = set(package.namelist())
+        functions = {name.split("/")[0] for name in names if name.count("/") == 1 and name.endswith("/function.json")}
+        if functions != FUNCTIONS or "host.json" not in names:
+            raise RuntimeError("Unexpected Function App layout")
+        if package.testzip() is not None:
+            raise RuntimeError("Invalid package CRC")
+        if revision:
+            required = {f"{name}/__init__.py" for name in FUNCTIONS}
+            required.update({"revision.txt", ".python_packages/lib/site-packages/openai/__init__.py"})
+            if not required <= names or package.read("revision.txt").decode().strip() != revision:
+                raise RuntimeError("Incomplete or mismatched Function App artifact")
+        abis = sorted(set(re.findall(r"cpython-(\d+)-", " ".join(names))))
+        timer = json.loads(package.read("timer/function.json"))["bindings"]
+        daily = any(binding.get("schedule") == "0 0 2 * * *" for binding in timer)
+        print(f"Validated {len(functions)} functions, Python ABIs {abis}, daily schedule {daily}")
+        if not daily:
+            raise RuntimeError("The timer schedule has changed")
+        return abis
+
+
+def publish(blob, path, revision):
+    from azure.core import MatchConditions
+    from azure.storage.blob import ContentSettings
+
+    # Check the existing app before changing it. Preserve a recoverable snapshot.
+    props = blob.get_blob_properties()
+    condition = dict(etag=props.etag, match_condition=MatchConditions.IfNotModified)
+    previous = blob.download_blob(**condition).readall()
+    old_abis = inspect_package(previous)
+    if path is None:
         return
-    same_account = "AccountName=" + url.hostname.partition(".")[0] + ";" in config.get("azurewebjobsstorage", "") + ";"
-    print("Package check: using the Function App storage account:", same_account)
-    print("Package check: timer disabled:", str(config.get("azurewebjobs.timer.disabled", "")).lower() in ("true", "1"))
-    print("Package check: configured ZIP:", url.path.lower().endswith(".zip"))
-    if "sig" not in parse_qs(url.query):
-        print("Package check: requires identity-based access")
+
+    artifact = path.read_bytes()
+    new_abis = inspect_package(artifact, revision)
+    if old_abis and old_abis != new_abis:
+        raise RuntimeError("Cannot change Python ABIs during package deployment")
+    if previous == artifact:
+        print("The requested package is already present.")
         return
-    connection = http.client.HTTPSConnection(url.hostname, timeout=20)
-    try:
-        connection.request("HEAD", url.path + "?" + url.query)
-        response = connection.getresponse()
-        print("Package check: Azure blob availability HTTP", response.status)
-    finally:
-        connection.close()
-
-
-def report_failure(result, auth):
-    # Deployment messages can contain signed URLs. Only include sanitized
-    # build messages and never include settings or application logs.
-    def report(message):
-        for line in str(message or "").splitlines():
-            if re.search(r"(?i)(token|bearer|password|secret|accountkey|sig=|authorization:|connectionstring)", line):
-                print("Azure build: protected log line omitted")
-                continue
-            line = re.sub(r"https?://\S+|\S*[?=]\S+|[a-zA-Z0-9+_%-]{24,}", "[omitted]", line)
-            print("Azure build:", line[:240])
-
-    report(result.get("status_text"))
-    deployment = result.get("id", "")
-    if not re.fullmatch(r"[\w-]+", deployment):
-        return
-    path = f"/api/deployments/{deployment}/log"
-    code, _, data = request(SCM, path, auth)
-    if code != 200:
-        print(f"Deployment log unavailable (HTTP {code})")
-        return
-    for item in json.loads(data):
-        report(item.get("message"))
-        if re.fullmatch(r"[\w-]+", str(item.get("id", ""))):
-            code, _, details = request(SCM, path + "/" + item["id"], auth)
-            if code == 200:
-                for detail in json.loads(details)[-10:]:
-                    report(detail.get("message"))
-
-
-def deploy(path, revision, auth):
-    with ZipFile(path) as package:
-        required = {"host.json", "scores/function.json", "topics/function.json",
-                    "timer/function.json", ".python_packages/lib/site-packages/openai/__init__.py"}
-        if not required.issubset(package.namelist()) or package.read("revision.txt").decode().strip() != revision:
-            raise RuntimeError("Incomplete or mismatched Function App artifact")
-
-    # KuduLite on Linux Consumption packages the zip in the app's storage,
-    # switches WEBSITE_RUN_FROM_PACKAGE, resets workers and syncs triggers.
-    # https://github.com/Azure-App-Service/KuduLite/blob/master/Kudu.Services/Deployment/PushDeploymentController.cs
-    endpoint = ("/api/zipdeploy?isAsync=true&overwriteWebsiteRunFromPackage=true"
-                "&syncTriggers=true&deployer=github-" + revision[:12])
-    code, location, _ = request(SCM, endpoint, auth, path.read_bytes(), "application/zip")
-    if code != 202 or not location:
-        raise RuntimeError(f"Azure rejected the deployment (HTTP {code})")
-
-    poll = urlsplit(location)
-    if not poll.path.startswith("/api/deployments/"):
-        raise RuntimeError("Unexpected deployment status location")
-    deadline = time.monotonic() + 600
-    while time.monotonic() < deadline:
-        time.sleep(5)
-        code, _, data = request(SCM, poll.path + "?" + poll.query, auth)
-        if code in (202, 404, 502, 503, 504):
-            continue
-        if code != 200:
-            raise RuntimeError(f"Azure deployment status unavailable (HTTP {code})")
-        result = json.loads(data)
-        if result.get("deployer") != "github-" + revision[:12]:
-            print("Waiting for this deployment to start", flush=True)
-            continue
-        status = int(result["status"])
-        print(f"Azure deployment status {status}", flush=True)
-        if status == 3:
-            report_failure(result, auth)
-            raise RuntimeError("Azure reported deployment failure")
-        if status == 4:
-            return
-    raise RuntimeError("Timed out waiting for Azure deployment")
-
-
-def check_release(revision):
-    deadline = time.monotonic() + 180
-    while time.monotonic() < deadline:
-        try:
-            status, _, data = request(SITE, "/api/scores")
-            if status == 200 and data.decode().strip() == revision:
-                print("Verified deployed revision and scoring dependencies.")
-                return
-            print(f"Waiting for the scoring worker (HTTP {status})", flush=True)
-        except (OSError, http.client.HTTPException):
-            print("Waiting for worker restart.", flush=True)
-        time.sleep(8)
-    raise RuntimeError("Scoring worker did not confirm the deployed revision")
+    snapshot = blob.create_snapshot(**condition)["snapshot"]
+    print("Created a rollback snapshot.")
+    result = blob.upload_blob(
+        artifact, overwrite=True, **condition,
+        metadata={**props.metadata, "revision": revision, "previous_snapshot": snapshot},
+        content_settings=ContentSettings(content_type="application/zip"),
+    )
+    current = blob.download_blob(etag=result["etag"], match_condition=MatchConditions.IfNotModified)
+    if current.readall() != artifact:
+        raise RuntimeError("The published ZIP did not match the build")
+    print(f"Verified package bytes for {revision} in Azure storage.")
 
 
 if __name__ == "__main__":
-    commit = os.environ["GITHUB_SHA"]
-    auth = authorization(os.environ["AZURE_FUNCTIONAPP_PUBLISH_PROFILE"])
-    if sys.argv[1:] == ["--diagnose"]:
-        check_package(auth)
-        status, _, data = request(SCM, "/api/deployments/latest", auth)
-        if status != 200:
-            raise RuntimeError(f"Deployment history unavailable (HTTP {status})")
-        report_failure(json.loads(data), auth)
-        sys.exit(0)
-    # The package already contains the pinned Python 3.9 dependencies.
-    settings = {"SCM_DO_BUILD_DURING_DEPLOYMENT": "false", "ENABLE_ORYX_BUILD": "false"}
-    status, _, _ = request(SCM, "/api/settings", auth, json.dumps(settings).encode(), "application/json")
-    if status not in (200, 204):
-        raise RuntimeError(f"Could not disable remote build (HTTP {status})")
-    deploy(Path("function.zip"), commit, auth)
-    check_release(commit)
+    # Never print app settings, signed URLs, SDK exceptions or the publish profile.
+    try:
+        auth = authorization(os.environ["AZURE_FUNCTIONAPP_PUBLISH_PROFILE"])
+        path = None if sys.argv[1:] == ["--diagnose"] else Path("function.zip")
+        publish(configured_blob(auth), path, os.environ["GITHUB_SHA"])
+    except Exception as error:
+        if type(error) is RuntimeError:
+            sys.exit(str(error))
+        code = getattr(error, "status_code", None)
+        sys.exit(f"Package operation failed ({type(error).__name__}, HTTP {code})")
