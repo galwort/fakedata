@@ -33,9 +33,8 @@ const routes: Routes = [
   {
     path: 'people/:id',
     title: async route => {
-      const { loadRegistry } = await import('./pages/people/people-data');
-      const registry = await loadRegistry().catch(() => undefined);
-      const person = registry?.people.find(p => p.id === route.params['id']);
+      const { findPerson } = await import('./pages/people/people-data');
+      const person = await findPerson(route.params['id']).catch(() => undefined);
       return `data on ${person?.name ?? 'people'}`;
     },
     loadComponent: () => import('./pages/people/person.page').then(m => m.PersonPage),
@@ -48,10 +47,9 @@ const routes: Routes = [
   {
     path: 'places/:id',
     title: async route => {
-      const { loadPlaces } = await import('./pages/places/places-data');
-      const archive = await loadPlaces().catch(() => undefined);
-      const place = archive?.places.find(p => p.id === route.params['id']);
-      return `data on ${place?.name ?? 'places'}`;
+      const { findPlace } = await import('./pages/places/places-data');
+      const profile = await findPlace(route.params['id']).catch(() => undefined);
+      return `data on ${profile?.place.name ?? 'places'}`;
     },
     loadComponent: () => import('./pages/places/place.page').then(m => m.PlacePage),
   },

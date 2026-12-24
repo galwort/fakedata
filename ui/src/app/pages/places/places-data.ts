@@ -1,9 +1,13 @@
+import { AdditionDocument, findAddition, parseAddition } from '../../shared/additions';
+
 export interface Place {
   id: string;
   name: string;
   country: string;
   admin: string;
   continent: string;
+  source?: string;
+  iconSvg?: string;
 }
 
 export interface Question {
@@ -102,6 +106,43 @@ export function parsePlaces(data: unknown): PlacesArchive {
 
 export function average(runs: number[][], index: number): number {
   return runs.reduce((sum, run) => sum + run[index], 0) / runs.length;
+}
+
+export function extendPlaces(base: PlacesArchive, docs: AdditionDocument[]): PlacesArchive {
+  if (!docs.length) return base;
+  const ids = new Set(base.places.map(place => place.id));
+  const places = [...base.places];
+  const models = base.models.map(model => ({ ...model, scores: { ...model.scores } }));
+  for (const doc of docs) {
+    if (ids.has(doc.id)) continue;
+    const addition = parseAddition('places', doc, questionKeys.length);
+    if (!addition) continue;
+    const { country, admin, continent } = doc.data;
+    if (!hasText(country) || !hasText(continent) || typeof admin !== 'string') continue;
+    const { scores, ...place } = addition;
+    places.push({ ...place, country, admin, continent });
+    ids.add(place.id);
+    for (const model of models) {
+      const runs = scores[model.id];
+      if (runs) model.scores[place.id] = runs;
+    }
+  }
+  return places.length === base.places.length ? base : { ...base, places, models };
+}
+
+export async function findPlace(id: string) {
+  let archive = await loadPlaces();
+  let place = archive.places.find(candidate => candidate.id === id);
+  if (!place && /^[1-9]\d*$/.test(id)) {
+    const doc = await findAddition('places', id);
+    if (doc) {
+      archive = extendPlaces(archive, [doc]);
+      place = archive.places.find(candidate => candidate.id === id);
+    }
+  }
+  if (!place) return undefined;
+  const models = archive.models.filter(model => model.scores[id]);
+  return { place, models, questions: archive.questions };
 }
 
 let pending: Promise<PlacesArchive> | undefined;

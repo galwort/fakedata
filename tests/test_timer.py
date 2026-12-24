@@ -27,10 +27,11 @@ class TimerChecks(unittest.TestCase):
         packages.start()
         self.addCleanup(packages.stop)
 
+        self.grow = Mock()
         self.generate = Mock()
         self.score = Mock()
         providers = patch.dict(sys.modules, {
-            'topics.topics': SimpleNamespace(main=self.generate),
+            'topics.topics': SimpleNamespace(main=self.generate, grow_archives=self.grow),
             'scores.relevance': SimpleNamespace(main=self.score),
         })
         providers.start()
@@ -41,12 +42,14 @@ class TimerChecks(unittest.TestCase):
         with self.assertLogs(level='WARNING'):
             self.timer.main(SimpleNamespace(past_due=True))
         self.score.assert_called_once_with()
+        self.grow.assert_called_once_with()
 
     def test_generation_error_still_drains_queue_and_fails_timer(self):
         self.generate.side_effect = RuntimeError('review failed')
         with self.assertRaisesRegex(RuntimeError, 'review failed'):
             self.timer.main(SimpleNamespace(past_due=False))
         self.score.assert_called_once_with()
+        self.grow.assert_called_once_with()
 
     def test_scoring_error_fails_timer(self):
         self.score.side_effect = RuntimeError('scoring failed')

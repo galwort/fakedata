@@ -1,22 +1,15 @@
 import { Component, Input } from '@angular/core';
-import { NgIf } from '@angular/common';
-import { TopicIconComponent } from './topic-icon.component';
+import { SubjectIconComponent } from './subject-icon.component';
 
 // A story-grid card: sparkline in the topic's color, title, mono meta line.
 // Set the accent with [style.--c] on the host; clicks bubble to the parent.
 @Component({
   selector: 'fd-topic-card',
   standalone: true,
-  imports: [NgIf, TopicIconComponent],
+  imports: [SubjectIconComponent],
   template: `
-    <div class="card-top" [class.no-icon]="!showIcon">
-      <fd-topic-icon
-        *ngIf="showIcon"
-        class="card-icon"
-        [icon]="icon"
-        [color]="color"
-        [label]="title"
-      ></fd-topic-icon>
+    <div class="card-top">
+      <fd-subject-icon kind="things" [subjectId]="topicId" [svg]="icon"></fd-subject-icon>
       <svg class="sparkline" viewBox="0 0 120 36" aria-hidden="true">
         <polyline [attr.points]="points" vector-effect="non-scaling-stroke"></polyline>
         <circle [attr.cx]="endX" [attr.cy]="endY" r="2.5"></circle>
@@ -57,18 +50,7 @@ import { TopicIconComponent } from './topic-icon.component';
         margin-bottom: 0.8rem;
       }
 
-      .card-icon {
-        --topic-icon-size: 3.1rem;
-      }
-
-      .card-top.no-icon {
-        display: block;
-        margin-bottom: 0.9rem;
-      }
-
-      .card-top.no-icon .sparkline {
-        height: 42px;
-      }
+      fd-subject-icon { --icon-size: 3.75rem; }
 
       .sparkline {
         display: block;
@@ -112,9 +94,8 @@ import { TopicIconComponent } from './topic-icon.component';
 })
 export class TopicCardComponent {
   @Input() title = '';
-  @Input() icon = 'category';
-  @Input() color = 'var(--fd-blue)';
-  @Input() showIcon = false;
+  @Input({ required: true }) topicId!: string;
+  @Input() icon?: string;
   @Input() points = '';
   @Input() endX = 0;
   @Input() endY = 0;

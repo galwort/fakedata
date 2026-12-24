@@ -31,12 +31,14 @@ describe('HomePage', () => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
     );
     const longest = 'international sports rivalries';
+    const icon = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>';
     component.cards = ['AI', longest].map(title => ({
-      title, id: title, icon: '', color: '', meta: '', points: '', endX: 0, endY: 0, modifiedMs: 0,
+      title, id: title, icon, color: '', meta: '', points: '', endX: 0, endY: 0, modifiedMs: 0,
     }));
     component.currentTopic = 'AI';
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('fd-topic-card img')?.getAttribute('src')).toContain(encodeURIComponent(icon));
     await customElements.whenDefined('ion-content');
     await host.querySelector('ion-content')!.componentOnReady();
     const heading = host.querySelector('h1')!;

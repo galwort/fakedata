@@ -19,8 +19,8 @@
           <tr (click)="open(row.place.id)">
             <th scope="row" class="name">
               <a [routerLink]="['/places', row.place.id]" (click)="$event.stopPropagation()">
-                <span class="dot" [style.background]="row.color"></span>
-                {{ row.place.name }}<small>{{ row.place.country }}</small>
+                <fd-subject-icon kind="places" [subjectId]="row.place.id" [svg]="row.place.iconSvg"></fd-subject-icon>
+                <span>{{ row.place.name }}<small>{{ row.place.country }}</small></span>
               </a>
             </th>
             @for (score of row.values; track $index) {

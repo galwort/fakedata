@@ -6,10 +6,9 @@ from datetime import datetime, timezone
 from firebase_admin import credentials, firestore
 from google.api_core.exceptions import AlreadyExists
 from functools import lru_cache
-from heapq import nlargest
+from concurrent.futures import ThreadPoolExecutor
 from json import loads, dumps
-from math import sqrt
-from openai import OpenAI, OpenAIError
+from openai import OpenAI
 from requests import get, RequestException
 from .dedupe import candidate_slug, indexed_embeddings, review_topics, surface
 import firebase_admin
@@ -27,9 +26,7 @@ except ValueError:
     firebase_admin.initialize_app(credentials.Certificate(loads(firestore_sdk)))
 db = firestore.client()
 
-MATERIAL_ICONS_URL = "https://fonts.google.com/metadata/icons"
 EMBEDDING_MODEL = "text-embedding-3-small"
-ICON_CANDIDATE_COUNT = 12
 
 TOPIC_STYLE_GUIDE = (
     "A topic must be a broad, concrete, plain-language subject bucket: "
@@ -46,20 +43,6 @@ TOPIC_STYLE_GUIDE = (
 )
 
 
-def icon_text(icon):
-    return " ".join(
-        [
-            icon["name"].replace("_", " "),
-            " ".join(icon.get("categories") or []),
-            " ".join(icon.get("tags") or []),
-        ]
-    ).strip()
-
-
-def vector_norm(vector):
-    return sqrt(sum(value * value for value in vector))
-
-
 def embed_texts(texts):
     vectors = []
     for i in range(0, len(texts), 256):
@@ -69,83 +52,25 @@ def embed_texts(texts):
     return vectors
 
 
-@lru_cache(maxsize=1)
-def material_icons():
-    response = get(MATERIAL_ICONS_URL, timeout=10)
-    response.raise_for_status()
-    raw = response.text
-    data = loads(raw[5:] if raw.startswith(")]}'") else raw)
-    return tuple(
-        icon
-        for icon in data["icons"]
-        if icon["name"] != "category"
-        and "Material Icons" not in icon.get("unsupported_families", [])
-    )
+def send(request):
+    from growth import provide
+    return provide(client.api_key, request)
 
 
-@lru_cache(maxsize=1)
-def material_icon_vectors():
-    icons = material_icons()
-    vectors = embed_texts([icon_text(icon) for icon in icons])
-    return tuple(
-        (icon, vector, vector_norm(vector))
-        for icon, vector in zip(icons, vectors)
-    )
+def draw_topic(topic):
+    from illustrations import render
+    return render({"kind": "things", "id": topic, "name": surface(topic)}, send)
 
 
-def top_material_icon_candidates(topic, limit=ICON_CANDIDATE_COUNT):
-    query_vector = embed_texts([topic.replace("-", " ")])[0]
-    query_norm = vector_norm(query_vector)
-
-    def score(icon_vector):
-        _, vector, norm = icon_vector
-        if not query_norm or not norm:
-            return 0
-        return sum(a * b for a, b in zip(query_vector, vector)) / (query_norm * norm)
-
-    return [
-        icon
-        for icon, _, _ in nlargest(limit, material_icon_vectors(), key=score)
-    ]
-
-
-def choose_material_icon(topic, model):
-    candidates = top_material_icon_candidates(topic)
-    candidate_names = {icon["name"] for icon in candidates}
-    response = client.chat.completions.create(
-        model=model,
-        response_format={"type": "json_object"},
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "Choose the single best Google Material Icon for the topic. "
-                    "Return JSON with the key 'Material_Icon'. Choose exactly one "
-                    "icon name from candidate_icons."
-                ),
-            },
-            {
-                "role": "user",
-                "content": dumps(
-                    {
-                        "topic": topic.replace("-", " "),
-                        "candidate_icons": [
-                            {
-                                "icon": icon["name"],
-                                "categories": icon.get("categories") or [],
-                                "tags": icon.get("tags") or [],
-                            }
-                            for icon in candidates
-                        ],
-                    }
-                ),
-            },
-        ],
-    )
-    icon = loads(response.choices[0].message.content).get("Material_Icon", "").strip()
-    if icon not in candidate_names:
-        raise ValueError(f"OpenAI selected non-candidate icon: {icon}")
-    return icon
+def grow_archives():
+    # Scheduled only. A request to the public Things route cannot start this work.
+    from growth import daily
+    try:
+        headlines = news_for_run()
+    except (AzureError, RequestException, ValueError) as error:
+        logging.warning("Archive discovery using catalog only (%s)", type(error).__name__)
+        headlines = ""
+    return daily(headlines, db, send)
 
 
 def normalize_generated_topics(generated_topics, limit):
@@ -201,6 +126,12 @@ def gen_topics_from_topics(model, topics, num_topics=3):
     return normalize_generated_topics(json_response.get("new_topics", []), num_candidates)
 
 
+# The packaged worker is isolated for each refresh. Both branches share its feed.
+@lru_cache(maxsize=1)
+def news_for_run():
+    return get_news_topics()
+
+
 def get_news_topics():
     response = get(
         "https://newsapi.org/v2/top-headlines?country=us",
@@ -226,7 +157,7 @@ def gen_topics_from_news(model, num_topics=3):
     # A missing news key, quota error or outage must not discard candidates
     # from the catalog. Both sources still pass through the same review.
     try:
-        headlines = get_news_topics()
+        headlines = news_for_run()
     except (AzureError, RequestException, ValueError) as error:
         logging.warning("News source unavailable (%s), using catalog only", type(error).__name__)
         return []
@@ -262,7 +193,7 @@ def gen_topics_from_news(model, num_topics=3):
     return normalize_generated_topics(json_response.get("new_topics", []), num_candidates)
 
 
-def update_firestore(topic, model):
+def update_firestore(topic):
     topic = candidate_slug(topic)
     if not topic:
         return False
@@ -271,16 +202,17 @@ def update_firestore(topic, model):
     if topic_ref.get().exists:
         return False
 
-    # Icons are optional. Never bypass candidate review or catch write errors.
+    # A failed drawing never publishes a subject with a placeholder icon.
     try:
-        icon = choose_material_icon(topic, model)
-    except (RequestException, OpenAIError, ValueError, LookupError, TypeError, AttributeError) as error:
-        logging.warning("Icon unavailable (%s), using category", type(error).__name__)
-        icon = "category"
+        icon = draw_topic(topic)
+    except Exception as error:
+        logging.warning("Skipping topic without a Terra icon (%s)", type(error).__name__)
+        return False
     current_time = datetime.now(timezone.utc)
     topic_data = {
         "insert_time": current_time,
-        "Material_Icon": icon,
+        "icon_svg": icon,
+        "icon_model": "gpt-6.1-terra",
         "modified_time": current_time,
         "runs": 0,
     }
@@ -290,7 +222,7 @@ def update_firestore(topic, model):
         topic_ref.create(topic_data)
     except AlreadyExists:
         return False
-    print(f"Topic '{topic}' has been added to Firestore with icon '{icon}'.")
+    logging.info("Published topic %s with generated icon", topic)
     return True
 
 
@@ -360,11 +292,9 @@ def main():
     candidates = (gen_topics_from_topics(model, known), gen_topics_from_news(model))
     accepted = review_topics(candidates, known, embed_texts,
                              lambda batch: judge_topic_neighbors(model, batch))
-    created = 0
-    for pool in accepted:
-        for topic in pool:
-            if update_firestore(topic, model):
-                created += 1
+    # The Functions host has a ten-minute execution limit.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        created = sum(pool.map(update_firestore, (topic for group in accepted for topic in group)))
     logging.info("Daily generation proposed %d from catalog and %d from news, created %d",
                  len(candidates[0]), len(candidates[1]), created)
     if not created:

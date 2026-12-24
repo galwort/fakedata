@@ -18,6 +18,8 @@ import {
 import { environment } from 'src/environments/environment';
 import { Chart, registerables } from 'chart.js';
 import { colorFor, topicTitle } from 'src/app/shared/palette';
+import { topicIcon } from 'src/app/shared/icons';
+import iconManifest from 'icons/index.json';
 import {
   FIRST_YEAR,
   LAST_YEAR,
@@ -37,6 +39,7 @@ const MIN_MATCH = 0.5;
 
 interface SimilarCard {
   id: string;
+  icon?: string;
   title: string;
   color: string;
   meta: string;
@@ -48,12 +51,14 @@ interface SimilarCard {
 @Component({
   selector: 'app-on',
   templateUrl: './on.page.html',
-  styleUrls: ['./on.page.scss'],
+  styleUrls: ['./on.page.scss', '../../shared/subject-heading.scss'],
 })
 export class OnPage implements OnInit {
   @ViewChild(IonContent) content?: IonContent;
 
   topic = '';
+  bundledId = '';
+  icon?: string;
   topic_title = '';
   records: any[] = [];
   chart: any;
@@ -75,6 +80,8 @@ export class OnPage implements OnInit {
   ngOnInit() {
     this.route.paramMap.subscribe((params) => {
       this.topic = params.get('topic')!;
+      this.bundledId = iconManifest.things.includes(this.topic) ? this.topic : '';
+      this.icon = topicIcon(this.topic);
       this.topic_title = topicTitle(this.topic);
       this.color = colorFor(this.topic);
       this.similar = [];
@@ -88,9 +95,11 @@ export class OnPage implements OnInit {
   }
 
   async fetchTopicMeta() {
-    const snapshot = await getDoc(doc(db, 'topics', this.topic));
+    const requested = this.topic;
+    const snapshot = await getDoc(doc(db, 'topics', requested));
     const data = snapshot.data() as any;
-    if (!data) return;
+    if (!data || requested !== this.topic) return;
+    this.icon = topicIcon(requested, data['icon_svg']);
     this.runs = data['runs'] ?? 0;
     const modified = data['modified_time']?.toDate?.();
     this.updated = modified
@@ -258,11 +267,24 @@ export class OnPage implements OnInit {
       .sort((a, b) => b.r - a.r)
       .slice(0, 3);
 
+    // Similar trends are calculated from scores, which have no icon field.
+    // Fetch only new matches not already cached by the home page or archive.
+    const fresh = matches.map(m => m.id).filter(id => !iconManifest.things.includes(id) && !topicIcon(id));
+    if (fresh.length && this.topic === requested) {
+      try {
+        const docs = await getDocs(query(collection(db, 'topics'), where(documentId(), 'in', fresh)));
+        for (const entry of docs.docs) topicIcon(entry.id, entry.data()['icon_svg']);
+      } catch {
+        // Trends remain available offline with the standard fallback icon.
+      }
+    }
+
     // A click may have navigated to another topic while we were fetching.
     if (this.topic !== requested) return;
 
     this.similar = matches.map((m) => ({
       id: m.id,
+      icon: topicIcon(m.id),
       title: topicTitle(m.id),
       color: colorFor(m.id),
       meta: `r = ${m.r.toFixed(3)}`,

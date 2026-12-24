@@ -28,6 +28,7 @@ class PackagedRefreshTests(TestCase):
             (folder / f"{filename}.py").write_text(
                 "from client import source\n"
                 "from pathlib import Path\n"
+                "def grow_archives(): pass\n"
                 "def main():\n"
                 "    with (Path(__file__).parents[1] / 'calls').open('a') as f:\n"
                 f"        f.write('{module}:' + source + '\\n')\n"
@@ -52,7 +53,7 @@ class PackagedRefreshTests(TestCase):
 
     def test_failure_preserves_type_and_attempts_scoring_without_leaking_message(self):
         (self.root / "topics" / "topics.py").write_text(
-            "import os\ndef main():\n    raise ValueError(os.environ['TEST_DETAIL'])\n"
+            "import os\ndef grow_archives(): pass\ndef main():\n    raise ValueError(os.environ['TEST_DETAIL'])\n"
         )
         with patch.dict(os.environ, {"TEST_DETAIL": "private detail"}), \
                 self.assertLogs(level="INFO") as logs, \

@@ -64,26 +64,19 @@ app-archive .results {
     background: inherit;
   }
   .name a {
-    display: block;
-    position: relative;
-    padding: .85rem .7rem .85rem 1.85rem;
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .5rem .7rem .5rem .4rem;
+    --icon-size: 2.5rem;
     font-weight: 600;
     text-decoration: none;
     overflow-wrap: anywhere;
   }
-  .dot {
-    position: absolute;
-    left: .5rem;
-    top: 1.12rem;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-  }
   :focus-visible { outline: 3px solid var(--fd-gold); outline-offset: -3px; }
   @media (max-width: 760px) {
-    .name { width: 36vw; min-width: 8rem; }
-    .name a { font-size: .875rem; padding-left: 1.35rem; }
-    .dot { left: .25rem; width: 8px; height: 8px; }
+    .name { width: 40vw; min-width: 9rem; }
+    .name a { font-size: .875rem; padding-inline: .2rem .45rem; gap: .4rem; --icon-size: 2rem; }
     td, thead button { padding-inline: .55rem; }
   }
 }

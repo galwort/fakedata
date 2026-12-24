@@ -1,0 +1,12 @@
+The Fake Data Project · Things references
+
+These four topics use the actual Material_Icon assignments from the public
+galwort-fakedata Firestore topics collection. Colors follow colorFor(topic ID).
+The wash and two outline layers follow the site's TopicIconComponent.
+
+Glyphs from Google Material Symbols Outlined Filled, copyright 2026 Google LLC.
+Apache License 2.0, reproduced in LICENSE.txt. Modified by extracting font
+outlines as SVG paths, resizing, adding color and outlines, and layering them
+over the project's wash. The import_export ligature maps to swap_vert.
+https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@1&display=swap
+https://github.com/google/material-design-icons/blob/master/LICENSE

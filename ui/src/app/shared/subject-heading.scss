@@ -1,0 +1,8 @@
+.subject-heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(.8rem, 2.1vw, 1.5rem);
+  --icon-size: clamp(4.25rem, 9vw, 6.5rem);
+  > div { min-width: 0; }
+  h1 { overflow-wrap: anywhere; }
+}

@@ -4,14 +4,15 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { FooterComponent } from '../../shared/footer.component';
 import { colorFor } from '../../shared/palette';
-import { average, loadPlaces, Place, Question } from './places-data';
+import { SubjectIconComponent } from '../../shared/subject-icon.component';
+import { average, findPlace, Place, Question } from './places-data';
 
 @Component({
   selector: 'app-place',
   standalone: true,
-  imports: [CommonModule, IonicModule, RouterModule, FooterComponent],
+  imports: [CommonModule, IonicModule, RouterModule, FooterComponent, SubjectIconComponent],
   templateUrl: './place.page.html',
-  styleUrls: ['./place.page.scss'],
+  styleUrls: ['./place.page.scss', '../../shared/subject-heading.scss'],
 })
 export class PlacePage implements OnInit {
   place?: Place;
@@ -26,12 +27,12 @@ export class PlacePage implements OnInit {
   async ngOnInit() {
     const id = this.route.snapshot.paramMap.get('id');
     try {
-      const { places, questions, models } = await loadPlaces();
-      const place = places.find(p => p.id === id);
-      if (!place) {
+      const profile = id && await findPlace(id);
+      if (!profile) {
         this.status = 'Place not found.';
         return;
       }
+      const { place, models, questions } = profile;
       const region = [place.admin, place.country, place.continent];
       this.region = [...new Set(region.filter(v => v && v !== place.name))].join(' · ');
       this.color = colorFor(place.id);

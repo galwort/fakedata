@@ -5,6 +5,7 @@ function discovery. Changing sys.path inside that process cannot replace
 those modules safely. Keep the daily job and both manual entry points on
 the same, isolated set of packaged libraries.
 """
+from concurrent.futures import ThreadPoolExecutor
 import logging
 from pathlib import Path
 import re
@@ -43,13 +44,19 @@ def execute(stage):
         if stage == "score":
             main()
     elif stage == "daily":
-        try:
-            logging.info("Daily refresh starting generation")
-            execute("generate")
-        finally:
-            # An earlier run may have left things waiting for scores.
-            logging.info("Daily refresh starting scoring")
-            execute("score")
+        def publish_additions():
+            from topics.topics import grow_archives
+            return grow_archives()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            additions = pool.submit(publish_additions)
+            try:
+                logging.info("Daily refresh starting generation")
+                execute("generate")
+            finally:
+                # An earlier run may have left things waiting for scores.
+                logging.info("Daily refresh starting scoring")
+                execute("score")
+            additions.result()
         logging.info("Daily refresh completed")
     else:
         raise ValueError("Unknown refresh stage")

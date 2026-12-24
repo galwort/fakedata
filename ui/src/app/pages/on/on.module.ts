@@ -9,6 +9,7 @@ import { OnPageRoutingModule } from './on-routing.module';
 import { OnPage } from './on.page';
 import { FooterComponent } from 'src/app/shared/footer.component';
 import { TopicCardComponent } from 'src/app/shared/topic-card.component';
+import { SubjectIconComponent } from 'src/app/shared/subject-icon.component';
 
 @NgModule({
   imports: [
@@ -18,6 +19,7 @@ import { TopicCardComponent } from 'src/app/shared/topic-card.component';
     OnPageRoutingModule,
     FooterComponent,
     TopicCardComponent,
+    SubjectIconComponent,
   ],
   declarations: [OnPage],
 })

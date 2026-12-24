@@ -1,6 +1,7 @@
 import { mean } from '../../shared/models';
+import { Addition, AdditionDocument, parseAddition } from '../../shared/additions';
 import {
-  LEGACY_RUBRIC_VERSION, RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry, peopleAsset,
+  LEGACY_RUBRIC_VERSION, Person, RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry, peopleAsset,
 } from './people-data';
 
 export const PROVIDERS = [
@@ -162,6 +163,49 @@ export function skillMean(
 }
 
 let pending: Promise<ScoreArchive> | undefined;
+
+// Daily scores use the same alphabetical key order as the packed archive,
+// but only models actually present on a document have published a review.
+export function additionalScores(additions: Addition[]): ScoreArchive {
+  const people: Record<string, PersonReviews> = {};
+  const models: ScoreArchive['models'] = {};
+  for (const addition of additions) {
+    const reviews: PersonReviews = {};
+    for (const { id, model } of PROVIDERS) {
+      const runs = addition.scores[model];
+      if (!runs) continue;
+      models[id] = model;
+      reviews[id] = { model, runs: runs.map(values => {
+        const run = {} as Record<RubricKey, number>;
+        traits.forEach((key, i) => { run[key] = values[i]; });
+        return run;
+      }) };
+    }
+    people[addition.id] = reviews;
+  }
+  const providers = PROVIDERS.filter(({ id }) => models[id]);
+  return { people, providers, models, numericOnly: true, pendingProviders: '' };
+}
+
+export function extendPeople(people: Person[], scores: ScoreArchive, docs: AdditionDocument[]) {
+  const ids = new Set(people.map(person => person.id));
+  const additions: Addition[] = [];
+  for (const doc of docs) {
+    if (ids.has(doc.id)) continue;
+    const addition = parseAddition('people', doc, traits.length);
+    if (!addition) continue;
+    additions.push(addition);
+    ids.add(doc.id);
+  }
+  if (!additions.length) return { people, scores };
+  const extra = additionalScores(additions);
+  const models = { ...extra.models, ...scores.models };
+  const providers = PROVIDERS.filter(({ id }) => models[id]);
+  return {
+    people: [...people, ...additions],
+    scores: { ...scores, providers, models, people: { ...scores.people, ...extra.people } },
+  };
+}
 
 export function loadScores(): Promise<ScoreArchive> {
   if (!pending) {

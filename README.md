@@ -20,7 +20,7 @@ available score from the selected runs for each year.
 
 ## People archive
 
-Browse 1,981 people at `/people`. The original 1,000 individuals retain their
+The base archive contains 1,981 people at `/people`. The original 1,000 individuals retain their
 [Nobel Prize API](https://www.nobelprize.org/about/developer-zone-2/) IDs,
 links and scores. A sample of 1,000 public figures based on recurring
 readership in 93 Wikipedia editions and [QRank](https://qrank.toolforge.org/)
@@ -52,7 +52,7 @@ python3 tools/fetch_people.py /tmp/nobel-registry.json
 
 ## Places archive
 
-Browse 1,000 places at `/places`. A place page at `/places/:id` uses the
+The base archive contains 1,000 places at `/places`. A place page at `/places/:id` uses the
 [GeoNames](https://www.geonames.org/) ID. The project selected places and
 adapted display names under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -63,3 +63,44 @@ range from 1 to 100. GPT-6.2 Astra scored one place per request. Claude
 Fable 5.2 scored groups of ten, shuffled for each pass. Each place profile
 shows each model’s three runs and its average. No API keys are needed to
 browse the snapshot.
+
+
+## Daily updates and icons
+
+The scheduled Azure refresh runs People and Places discovery alongside Things.
+The manual Things endpoint does not start discovery. Up to one new person
+and one new city can be admitted per daily refresh. Empty days are expected.
+
+- Suggestions come from gaps in the archive and U.S. headlines. We check
+  canonical IDs and normalized names against the original roster and all
+  previous additions. A Wikidata match needs an English Wikipedia article,
+  at least 25 Wikimedia sitelinks, an image and an unambiguous identity.
+  People need a birth year and occupation. Cities must also match a populated
+  place by name, country and coordinates in the adapted GeoNames index
+  (population at least 50,000, CC BY 4.0, source details in `api/discovery-cities.tsv`).
+- A separate Terra request sees only article titles. It must recall the birth
+  year or country, specific evidence of familiarity and identifying visual features.
+  GPT-6.2 Astra then makes three independent scorecards using the original
+  dimensions in `api/rubrics.json`. Any decline or invalid result blocks publication.
+  These checks can still miss confident errors.
+- The timer creates a single immutable Firestore document per addition in
+  `people` or `places` with its ID, source, metadata, three complete score arrays
+  flattened in run order, and a Terra SVG. The UI merges these with the bundled
+  archives by ID. It averages only available models and preserves both original
+  providers. A failed live read leaves the base archives available.
+- Things still use embeddings for duplicate detection. A new topic needs a
+  Terra SVG before creation. Its relevance scores are generated separately.
+
+All sections use `api/illustrations`. GPT-6.1 Terra supplies drawing commands
+using a shared reference strip. The renderer parses and bounds the paths, assigns
+paint and writes self-contained SVG. Future additions use the same renderer
+and travel with their database records, without a new site build.
+
+Run `npm start` or `npm run build` from `ui`. Both verify checksums and expand
+the static archives in `ui/icons` into lazy-loaded images before Angular runs.
+For a new static release, generate one `illustrations.request(subject)` per ID.
+With the API requirements installed, run
+`python tools/pack_icons.py roster.json accepted/` to rebuild the compressed
+archives from a roster keyed by section-ID and matching model output files.
+Update `api/subject_seed.json` when changing the base People or Places roster.
+Never store credentials or full provider responses in the repository.

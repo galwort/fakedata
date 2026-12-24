@@ -15,7 +15,8 @@
         <tr *ngFor="let topic of view" (click)="navigateToTopic(topic.id)">
           <th scope="row" class="name">
             <a [routerLink]="['/on', topic.id]" (click)="$event.stopPropagation()">
-              <span class="dot" [style.background]="topic.color"></span>{{ topic.title }}
+              <fd-subject-icon kind="things" [subjectId]="topic.id" [svg]="topic.icon"></fd-subject-icon>
+              {{ topic.title }}
             </a>
           </th>
           <td class="date" [class.sorted]="sortField === 'insertMs'">{{ topic.formattedInsertTime }}</td>

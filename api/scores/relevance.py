@@ -78,18 +78,11 @@ def update_firestore(topic, relevance_scores, model):
 
     current_time = datetime.now(timezone.utc)
 
-    if topic_doc.exists:
-        topic_data = topic_doc.to_dict()
-        run = topic_data.get("runs", 0)
-    else:
-        run = 0
-        topic_ref.set(
-            {
-                "runs": 0,
-                "insert_time": current_time,
-                "modified_time": current_time,
-            }
-        )
+    if not topic_doc.exists:
+        # Admission and icon generation belong to topics, never the score worker.
+        return
+    topic_data = topic_doc.to_dict()
+    run = topic_data.get("runs", 0)
 
     new_run = run + 1
     relevance_id = f"{topic}_{new_run}"

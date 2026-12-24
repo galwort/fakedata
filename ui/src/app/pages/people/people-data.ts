@@ -1,7 +1,10 @@
+import { Addition, findAddition, parseAddition } from '../../shared/additions';
+
 export interface Person {
   id: string;
   name: string;
   source: string;
+  iconSvg?: string;
 }
 
 export interface Registry {
@@ -95,4 +98,12 @@ export function loadRegistry(): Promise<Registry> {
     });
   }
   return pendingRegistry;
+}
+
+export async function findPerson(id: string): Promise<Person | Addition | undefined> {
+  const { people } = await loadRegistry();
+  const person = people.find(candidate => candidate.id === id);
+  if (person || !/^Q[1-9]\d*$/.test(id)) return person;
+  const doc = await findAddition('people', id);
+  return doc && parseAddition('people', doc, RUBRICS.length);
 }

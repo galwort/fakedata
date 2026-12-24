@@ -1,0 +1,396 @@
+{
+  "people": [
+    [
+      "acting",
+      "Acting",
+      "Sustains a coherent performance through observable choices in voice, expression or movement.",
+      "Creativity"
+    ],
+    [
+      "adaptability",
+      "Adaptability",
+      "Changes a plan effectively after a real constraint changes or a first attempt fails.",
+      "Practical"
+    ],
+    [
+      "analogies",
+      "Analogies",
+      "Uses an apt comparison to illuminate unfamiliar ideas without distorting them.",
+      "Communication"
+    ],
+    [
+      "attribution",
+      "Sharing credit",
+      "Names and credits identifiable contributors to the presented work.",
+      "Teamwork"
+    ],
+    [
+      "audience",
+      "Audience awareness",
+      "Adapts the framing or register to a specific audience or occasion.",
+      "Communication"
+    ],
+    [
+      "balance_control",
+      "Balance and control",
+      "Maintains or recovers stability while performing a documented moving or static task.",
+      "Physical and performance"
+    ],
+    [
+      "candor",
+      "Candor",
+      "States uncertainty, failure or tradeoffs plainly in a public account.",
+      "Teamwork"
+    ],
+    [
+      "charisma",
+      "Charisma",
+      "Holds attention through a distinctive and compelling public presence. Text alone supports only verbal presence.",
+      "Communication"
+    ],
+    [
+      "clarity",
+      "Clarity",
+      "Makes the central message easy for the intended audience to follow.",
+      "Communication"
+    ],
+    [
+      "composition",
+      "Visual composition",
+      "Organizes visual elements to guide attention and convey the intended effect.",
+      "Creativity"
+    ],
+    [
+      "concision",
+      "Concision",
+      "Conveys the intended message with few unnecessary words for the format.",
+      "Communication"
+    ],
+    [
+      "cooking",
+      "Cooking",
+      "Uses technique, preparation and timing to achieve the intended culinary result in demonstrated work.",
+      "Practical"
+    ],
+    [
+      "coordination",
+      "Team coordination",
+      "Aligns responsibilities, handoffs and timing among multiple documented contributors.",
+      "Teamwork"
+    ],
+    [
+      "counterpoints",
+      "Counterpoints",
+      "Engages credible objections rather than caricaturing a different view.",
+      "Thinking and learning"
+    ],
+    [
+      "craftsmanship",
+      "Craftsmanship",
+      "Executes a hands-on craft with observable quality, fit or finishing.",
+      "Practical"
+    ],
+    [
+      "curiosity",
+      "Inquiry",
+      "Asks questions that reveal useful uncertainty and open productive investigations.",
+      "Thinking and learning"
+    ],
+    [
+      "de_escalation",
+      "De-escalation",
+      "Reduces the intensity of a documented conflict and returns attention to the issue.",
+      "Social"
+    ],
+    [
+      "delegation",
+      "Delegation",
+      "Assigns or transfers a responsibility with enough context and authority to complete it.",
+      "Teamwork"
+    ],
+    [
+      "design",
+      "Functional design",
+      "Makes a usable artifact that responds coherently to a real need or constraint.",
+      "Creativity"
+    ],
+    [
+      "emotional_range",
+      "Emotional range",
+      "Uses distinct emotional registers effectively within the presented work or performance.",
+      "Creativity"
+    ],
+    [
+      "empathy",
+      "Perspective-taking",
+      "Articulates another viewpoint with context and care, without claiming to know private feelings.",
+      "Social"
+    ],
+    [
+      "experimentation",
+      "Experimentation",
+      "Tests alternatives or controls, interprets the results, and updates the next step.",
+      "Thinking and learning"
+    ],
+    [
+      "explanation",
+      "Teaching",
+      "Builds an unfamiliar concept from useful examples or steps for the intended learners.",
+      "Communication"
+    ],
+    [
+      "facilitation",
+      "Facilitation",
+      "Keeps a group exchange focused while making room for relevant participation.",
+      "Teamwork"
+    ],
+    [
+      "feedback",
+      "Giving feedback",
+      "Communicates actionable, specific feedback while explaining what needs attention.",
+      "Social"
+    ],
+    [
+      "fine_motor",
+      "Fine-motor control",
+      "Performs precise small movements, such as instrument fingering or tool handling, in visible public work.",
+      "Physical and performance"
+    ],
+    [
+      "humor",
+      "Humor",
+      "Uses intentional wit, timing or comic contrast effectively for the audience.",
+      "Communication"
+    ],
+    [
+      "imagery",
+      "Imagery",
+      "Uses concrete sensory details to carry meaning or mood.",
+      "Creativity"
+    ],
+    [
+      "improvisation",
+      "Improvisation",
+      "Responds effectively in real time to an unexpected contribution or constraint.",
+      "Social"
+    ],
+    [
+      "listening",
+      "Active listening",
+      "Shows understanding of another person’s point before responding or changing course.",
+      "Social"
+    ],
+    [
+      "mentoring",
+      "Mentoring",
+      "Helps a learner progress over time through tailored guidance in documented work.",
+      "Teamwork"
+    ],
+    [
+      "movement_precision",
+      "Movement precision",
+      "Executes a purposeful sequence of movements accurately in a comparable public performance.",
+      "Physical and performance"
+    ],
+    [
+      "musicianship",
+      "Musicianship",
+      "Controls phrasing, expression, tone or harmony in an observable performance.",
+      "Creativity"
+    ],
+    [
+      "negotiation",
+      "Negotiation",
+      "Identifies interests and makes workable tradeoffs in a documented exchange.",
+      "Social"
+    ],
+    [
+      "numeracy",
+      "Numeracy",
+      "Correctly interprets quantitative comparisons, probabilities or measurements in context.",
+      "Thinking and learning"
+    ],
+    [
+      "originality",
+      "Creative framing",
+      "Introduces a distinctive, useful central angle; does not claim historical priority.",
+      "Creativity"
+    ],
+    [
+      "persuasion",
+      "Persuasion",
+      "Makes an effective case for a particular conclusion or action.",
+      "Communication"
+    ],
+    [
+      "planning",
+      "Planning",
+      "Specifies the sequence, dependencies and resources for a documented task.",
+      "Practical"
+    ],
+    [
+      "precision",
+      "Precision",
+      "Makes important distinctions and describes boundaries or conditions accurately.",
+      "Thinking and learning"
+    ],
+    [
+      "rapport",
+      "Rapport building",
+      "Uses shared context, reciprocal interaction or callbacks to build a connection.",
+      "Social"
+    ],
+    [
+      "reaction",
+      "Reaction timing",
+      "Responds promptly and suitably to a timed or visible external cue in a documented task.",
+      "Physical and performance"
+    ],
+    [
+      "reasoning",
+      "Reasoning",
+      "Connects claims to premises with a defensible chain of inference.",
+      "Thinking and learning"
+    ],
+    [
+      "reframing",
+      "Reframing",
+      "Identifies and changes a limiting assumption about an already established problem.",
+      "Thinking and learning"
+    ],
+    [
+      "repair",
+      "Repair",
+      "Diagnoses a fault and restores its function using a documented method.",
+      "Practical"
+    ],
+    [
+      "resourcefulness",
+      "Resourcefulness",
+      "Uses available materials, time or tools effectively under a real constraint.",
+      "Practical"
+    ],
+    [
+      "rhythm",
+      "Verbal rhythm",
+      "Uses pace, repetition or sentence cadence deliberately in speech or writing.",
+      "Communication"
+    ],
+    [
+      "self_correction",
+      "Self-correction",
+      "Revises an initial claim or approach in response to evidence and says why.",
+      "Thinking and learning"
+    ],
+    [
+      "specificity",
+      "Specificity",
+      "Uses concrete examples or details rather than generic assertions.",
+      "Thinking and learning"
+    ],
+    [
+      "stamina",
+      "Performance stamina",
+      "Maintains the relevant level of execution across a documented sustained performance.",
+      "Physical and performance"
+    ],
+    [
+      "storytelling",
+      "Storytelling",
+      "Uses events, stakes and their resolution to communicate something meaningful.",
+      "Communication"
+    ],
+    [
+      "structure",
+      "Structure",
+      "Organizes sections or steps so that their order advances the work.",
+      "Creativity"
+    ],
+    [
+      "systems_thinking",
+      "Systems thinking",
+      "Recognizes interacting parts, feedback loops or downstream effects in a documented situation.",
+      "Thinking and learning"
+    ],
+    [
+      "technical_execution",
+      "Technical execution",
+      "Produces a working technical artifact whose behavior or constraints can be checked.",
+      "Practical"
+    ],
+    [
+      "warmth",
+      "Warmth",
+      "Expresses welcome or goodwill directly in a public interaction or work.",
+      "Social"
+    ],
+    [
+      "writing",
+      "Writing craft",
+      "Uses purposeful word choice and coherent prose in a finished written work.",
+      "Creativity"
+    ]
+  ],
+  "places": [
+    {
+      "name": "Recognizability",
+      "group": "Character",
+      "question": "Could you identify this place from an ordinary street photo with its landmarks cropped out?",
+      "key": "recognizability"
+    },
+    {
+      "name": "Mythology",
+      "group": "Character",
+      "question": "How far does the image outsiders carry of this place depart from an ordinary Tuesday there?",
+      "key": "mythology"
+    },
+    {
+      "name": "Romance",
+      "group": "Character",
+      "question": "How easily could an ordinary walk home feel like a date?",
+      "key": "romance"
+    },
+    {
+      "name": "Ambition",
+      "group": "Social life",
+      "question": "How often do public events and casual conversations revolve around what people hope to achieve?",
+      "key": "ambition"
+    },
+    {
+      "name": "Sociability",
+      "group": "Social life",
+      "question": "How naturally do public spaces bring strangers into conversation?",
+      "key": "sociability"
+    },
+    {
+      "name": "Musical identity",
+      "group": "Culture",
+      "question": "Could you guess where you were just by listening to music coming through an open window?",
+      "key": "musical_identity"
+    },
+    {
+      "name": "Counterculture",
+      "group": "Culture",
+      "question": "How easy is it for an unconventional idea to find a local audience?",
+      "key": "counterculture"
+    },
+    {
+      "name": "Cultural influence",
+      "group": "Culture",
+      "question": "How often do styles, sounds or ideas from here catch on elsewhere?",
+      "key": "cultural_influence"
+    },
+    {
+      "name": "Visible history",
+      "group": "Time and change",
+      "question": "How clearly can you see different eras side by side while running errands?",
+      "key": "visible_history"
+    },
+    {
+      "name": "Futurism",
+      "group": "Time and change",
+      "question": "How much does an ordinary commute feel like a glimpse of the future?",
+      "key": "futurism"
+    }
+  ]
+}

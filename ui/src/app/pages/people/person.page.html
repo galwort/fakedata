@@ -1,8 +1,13 @@
 <ion-content>
   <article class="fd-page story" *ngIf="person">
     <header>
-      <p class="fd-kicker" [style.color]="color">Fake data on</p>
-      <h1 class="fd-headline headline">{{ person.name }}</h1>
+      <div class="subject-heading">
+        <fd-subject-icon kind="people" [subjectId]="person.id" [svg]="person.iconSvg"></fd-subject-icon>
+        <div>
+          <p class="fd-kicker" [style.color]="color">Fake data on</p>
+          <h1 class="fd-headline headline">{{ person.name }}</h1>
+        </div>
+      </div>
       <hr class="fd-rule" />
     </header>
 

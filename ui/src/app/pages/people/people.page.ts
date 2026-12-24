@@ -4,9 +4,10 @@ import { Router, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { ArchiveComponent } from '../../shared/archive.component';
 import { FooterComponent } from '../../shared/footer.component';
-import { colorFor } from '../../shared/palette';
+import { loadAdditions } from '../../shared/additions';
+import { SubjectIconComponent } from '../../shared/subject-icon.component';
 import { Person, RubricKey, loadRegistry } from './people-data';
-import { ScoreArchive, loadScores, skillMean } from './people-scores';
+import { ScoreArchive, extendPeople, loadScores, skillMean } from './people-scores';
 
 const COLUMNS: ReadonlyArray<readonly [RubricKey, string]> = [
   ['reasoning', 'Reasoning'],
@@ -20,7 +21,6 @@ type SortField = 'name' | RubricKey;
 interface PersonRow {
   person: Person;
   searchName: string;
-  color: string;
   values: Partial<Record<RubricKey, number>>;
 }
 
@@ -31,7 +31,7 @@ function normalize(value: string): string {
 @Component({
   selector: 'app-people',
   standalone: true,
-  imports: [CommonModule, IonicModule, RouterModule, ArchiveComponent, FooterComponent],
+  imports: [CommonModule, IonicModule, RouterModule, ArchiveComponent, FooterComponent, SubjectIconComponent],
   templateUrl: './people.page.html',
 })
 export class PeoplePage implements OnInit {
@@ -52,20 +52,25 @@ export class PeoplePage implements OnInit {
   async ngOnInit() {
     try {
       const [registry, scores] = await Promise.all([loadRegistry(), loadScores().catch(() => undefined)]);
-      this.scores = scores;
-      if (scores) {
-        this.columns = COLUMNS;
-        this.models = scores.providers.map(({ id }) => scores.models[id])
-          .filter((model): model is string => !!model);
-      }
-      this.people = registry.people.map(person => ({
-        person, searchName: normalize(person.name), color: colorFor(person.id), values: {},
-      }));
-      this.selectModels(this.selected);
-      this.loaded = true;
+      this.setPeople(registry.people, scores);
+      if (!scores) return;
+      const merged = extendPeople(registry.people, scores, await loadAdditions('people'));
+      if (merged.scores !== scores) this.setPeople(merged.people, merged.scores);
     } catch {
       this.failed = true;
     }
+  }
+
+  setPeople(people: Person[], scores?: ScoreArchive) {
+    this.scores = scores;
+    if (scores) {
+      this.columns = COLUMNS;
+      this.models = scores.providers.map(({ id }) => scores.models[id])
+        .filter((model): model is string => !!model);
+    }
+    this.people = people.map(person => ({ person, searchName: normalize(person.name), values: {} }));
+    this.selectModels(this.selected);
+    this.loaded = true;
   }
 
   selectModels(selected: string[]) {
@@ -107,7 +112,8 @@ export class PeoplePage implements OnInit {
 
   updateView() {
     const query = normalize(this.searchQuery.trim());
-    this.view = query ? this.people.filter(p => p.searchName.includes(query)) : this.people;
+    this.view = this.people.filter(row => row.searchName.includes(query)
+      && (!this.selected.length || this.columns.some(([key]) => row.values[key] !== undefined)));
   }
 
   open(id: string) { this.router.navigate(['/people', id]); }

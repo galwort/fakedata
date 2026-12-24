@@ -22,6 +22,27 @@
         estimate can be wrong.
       </p>
 
+      <h2>How we add subjects</h2>
+      <p>
+        Each day, we look for gaps in the archive and take suggestions from
+        U.S. headlines. For a new person or place, we check the name against
+        Wikidata and look for a public image and coverage across at least
+        25 Wikimedia sites. We also match cities to GeoNames by name,
+        country and location.
+      </p>
+      <p>
+        We then give AI just the name. It has to recall the person’s birth year
+        or the city’s country, give specific facts and describe details it could
+        draw. A separate model can decline to score the subject. We add up to
+        one person and one place a day, each with three complete runs from
+        one model. These checks favor subjects with a large public record.
+      </p>
+      <p>
+        AI draws each icon as a set of shapes. We check the paths, apply
+        the colors and shading, and fit the drawing to the same small square.
+        A new subject needs a usable drawing before it can appear here.
+      </p>
+
       <h2><a routerLink="/people">People</a></h2>
       <p>
         We kept our original 1,000
@@ -47,7 +68,7 @@
         revealed 19 people already in the archive, so we added 981.
       </p>
       <p>
-        Nobel laureates still make up about half of the 1,981 profiles.
+        Nobel laureates made up about half of those first 1,981 profiles.
         The selection also favors people with extensive Wikipedia coverage.
       </p>
       <p>
@@ -57,11 +78,11 @@
         idea clear to a newcomer.
       </p>
       <p>
-        Two models each scored all 55 skills three times per person on a
+        For this initial archive, two models each scored all 55 skills three times per person on a
         scale of 1 to 100. For the 981 additions, one model received one
         person at a time. The other received groups of up to ten, reshuffled
         for each run. The other names in a group can influence a score.
-        Each profile shows all six estimates for each skill. We required a
+        These profiles show all six estimates for each skill. We required a
         score even when the public record offered few clues.
       </p>
       <p class="credit">
@@ -74,7 +95,7 @@
 
       <h2><a routerLink="/places">Places</a></h2>
       <p>
-        We selected 1,000 cities, towns and smaller settlements across 243
+        We started with 1,000 cities, towns and smaller settlements across 243
         countries and territories. We gave the models each place’s name and
         location along with ten questions about everyday life. For visible
         history, we asked how clearly someone running errands could see
@@ -89,8 +110,8 @@
       </p>
       <p>
         The People and Places tables show the average of each selected
-        model’s three runs. With <strong>All</strong> selected, the two models
-        carry equal weight. Open a person or place to see the individual scores.
+        model’s three runs. With <strong>All</strong> selected, each available
+        model carries equal weight. Open a person or place to see the individual scores.
       </p>
       <p class="credit">
         We adapted place names and locations from

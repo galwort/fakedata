@@ -3,8 +3,13 @@
     <a class="back" routerLink="/places" routerDirection="back">← All places</a>
     <ng-container *ngIf="place as p; else unavailable">
       <header>
-        <p class="fd-kicker" [style.color]="color">Fake data on</p>
-        <h1 class="fd-headline">{{ p.name }}</h1>
+        <div class="subject-heading">
+          <fd-subject-icon kind="places" [subjectId]="p.id" [svg]="p.iconSvg"></fd-subject-icon>
+          <div>
+            <p class="fd-kicker" [style.color]="color">Fake data on</p>
+            <h1 class="fd-headline">{{ p.name }}</h1>
+          </div>
+        </div>
         <p class="fd-dek">{{ region }}</p>
         <hr class="fd-rule" />
       </header>
@@ -12,7 +17,7 @@
       <section>
         <h2>Ten questions about {{ p.name }}</h2>
         <p>Each model answered three times on a scale of 1 to 100. A higher score means more of that quality.</p>
-        <table aria-label="Place scores by model and run">
+        <table aria-label="Place scores by model and run" [style.--models]="models.length">
           <thead>
             <tr>
               <th scope="col" class="question">Quality</th>
@@ -40,7 +45,7 @@
       </section>
 
       <p class="source">Location adapted from
-        <a [href]="'https://www.geonames.org/' + p.id + '/'">GeoNames</a>
+        <a [href]="p.source || 'https://www.geonames.org/' + p.id + '/'">GeoNames</a>
         (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
         <a routerLink="/about">How we score places</a>
       </p>

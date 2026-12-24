@@ -5,8 +5,11 @@
   "homepage": "https://ionicframework.com/",
   "scripts": {
     "ng": "ng",
+    "prestart": "node scripts/unpack-icons.mjs",
     "start": "ng serve",
+    "prebuild": "node scripts/unpack-icons.mjs",
     "build": "ng build",
+    "prewatch": "node scripts/unpack-icons.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint"

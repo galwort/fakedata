@@ -218,11 +218,12 @@ class PublicationChecks(unittest.TestCase):
 
     def setUp(self):
         self.app = self.generator
+        self.app.news_for_run.cache_clear()
         self.app.db = Mock()
         self.collection = self.app.db.collection.return_value
         self.ref = self.collection.document.return_value
         self.ref.get.return_value.exists = False
-        icons = patch.object(self.app, 'choose_material_icon', return_value='star')
+        icons = patch.object(self.app, 'draw_topic', return_value='<svg/>')
         self.icon = icons.start()
         self.addCleanup(icons.stop)
 
@@ -232,7 +233,7 @@ class PublicationChecks(unittest.TestCase):
         labels.extend([{'topic': 'Ancient Migration Pathways!'}, {'name': 'AI'},
                        {'label': 'Public health'}, {'topic': 'public-health'}])
         self.assertEqual(self.app.normalize_generated_topics(labels, 40), ['ai', 'public-health'])
-        self.assertFalse(self.app.update_firestore('Artificial Intelligence', 'test'))
+        self.assertFalse(self.app.update_firestore('Artificial Intelligence'))
         self.app.db.collection.assert_not_called()
 
     def test_malformed_proposals_cannot_turn_into_labels(self):
@@ -242,7 +243,7 @@ class PublicationChecks(unittest.TestCase):
 
     def test_existing_document_never_receives_an_icon_or_run_reset(self):
         self.ref.get.return_value.exists = True
-        self.assertFalse(self.app.update_firestore('AI', 'test'))
+        self.assertFalse(self.app.update_firestore('AI'))
         self.icon.assert_not_called()
         self.ref.create.assert_not_called()
         self.ref.update.assert_not_called()
@@ -250,24 +251,19 @@ class PublicationChecks(unittest.TestCase):
 
     def test_concurrent_creation_never_overwrites_history(self):
         self.ref.create.side_effect = self.app.AlreadyExists('inserted during icon lookup')
-        self.assertFalse(self.app.update_firestore('Coffee', 'test'))
+        self.assertFalse(self.app.update_firestore('Coffee'))
         self.ref.create.assert_called_once()
         self.ref.update.assert_not_called()
         self.ref.set.assert_not_called()
 
-    def test_icon_failure_still_creates_reviewed_item_for_scoring(self):
+    def test_missing_icon_prevents_creation(self):
         for error in (TimeoutError(), ConnectionError(), ValueError(), KeyError('icons')):
-            with self.subTest(error=type(error)), patch('builtins.print'), \
-                 self.assertLogs(level='WARNING'):
+            with self.subTest(error=type(error)), self.assertLogs(level='WARNING'):
                 self.icon.side_effect = error
-                self.assertTrue(self.app.update_firestore('Coffee', 'test'))
-                self.ref.create.assert_called_once()
-                fields = self.ref.create.call_args.args[0]
-                self.assertEqual(fields['Material_Icon'], 'category')
-                self.assertEqual(fields['runs'], 0)
-                self.ref.reset_mock()
+                self.assertFalse(self.app.update_firestore('Coffee'))
+                self.ref.create.assert_not_called()
 
-    def test_icon_fallback_does_not_hide_failed_review(self):
+    def test_icons_do_not_bypass_failed_review(self):
         self.collection.stream.return_value = [SimpleNamespace(id='tea')]
         with patch.object(self.app, 'gen_topics_from_topics', return_value=['coffee']), \
              patch.object(self.app, 'gen_topics_from_news', return_value=[]), \
@@ -280,7 +276,7 @@ class PublicationChecks(unittest.TestCase):
     def test_other_publication_errors_are_not_treated_as_duplicates(self):
         self.ref.create.side_effect = PermissionError('write unavailable')
         with self.assertRaises(PermissionError):
-            self.app.update_firestore('Coffee', 'test')
+            self.app.update_firestore('Coffee')
         self.ref.create.assert_called_once()
 
     def test_both_sources_share_one_catalog_and_only_distinct_items_reach_create(self):
@@ -307,12 +303,13 @@ class PublicationChecks(unittest.TestCase):
              patch.object(self.app, 'judge_topic_neighbors', side_effect=judge):
             self.app.main()
         self.collection.stream.assert_called_once()
-        self.assertEqual([c.args[0] for c in self.collection.document.call_args_list],
+        self.assertCountEqual([c.args[0] for c in self.collection.document.call_args_list],
                          ['coffee', 'bread'])
         self.assertEqual(self.ref.create.call_count, 2)
         for call in self.ref.create.call_args_list:
             self.assertEqual(call.args[0]['runs'], 0)
-            self.assertEqual(call.args[0]['Material_Icon'], 'star')
+            self.assertEqual(call.args[0]['icon_svg'], '<svg/>')
+            self.assertEqual(call.args[0]['icon_model'], 'gpt-6.1-terra')
         self.ref.set.assert_not_called()
 
     def test_malformed_verdict_prevents_every_write(self):

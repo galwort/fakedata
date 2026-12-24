@@ -21,7 +21,7 @@
           <tr (click)="open(row.person.id)">
             <th scope="row" class="name">
               <a [routerLink]="['/people', row.person.id]" (click)="$event.stopPropagation()">
-                <span class="dot" [style.background]="row.color"></span>
+                <fd-subject-icon kind="people" [subjectId]="row.person.id" [svg]="row.person.iconSvg"></fd-subject-icon>
                 {{ row.person.name }}
               </a>
             </th>

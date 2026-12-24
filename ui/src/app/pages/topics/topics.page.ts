@@ -3,7 +3,8 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getFirestore, collection, getDocs } from 'firebase/firestore';
 import { environment } from 'src/environments/environment';
 import { Router } from '@angular/router';
-import { colorFor, topicTitle } from 'src/app/shared/palette';
+import { topicTitle } from 'src/app/shared/palette';
+import { topicIcon } from 'src/app/shared/icons';
 import { FIRST_YEAR, seriesFor } from 'src/app/shared/trends';
 
 const app = getApps().length ? getApp() : initializeApp(environment.firebase);
@@ -23,7 +24,7 @@ type Relevance = Record<string, unknown>;
 interface Topic {
   id: string;
   title: string;
-  color: string;
+  icon?: string;
   formattedInsertTime: string;
   formattedModifiedTime: string;
   insertMs: number;
@@ -105,7 +106,7 @@ export class TopicsPage implements OnInit {
       return {
         id: doc.id,
         title: topicTitle(doc.id),
-        color: colorFor(doc.id),
+        icon: topicIcon(doc.id, data['icon_svg']),
         formattedInsertTime: this.formatDate(insertTime),
         formattedModifiedTime: this.formatDate(modifiedTime),
         insertMs: insertTime ? insertTime.getTime() : 0,
