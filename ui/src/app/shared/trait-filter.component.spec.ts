@@ -24,21 +24,37 @@ describe('Characteristic filter', () => {
     fixture.detectChanges();
   }
 
-  it('groups all skills, selects in archive order and resets to the six overview skills', () => {
+  it('lists skills alphabetically with six defaults and no headings or presets', () => {
+    const order = PEOPLE_TRAITS.map(t => t.key);
     click('.trigger');
     expect(host.querySelectorAll('input[type=checkbox]').length).toBe(55);
     expect(host.querySelectorAll('input:checked').length).toBe(6);
-    expect(host.querySelectorAll('h3').length).toBe(new Set(PEOPLE_TRAITS.map(t => t.group)).size);
-    expect(host.querySelector('.overview')?.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('h3, .options [role=group]')).toBeNull();
+    const labels = Array.from(host.querySelectorAll('label'), el => el.textContent!.trim());
+    expect(labels).toEqual(PEOPLE_TRAITS.map(t => t.label).sort((a, b) => a.localeCompare(b, 'en')));
+    expect(PEOPLE_TRAITS.map(t => t.key)).toEqual(order);
+    expect(host.querySelector('.presets, .overview, .all')).toBeNull();
+    expect(host.querySelector('.options')?.firstElementChild?.matches('input[type=search]')).toBeTrue();
+    expect(Array.from(host.querySelectorAll<HTMLInputElement>('input:checked'), el => el.value).sort())
+      .toEqual([...PEOPLE_DEFAULTS].sort());
     click('input[value=acting]');
     click('input[value=' + PEOPLE_DEFAULTS[0] + ']');
     expect(filter.selected).toEqual([...PEOPLE_DEFAULTS.slice(1), 'acting']);
-    expect(host.querySelector('.overview')?.getAttribute('aria-pressed')).toBe('false');
-    click('.all');
-    expect(filter.selected).toEqual(PEOPLE_TRAITS.map(t => t.key));
-    expect(host.querySelectorAll('input:checked').length).toBe(55);
-    click('.overview');
-    expect(filter.selected).toEqual(PEOPLE_DEFAULTS);
+    click('.trigger');
+    click('.trigger');
+    expect(host.querySelector<HTMLInputElement>('input[value=acting]')?.checked).toBeTrue();
+  });
+
+  it('searches visible skill names only', () => {
+    click('.trigger');
+    filter.query = 'Physical and performance';
+    fixture.detectChanges();
+    expect(host.querySelectorAll('label').length).toBe(0);
+    expect(host.querySelector('[role=status]')?.textContent).toContain('No matching skills');
+    filter.query = '  PERFORMANCE ';
+    fixture.detectChanges();
+    expect(host.querySelectorAll('label').length).toBe(1);
+    expect(host.querySelector('label')?.textContent?.trim()).toBe('Performance stamina');
   });
 
   it('finds and isolates one skill, then allows a second while preventing an empty selection', () => {
@@ -65,7 +81,13 @@ describe('Characteristic filter', () => {
     filter.defaults = filter.selected = ['romance'];
     click('.trigger');
     expect(host.querySelector('.label')?.textContent).toBe('Qualities');
+    expect(host.querySelector('h3')?.textContent).toBe('Life');
+    expect(host.querySelector('label')?.textContent?.trim()).toBe('Romance');
     expect(host.querySelector('input[type=search]')).toBeNull();
+    click('.all');
+    expect(filter.selected).toEqual(['romance', 'ambition']);
+    click('.overview');
+    expect(filter.selected).toEqual(['romance']);
     click('input[value=ambition]');
     host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();

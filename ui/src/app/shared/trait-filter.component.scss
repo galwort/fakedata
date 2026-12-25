@@ -1,16 +1,19 @@
 .options {
   width: min(21rem, 100vw - 3rem);
   max-height: min(30rem, var(--menu-space));
-  scroll-padding-top: 5.75rem;
+  scroll-padding-top: 2.75rem;
 }
-.presets {
+.presets, input[type=search] {
   position: sticky;
   top: 0;
   z-index: 1;
+  background: var(--fd-paper);
+  border: 0;
+  border-bottom: 1px solid var(--fd-rule);
+}
+.presets {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
-  background: var(--fd-paper);
-  border-bottom: 1px solid var(--fd-rule);
 }
 .presets button {
   display: block;
@@ -25,14 +28,11 @@
 .presets button:hover { background: var(--fd-paper-soft); }
 .presets button[aria-pressed=true] { color: var(--fd-paper); background: var(--fd-ink); }
 input[type=search] {
-  grid-column: 1 / -1;
-  min-width: 0;
+  display: block;
+  width: 100%;
   min-height: 42px;
   padding: 0 .85rem;
-  border: 0;
-  border-top: 1px solid var(--fd-rule);
   border-radius: 0;
-  background: var(--fd-paper);
   color: var(--fd-ink);
   font: inherit;
 }

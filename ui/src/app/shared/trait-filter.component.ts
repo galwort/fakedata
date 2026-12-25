@@ -18,17 +18,20 @@ export type TraitOption = Pick<Trait, 'key' | 'label' | 'group'>;
       <span class="chevron" aria-hidden="true"></span>
     </button>
     <div *ngIf="open" class="options" role="group" [attr.aria-label]="label">
-      <div class="presets">
-        <button class="overview" type="button" [attr.aria-pressed]="isOverview"
-                (click)="choose(defaults)">Overview ({{ defaults.length }})</button>
-        <button class="all" type="button" [attr.aria-pressed]="selected.length === traits.length"
-                (click)="chooseAll()">All ({{ traits.length }})</button>
-        <input *ngIf="kind === 'people'" type="search" aria-label="Find a skill" placeholder="Find a skill"
+      @if (kind === 'people') {
+        <input type="search" aria-label="Find a skill" placeholder="Find a skill"
                #search [value]="query" (input)="query = search.value" />
-      </div>
+      } @else {
+        <div class="presets">
+          <button class="overview" type="button" [attr.aria-pressed]="isOverview"
+                  (click)="choose(defaults)">Overview ({{ defaults.length }})</button>
+          <button class="all" type="button" [attr.aria-pressed]="selected.length === traits.length"
+                  (click)="chooseAll()">All ({{ traits.length }})</button>
+        </div>
+      }
       @for (group of groups; track group.name) {
-        <div role="group" [attr.aria-label]="group.name">
-          <h3>{{ group.name }}</h3>
+        <div [attr.role]="group.name ? 'group' : null" [attr.aria-label]="group.name">
+          @if (group.name) { <h3>{{ group.name }}</h3> }
           @for (item of group.items; track item.key) {
             <div class="option">
               <label>
@@ -63,10 +66,16 @@ export class TraitFilterComponent extends FilterMenu {
   }
 
   get groups() {
-    const query = this.query.trim().toLowerCase();
+    if (this.kind === 'people') {
+      const query = this.query.trim().toLowerCase();
+      // Sort a filtered copy so the charts and columns keep their selected order.
+      const items = this.traits.filter(item => item.label.toLowerCase().includes(query))
+        .sort((a, b) => a.label.localeCompare(b.label, 'en'));
+      return items.length ? [{ name: null, items }] : [];
+    }
+
     const grouped = new Map<string, TraitOption[]>();
     for (const item of this.traits) {
-      if (query && !item.label.toLowerCase().includes(query) && !item.group.toLowerCase().includes(query)) continue;
       if (!grouped.has(item.group)) grouped.set(item.group, []);
       grouped.get(item.group)!.push(item);
     }

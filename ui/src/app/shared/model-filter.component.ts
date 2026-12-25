@@ -25,7 +25,7 @@ export abstract class FilterMenu {
   focusOptions(event: Event) {
     event.preventDefault();
     if (!this.open) this.toggleMenu();
-    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.options button')?.focus());
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.options input[type=search], .options button')?.focus());
   }
 
   @HostListener('keydown.escape')
