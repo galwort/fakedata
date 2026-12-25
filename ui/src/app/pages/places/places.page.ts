@@ -3,6 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { ArchiveComponent } from '../../shared/archive.component';
+import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { loadAdditions } from '../../shared/additions';
 import { ProfileFilters } from '../../shared/profile-filters';
@@ -24,7 +25,7 @@ function normalize(text: string): string {
 @Component({
   selector: 'app-places',
   standalone: true,
-  imports: [CommonModule, ArchiveComponent, IonicModule, RouterModule, FooterComponent, SubjectIconComponent],
+  imports: [PagePlaceholderComponent, CommonModule, ArchiveComponent, IonicModule, RouterModule, FooterComponent, SubjectIconComponent],
   templateUrl: './places.page.html',
   styleUrls: ['./places.page.scss'],
 })

@@ -9,6 +9,7 @@ import { OnPageRoutingModule } from './on-routing.module';
 import { OnPage } from './on.page';
 import { FooterComponent } from 'src/app/shared/footer.component';
 import { TopicCardComponent } from 'src/app/shared/topic-card.component';
+import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
 import { SubjectIconComponent } from 'src/app/shared/subject-icon.component';
 
 @NgModule({
@@ -19,6 +20,7 @@ import { SubjectIconComponent } from 'src/app/shared/subject-icon.component';
     OnPageRoutingModule,
     FooterComponent,
     TopicCardComponent,
+    PagePlaceholderComponent,
     SubjectIconComponent,
   ],
   declarations: [OnPage],

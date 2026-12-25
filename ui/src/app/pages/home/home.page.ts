@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   getFirestore,
@@ -46,24 +46,43 @@ interface TopicCard {
 export class HomePage implements OnInit, OnDestroy {
   cards: TopicCard[] = [];
   loaded = false;
-  rotation: Headline[] = [];
+  private entries: Headline[] = [];
+  measureText = '';
   rotationIndex = 0;
-  fading = false;
   private timer?: ReturnType<typeof setInterval>;
-  private fadeTimer?: ReturnType<typeof setTimeout>;
+  private entered = false;
   private destroyed = false;
   private stopFitting?: () => void;
 
   constructor(private router: Router) {}
 
+  get rotation() { return this.entries; }
+
+  set rotation(entries: Headline[]) {
+    this.entries = entries;
+    this.rotationIndex = 0;
+    this.measureText = entries.map(item => 'Data on ' + item.title).join('\n');
+    this.syncRotation();
+  }
+
   ngOnInit() {
     this.fetchData();
+  }
+
+  // Ionic retains the home view between visits. Do not keep it rotating offscreen.
+  ionViewDidEnter() {
+    this.entered = true;
+    this.syncRotation();
+  }
+
+  ionViewWillLeave() {
+    this.entered = false;
+    clearInterval(this.timer);
   }
 
   ngOnDestroy() {
     this.destroyed = true;
     clearInterval(this.timer);
-    clearTimeout(this.fadeTimer);
     this.stopFitting?.();
   }
 
@@ -90,6 +109,7 @@ export class HomePage implements OnInit, OnDestroy {
     const resize = new ResizeObserver(fit);
     resize.observe(ruler);
     resize.observe(sample);
+    fit();
     this.stopFitting = () => resize.disconnect();
   }
 
@@ -103,7 +123,6 @@ export class HomePage implements OnInit, OnDestroy {
     if (this.destroyed) return;
     this.cards = cards;
     this.rotation = buildRotation(cards, people, places, LATEST_COUNT);
-    this.startRotation();
     this.loaded = true;
   }
 
@@ -170,14 +189,13 @@ export class HomePage implements OnInit, OnDestroy {
     });
   }
 
-  private startRotation() {
-    if (this.rotation.length < 2) return;
+  @HostListener('document:visibilitychange')
+  syncRotation() {
+    clearInterval(this.timer);
+    if (this.destroyed || !this.entered || document.hidden || this.rotation.length < 2) return;
+    // Update the existing link, underline and sparkle together in one render.
     this.timer = setInterval(() => {
-      this.fading = true;
-      this.fadeTimer = setTimeout(() => {
-        this.rotationIndex = (this.rotationIndex + 1) % this.rotation.length;
-        this.fading = false;
-      }, 250);
+      this.rotationIndex = (this.rotationIndex + 1) % this.rotation.length;
     }, 5000);
   }
 

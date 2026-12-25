@@ -23,16 +23,16 @@ describe('Profile comparisons', () => {
     expect(all.count).toBe(3);
     expect(all.axes[0].value).toBeCloseTo(241 / 6, 10);
     expect(all.axes[0].median).toBeCloseTo(241 / 6, 10);
-    expect(all.axes[0].runs).toEqual([[10, 10, 11], [70, 70, 70]]);
+    expect(data.models).toEqual(models);
     expect(all.matches[0].subject.id).toBe('Q2');
     expect(all.matches[0].gap).toBeCloseTo(119 / 6, 10);
     const claude = compareProfile(data, ['cooking'], [models[1]]);
-    expect(claude.models).toEqual([models[1]]);
     expect(claude.count).toBe(2);
     expect(claude.axes.length).toBe(1);
     expect(claude.axes[0].value).toBe(70);
     expect(claude.axes[0].median).toBe(80);
     expect(claude.matches.map(m => m.subject.id)).toEqual(['Q3']);
+    expect(claude.matches[0].axes).toEqual([{ ...claude.axes[0], value: 90 }]);
   });
 
   it('keeps the same comparison population when both models are selected on a one-model addition', () => {
@@ -65,10 +65,14 @@ describe('Profile comparisons', () => {
     expect(overview.axes.map(a => a.value)).toEqual([89, 20]);
     expect(overview.axes.map(a => a.median)).toEqual([84.5, 15]);
     expect(overview.matches[0].gap).toBe(9.5);
+    expect(overview.matches[0].axes.map(a => [a.key, a.value, a.median])).toEqual([
+      ['recognizability', 80, 84.5], ['futurism', 10, 15],
+    ]);
     const single = compareProfile(data, ['romance'], []);
-    expect(single.axes[0].runs).toEqual([[55, 59, 60]]);
+    expect(single.axes[0].median).toBe(49);
     expect(single.axes[0].value).toBe(58);
     expect(single.matches[0].gap).toBe(18);
+    expect(single.matches[0].axes).toEqual([{ ...single.axes[0], value: 40 }]);
   });
 
   it('excludes self and incomplete matches, breaks ties deterministically and reranks by selected axes', () => {
@@ -77,7 +81,7 @@ describe('Profile comparisons', () => {
     const data: ProfileData = {
       kind: 'people', current: subjects[0], subjects, defaults: ['0', '1'], models: ['test'],
       traits: ['0', '1'].map(key => ({ key, description: '', group: '', label: key })),
-      runs: () => [], values: (id, keys) => keys.map(key => grid[+id][+key]),
+      values: (id, keys) => keys.map(key => grid[+id][+key]),
     };
     const result = compareProfile(data, ['0','1'], []);
     expect(result.matches.map(m => m.subject.name)).toEqual(['A', 'Z', 'C']);

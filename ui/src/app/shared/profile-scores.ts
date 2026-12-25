@@ -5,10 +5,7 @@ export interface ProfileSubject {
   name: string;
   country?: string;
   iconSvg?: string;
-  source?: string;
 }
-
-type RunScore = number | null | undefined;
 
 export interface ProfileData {
   kind: Section;
@@ -20,25 +17,23 @@ export interface ProfileData {
   defaults: readonly string[];
   // One unrounded estimate per characteristic, using the archive's own averaging rules.
   values: (id: string, keys: string[], models: string[]) => (number | undefined)[];
-  runs: (key: string, model: string) => readonly RunScore[];
 }
 
 export interface Axis extends Trait {
   value: number;
   median: number;
-  runs: readonly (readonly RunScore[])[];
 }
 
-interface Match {
+interface Candidate {
   subject: ProfileSubject;
   gap: number;
+  values: number[];
 }
 
 export interface Comparison {
   axes: Axis[];
   count: number;
-  matches: Match[];
-  models: string[];
+  matches: { subject: ProfileSubject; gap: number; axes: Axis[] }[];
 }
 
 export function median(numbers: number[]): number {
@@ -48,18 +43,17 @@ export function median(numbers: number[]): number {
 }
 
 export function compareProfile(data: ProfileData, keys: string[], selected: string[]): Comparison {
-  const models = data.models.filter(id => !selected.length || selected.includes(id));
   const wanted = data.traits.filter(trait => keys.includes(trait.key));
   const own = data.values(data.current.id, wanted.map(t => t.key), selected);
   const axes: Axis[] = [];
   wanted.forEach((trait, i) => {
     const value = own[i];
     if (value !== undefined) {
-      axes.push({ ...trait, value, median: 0, runs: models.map(model => data.runs(trait.key, model)) });
+      axes.push({ ...trait, value, median: 0 });
     }
   });
-  const matches: Match[] = [];
-  if (!axes.length) return { models, axes, count: 0, matches };
+  if (!axes.length) return { axes, count: 0, matches: [] };
+  const candidates: Candidate[] = [];
 
   // Each subject has one vote per axis, including the current subject. Never
   // pool individual runs or treat scores missing from a provider as zero.
@@ -69,21 +63,23 @@ export function compareProfile(data: ProfileData, keys: string[], selected: stri
     if (subject.id === data.current.id) continue;
     const values = data.values(subject.id, active, selected);
     let difference = 0;
-    let complete = true;
     for (let i = 0; i < axes.length; i++) {
       const value = values[i];
-      if (value === undefined) {
-        complete = false;
-        continue;
-      }
+      if (value === undefined) continue;
       populations[i].push(value);
       difference += Math.abs(value - axes[i].value);
     }
-    if (complete) matches.push({ subject, gap: difference / active.length });
+    if (values.length === active.length && values.every((v): v is number => v !== undefined)) {
+      candidates.push({ subject, gap: difference / active.length, values });
+    }
   }
   axes.forEach((axis, i) => axis.median = median(populations[i]));
   // Ignore floating point noise in mathematically identical distances.
-  matches.sort((a, b) => Math.abs(a.gap - b.gap) > 1e-10 ? a.gap - b.gap
+  candidates.sort((a, b) => Math.abs(a.gap - b.gap) > 1e-10 ? a.gap - b.gap
     : a.subject.name.localeCompare(b.subject.name) || a.subject.id.localeCompare(b.subject.id));
-  return { models, axes, count: matches.length + 1, matches: matches.slice(0, 3) };
+  // Use the same axis order, archive medians and scores used to rank the matches.
+  const matches = candidates.slice(0, 3).map(({ subject, gap, values }) => ({
+    subject, gap, axes: axes.map((axis, i) => ({ ...axis, value: values[i] })),
+  }));
+  return { axes, count: candidates.length + 1, matches };
 }

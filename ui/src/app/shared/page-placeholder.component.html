@@ -1,0 +1,39 @@
+<span role="status">{{ label }}</span>
+@if (visible) {
+  <div [class]="'fd-page ' + layout" aria-hidden="true">
+    @switch (layout) {
+      @case ('archive') {
+        <i class="kicker"></i>
+        <i class="heading"></i>
+        <div class="controls"><i></i><i></i><i></i></div>
+        @for (row of [0,1,2,3,4,5,6,7,8,9,10]; track row) {
+          <div class="row">
+            <i></i>
+            @for (column of [1,2,3,4,5,6]; track column) { <i></i> }
+          </div>
+        }
+      }
+      @case ('profile') {
+        <div class="header">
+          <div><i class="kicker"></i><i class="heading"></i></div>
+          <div class="controls"><i></i><i></i></div>
+        </div>
+        <i class="legend"></i>
+        @for (line of [1,2,3,4,5,6]; track line) {
+          <div class="row"><i></i><i></i></div>
+        }
+      }
+      @case ('home') {
+        <i class="kicker"></i>
+        <i class="heading"></i>
+        <i class="deck"></i>
+        <i class="kicker"></i>
+        <div class="cards">
+          @for (card of [1,2,3,4,5,6,7,8]; track card) {
+            <div><i class="heading"></i><i class="kicker"></i></div>
+          }
+        </div>
+      }
+    }
+  </div>
+}

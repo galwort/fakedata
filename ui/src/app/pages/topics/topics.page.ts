@@ -73,6 +73,7 @@ export class TopicsPage implements OnInit {
   view: TopicRow[] = [];
   searchQuery = '';
   loaded = false;
+  failed = false;
   sortField: SortField = 'modifiedMs';
   sortAsc = false;
 
@@ -80,7 +81,10 @@ export class TopicsPage implements OnInit {
 
   ngOnInit() {
     if (cachedTopics) this.setTopics(cachedTopics);
-    this.fetchTopics();
+    this.fetchTopics().catch(() => {
+      // A failed refresh should leave the cached archive usable.
+      this.failed = !this.loaded;
+    });
   }
 
   async fetchTopics() {
@@ -128,6 +132,7 @@ export class TopicsPage implements OnInit {
     }
     this.models = [...models].sort();
     this.selectModels(this.selected.filter(id => models.has(id)));
+    this.failed = false;
     this.loaded = true;
   }
 

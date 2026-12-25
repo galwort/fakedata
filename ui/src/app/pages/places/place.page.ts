@@ -2,6 +2,7 @@ import { Component, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { loadAdditions } from '../../shared/additions';
+import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { ProfileComponent } from '../../shared/profile.component';
 import { ProfileData } from '../../shared/profile-scores';
@@ -25,21 +26,19 @@ export function placeProfile(place: Place, archive: PlacesArchive): ProfileData 
       }
       return runs.length ? keys.map(key => average(runs, indices.get(key)!)) : [];
     },
-    runs: (key, id) => models.find(model => model.id === id)?.scores[place.id]
-      .map(run => run[indices.get(key)!]) ?? [],
   };
 }
 
 @Component({
   selector: 'app-place',
   standalone: true,
-  imports: [IonicModule, FooterComponent, ProfileComponent],
+  imports: [PagePlaceholderComponent, IonicModule, FooterComponent, ProfileComponent],
   templateUrl: './place.page.html',
 })
 export class PlacePage implements OnInit {
   @ViewChild(ProfileComponent) profile?: ProfileComponent;
   data?: ProfileData;
-  status = 'Loading place…';
+  error = '';
 
   constructor(private route: ActivatedRoute) {}
 
@@ -52,7 +51,7 @@ export class PlacePage implements OnInit {
     try {
       const profile = id && await findPlace(id);
       if (!profile) {
-        this.status = 'Place not found.';
+        this.error = 'Place not found.';
         return;
       }
       const { place } = profile;
@@ -61,7 +60,7 @@ export class PlacePage implements OnInit {
       const merged = extendPlaces(base, await loadAdditions('places'));
       if (merged !== base || !this.data) this.data = placeProfile(place, merged);
     } catch {
-      this.status = 'Could not load this place.';
+      this.error = 'Could not load this place.';
     }
   }
 }

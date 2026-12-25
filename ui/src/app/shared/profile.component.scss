@@ -67,7 +67,6 @@ h1 { font-size: clamp(2rem, 4vw, 3rem); }
   }
   .baseline i { width: 1.6rem; height: 0; background: none; border-top: 2px dashed #52535b; }
 }
-.source { margin: 1.5rem 0 0; font: .75rem/1.6 var(--fd-mono); color: #606060; }
 @media (max-width: 850px) {
   .controls { max-width: none; flex-basis: 100%; }
 }

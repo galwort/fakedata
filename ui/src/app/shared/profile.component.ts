@@ -7,7 +7,6 @@ import { SubjectIconComponent } from './subject-icon.component';
 import { SkillRadarComponent } from './skill-radar.component';
 import { ScoreBarsComponent } from './score-bars.component';
 import { colorFor } from './palette';
-import { mean, modelLabel } from './models';
 import { ProfileFilters } from './profile-filters';
 import { compareProfile, Comparison, ProfileData } from './profile-scores';
 
@@ -17,15 +16,14 @@ import { compareProfile, Comparison, ProfileData } from './profile-scores';
   imports: [CommonModule, RouterModule, ModelFilterComponent, TraitFilterComponent,
     SubjectIconComponent, SkillRadarComponent, ScoreBarsComponent],
   templateUrl: './profile.component.html',
-  styleUrls: ['./profile.component.scss', './subject-heading.scss', './similar.scss', './runs.scss'],
+  styleUrls: ['./profile.component.scss', './subject-heading.scss', './similar.scss'],
 })
 export class ProfileComponent implements OnChanges {
   @Input({ required: true }) data!: ProfileData;
-  readonly modelLabel = modelLabel;
-  readonly mean = mean;
   selected: string[] = [];
   selectedTraits: string[] = [];
   result!: Comparison;
+  readonly colorFor = colorFor;
   color = '';
   radar = false;
 

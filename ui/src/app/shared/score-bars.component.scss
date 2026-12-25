@@ -1,5 +1,6 @@
 :host {
   display: block;
+  container-type: inline-size;
   --cols: minmax(10rem, 20%) 1fr 7.5rem;
   --grid: var(--fd-rule);
 }
@@ -38,7 +39,7 @@ strong { color: var(--score-ink); }
 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-@media (max-width: 680px) {
+@container (max-width: 640px) {
   .ticks { display: block; height: auto; padding: .75rem 0 1rem; font-size: .6875rem; }
   .ticks > span { display: none; }
   .row { grid-template-columns: 1fr auto; padding: .55rem 0; gap: .25rem; }
@@ -46,4 +47,13 @@ strong { color: var(--score-ink); }
   .bar { height: 50%; }
   .marker { height: 85%; }
   .label, .values { font-size: .875rem; }
+}
+
+:host(.compact) {
+  .ticks { display: none; }
+  .row { padding: .35rem 0; gap: .15rem; }
+  .label, .values { font-size: .75rem; }
+  .values { gap: .5rem; }
+  .plot { height: 1rem; }
+  .marker { width: 2px; }
 }

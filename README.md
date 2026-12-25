@@ -7,7 +7,8 @@ picker defaults to **All** and lists models with published scores. For People
 and Places, each value averages three runs per model and weights the selected
 models equally. Each archive starts with six characteristics and shares its
 filters with individual profiles for the duration of the visit. Open a row
-to see the chart, closest matches and individual runs.
+to see the chart and closest matches. On all three detail pages, related
+links show charts on desktop and use compact rows at 820px and below.
 
 People use a polygon radar chart for three or more skills. Places and smaller
 skill selections use bars. Each median uses one average per scored profile
@@ -70,7 +71,7 @@ questions, location metadata and model estimates of everyday public life.
 Each model stores three arrays per GeoNames ID in question order. Values
 range from 1 to 100. GPT-6.2 Astra scored one place per request. Claude
 Fable 5.2 scored groups of ten, shuffled for each pass. Each place profile
-shows each model’s three runs and its average. No API keys are needed to
+compares average scores with the median for each quality. No API keys are needed to
 browse the snapshot.
 
 

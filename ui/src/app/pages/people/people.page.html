@@ -1,6 +1,10 @@
 <ion-content>
-  <p *ngIf="!loaded" class="fd-page" role="status">{{ failed ? 'Could not load people.' : 'Loading people…' }}</p>
-  <p *ngIf="loaded && !scores" class="fd-page" role="status">Skill scores unavailable.</p>
+  @if (!loaded && !failed) {
+    <fd-page-placeholder layout="archive" label="Loading people"></fd-page-placeholder>
+  } @else if (!loaded) {
+    <p class="fd-page fd-status" role="status">Could not load people.</p>
+  }
+  <p *ngIf="loaded && !scores" class="fd-page fd-status" role="status">Skill scores unavailable.</p>
   <app-archive *ngIf="loaded" kind="people" [count]="people.length" [models]="models"
               [traits]="traits" [defaults]="defaults" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
               [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"

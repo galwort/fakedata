@@ -31,13 +31,27 @@ describe('People archive columns', () => {
     expect(page.view[0].person.name).toBe('Alice');
   });
 
+  it('keeps names and the selected model when all skill columns are cleared', () => {
+    const filters = new ProfileFilters();
+    const page = new PeoplePage(router, filters);
+    page.setPeople(people, scores);
+    page.selectModels([claude]);
+    page.sortBy('reasoning');
+    page.selectTraits([]);
+    expect(page.columns).toEqual([]);
+    expect(page.sortField).toBe('name');
+    expect(page.view.map(row => row.person.name)).toEqual(['Alice', 'Bob']);
+    expect(filters.get('people', page.defaults)).toEqual({ models: [claude], traits: [] });
+    page.selectTraits(['humor']);
+    expect(page.view[0].values.humor).toBe(60);
+  });
+
   it('restores filters on load, on daily data merge and on return from profiles', () => {
     const filters = new ProfileFilters();
     filters.set('people', [astra], ['acting']);
     const page = new PeoplePage(router, filters);
     page.selectModels([]);
     page.setPeople(people, scores);
-    page.selectTraits([]);
     expect(page.selectedTraits).toEqual(['acting']);
     page.sortBy('acting');
     expect(page.view[0].values.acting).toBe(50);

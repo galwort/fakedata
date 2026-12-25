@@ -28,7 +28,7 @@
     </ng-container>
   </g>
 </svg>
-<ol *ngIf="numbered && vertices.length" aria-hidden="true">
+<ol *ngIf="numbered && vertices.length && !compact" aria-hidden="true">
   <li *ngFor="let v of vertices; let i = index">
     <span class="index">{{ i + 1 }}</span>
     <div>

@@ -1,8 +1,10 @@
 <ion-content>
   @if (data) {
     <fd-profile [data]="data"></fd-profile>
+    <fd-footer></fd-footer>
+  } @else if (error) {
+    <p class="fd-page fd-status" role="status">{{ error }}</p>
   } @else {
-    <p class="fd-page" role="status">{{ status }}</p>
+    <fd-page-placeholder layout="profile" label="Loading person"></fd-page-placeholder>
   }
-  <fd-footer line="Each run shows a separate AI estimate."></fd-footer>
 </ion-content>

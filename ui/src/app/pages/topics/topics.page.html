@@ -1,4 +1,6 @@
 <ion-content>
+  <fd-page-placeholder *ngIf="!loaded && !failed" layout="archive" label="Loading things"></fd-page-placeholder>
+  <p *ngIf="failed" class="fd-page fd-status" role="status">Could not load things.</p>
   <app-archive *ngIf="loaded" kind="things" [count]="topics.length" [models]="models"
     [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"
     [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">

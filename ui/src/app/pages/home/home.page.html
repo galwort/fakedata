@@ -1,18 +1,16 @@
 <ion-content>
+  <fd-page-placeholder *ngIf="!loaded && !rotation.length" layout="home" label="Loading home"></fd-page-placeholder>
   <section class="hero" *ngIf="rotation[rotationIndex] as item">
     <div class="fd-page">
       <p class="fd-kicker">The Fake Data Project</p>
       <h1 class="headline">
-        <span #headlineLine class="fd-headline line" [class.fading]="fading">
+        <span #headlineLine class="fd-headline line">
           Data on
           <a class="topic" [style.--c]="item.color" [routerLink]="[item.route, item.id]">{{ item.title }}</a><fd-sparkle
             class="spark" [style.color]="item.color"></fd-sparkle>
         </span>
         <span class="measure" aria-hidden="true">
-          <span class="fd-headline sample">
-            <span *ngFor="let entry of rotation">Data on {{ entry.title }}</span>
-            <fd-sparkle class="spark"></fd-sparkle>
-          </span>
+          <span class="fd-headline sample" [attr.data-labels]="measureText"></span>
         </span>
       </h1>
       <p class="fd-dek">AI estimates of things that are hard to measure.</p>

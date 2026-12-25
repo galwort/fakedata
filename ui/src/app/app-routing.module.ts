@@ -1,6 +1,29 @@
-import { NgModule } from '@angular/core';
-import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
+import { Injectable, NgModule } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { PreloadAllModules, RouterModule, RouterStateSnapshot, Routes, TitleStrategy } from '@angular/router';
 import { topicTitle } from './shared/palette';
+
+// Route resolvers block the page, including its loading placeholder. Set the
+// section title immediately and let the profile name arrive with the data.
+@Injectable()
+class PageTitleStrategy extends TitleStrategy {
+  private navigation = 0;
+
+  constructor(private title: Title) { super(); }
+
+  override updateTitle(state: RouterStateSnapshot) {
+    const navigation = ++this.navigation;
+    this.title.setTitle(this.buildTitle(state) ?? 'data');
+    const route = state.root.firstChild;
+    const lookup: ((id: string) => Promise<string | undefined>) | undefined = route?.data['profileName'];
+    if (!route || !lookup) return;
+    lookup(route.params['id']).then(name => {
+      if (name && navigation === this.navigation) this.title.setTitle(`data on ${name}`);
+    }).catch(() => {
+      // The section title remains valid while the page reports a load error.
+    });
+  }
+}
 
 const routes: Routes = [
   {
@@ -32,10 +55,12 @@ const routes: Routes = [
   },
   {
     path: 'people/:id',
-    title: async route => {
-      const { findPerson } = await import('./pages/people/people-data');
-      const person = await findPerson(route.params['id']).catch(() => undefined);
-      return `data on ${person?.name ?? 'people'}`;
+    title: 'data on people',
+    data: {
+      profileName: async (id: string) => {
+        const { findPerson } = await import('./pages/people/people-data');
+        return (await findPerson(id))?.name;
+      },
     },
     loadComponent: () => import('./pages/people/person.page').then(m => m.PersonPage),
   },
@@ -46,10 +71,12 @@ const routes: Routes = [
   },
   {
     path: 'places/:id',
-    title: async route => {
-      const { findPlace } = await import('./pages/places/places-data');
-      const profile = await findPlace(route.params['id']).catch(() => undefined);
-      return `data on ${profile?.place.name ?? 'places'}`;
+    title: 'data on places',
+    data: {
+      profileName: async (id: string) => {
+        const { findPlace } = await import('./pages/places/places-data');
+        return (await findPlace(id))?.place.name;
+      },
     },
     loadComponent: () => import('./pages/places/place.page').then(m => m.PlacePage),
   },
@@ -75,5 +102,6 @@ const routes: Routes = [
     RouterModule.forRoot(routes, { preloadingStrategy: PreloadAllModules }),
   ],
   exports: [RouterModule],
+  providers: [{ provide: TitleStrategy, useClass: PageTitleStrategy }],
 })
 export class AppRoutingModule {}

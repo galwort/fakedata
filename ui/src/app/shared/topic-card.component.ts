@@ -7,6 +7,7 @@ import { SubjectIconComponent } from './subject-icon.component';
   selector: 'fd-topic-card',
   standalone: true,
   imports: [SubjectIconComponent],
+  host: { '[class.compact-on-mobile]': 'compactOnMobile' },
   template: `
     <div class="card-top">
       <fd-subject-icon kind="things" [subjectId]="topicId" [svg]="icon"></fd-subject-icon>
@@ -89,10 +90,42 @@ import { SubjectIconComponent } from './subject-icon.component';
         text-transform: uppercase;
         color: var(--fd-gray-light);
       }
+
+      @media (max-width: 820px) {
+        :host(.compact-on-mobile) {
+          display: flex;
+          align-items: center;
+          gap: .65rem;
+          padding: .5rem 0;
+          border: 0;
+          border-bottom: 1px solid var(--fd-rule);
+        }
+
+        :host(.compact-on-mobile:hover) {
+          transform: none;
+          box-shadow: none;
+          background: var(--fd-paper-soft);
+        }
+
+        :host(.compact-on-mobile) .card-top { display: flex; margin: 0; }
+        :host(.compact-on-mobile) fd-subject-icon { --icon-size: 3.1rem; }
+        :host(.compact-on-mobile) .sparkline { display: none; }
+        :host(.compact-on-mobile) h3 { font-size: 1rem; }
+
+        :host(.compact-on-mobile) .meta {
+          margin: 0 0 0 auto;
+          font: .8125rem var(--fd-mono);
+          letter-spacing: normal;
+          text-transform: none;
+          color: inherit;
+          white-space: nowrap;
+        }
+      }
     `,
   ],
 })
 export class TopicCardComponent {
+  @Input() compactOnMobile = false;
   @Input() title = '';
   @Input({ required: true }) topicId!: string;
   @Input() icon?: string;

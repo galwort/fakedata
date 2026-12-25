@@ -18,6 +18,24 @@ describe('Things archive', () => {
     }).compileComponents();
   });
 
+  it('keeps loading, failed and populated states distinct', async () => {
+    const fixture = TestBed.createComponent(TopicsPage);
+    const page = fixture.componentInstance;
+    const host: HTMLElement = fixture.nativeElement;
+    spyOn(page, 'fetchTopics').and.rejectWith(new Error('Offline'));
+    fixture.detectChanges();
+    expect(host.querySelector('fd-page-placeholder')).not.toBeNull();
+    expect(host.querySelector('table')).toBeNull();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelector('fd-page-placeholder')).toBeNull();
+    expect(host.textContent).toContain('Could not load things.');
+    page.setTopics([topic('sports')]);
+    fixture.detectChanges();
+    expect(host.textContent).not.toContain('Could not load things.');
+    expect(host.querySelector('table')).not.toBeNull();
+  });
+
   it('finds both corrected names and old IDs without changing links', () => {
     const fixture = TestBed.createComponent(TopicsPage);
     const page = fixture.componentInstance;

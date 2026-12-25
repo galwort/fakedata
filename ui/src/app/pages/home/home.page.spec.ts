@@ -1,10 +1,10 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 
 import { HomePageModule } from './home.module';
 import { HomePage } from './home.page';
-import { buildRotation } from './home-rotation';
+import { buildRotation, Headline } from './home-rotation';
 
 describe('Homepage rotation', () => {
   const people = [{ id: '6', name: 'Marie Curie' }, { id: 'Q23', name: 'George Washington' }];
@@ -32,6 +32,11 @@ describe('Homepage rotation', () => {
 describe('HomePage', () => {
   let component: HomePage;
   let fixture: ComponentFixture<HomePage>;
+  const entries: Headline[] = [
+    { route: '/people', id: 'Q23', title: 'George Washington', color: 'red' },
+    { route: '/places', id: '2911298', title: 'Hamburg', color: 'green' },
+    { route: '/on', id: 'ai', title: 'AI', color: 'blue' },
+  ];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -62,6 +67,59 @@ describe('HomePage', () => {
     expect(links).toEqual({ AI: '/on/ai', 'Marie Curie': '/people/6', Kyoto: '/places/1857910' });
   });
 
+  it('reuses one opaque headline, link and sparkle through long-to-short changes without a blank frame', fakeAsync(() => {
+    spyOnProperty(document, 'hidden', 'get').and.returnValue(false);
+    component.rotation = entries;
+    component.ionViewDidEnter();
+    fixture.detectChanges();
+    const heading = fixture.nativeElement.querySelector('.headline') as HTMLElement;
+    const line = heading.querySelector<HTMLElement>('.line')!;
+    const link = line.querySelector<HTMLAnchorElement>('a')!;
+    const sparkle = line.querySelector<HTMLElement>('fd-sparkle')!;
+    const check = (entry: Headline) => {
+      fixture.detectChanges();
+      expect(heading.textContent!.trim()).toBe('Data on ' + entry.title);
+      expect(heading.querySelectorAll('a').length).toBe(1);
+      expect(heading.querySelectorAll('fd-sparkle').length).toBe(1);
+      expect(heading.querySelector('a')).toBe(link);
+      expect(heading.querySelector('fd-sparkle')).toBe(sparkle);
+      expect(link.getAttribute('href')).toBe(entry.route + '/' + entry.id);
+      expect(sparkle.style.color).toBe(entry.color);
+    };
+    check(entries[0]);
+    for (const entry of [entries[1], entries[2], entries[0]]) {
+      tick(5000);
+      check(entry);
+    }
+    component.ionViewWillLeave();
+  }));
+
+  it('pauses cached and background views and resumes with a single timer', fakeAsync(() => {
+    const hidden = spyOnProperty(document, 'hidden', 'get').and.returnValue(false);
+    component.ionViewDidEnter();
+    component.ionViewWillLeave();
+    component.rotation = entries; // Data arrived after leaving.
+    tick(5000);
+    expect(component.rotationIndex).toBe(0);
+    component.ionViewDidEnter();
+    component.ionViewDidEnter();
+    tick(5000);
+    expect(component.rotationIndex).toBe(1);
+    hidden.and.returnValue(true);
+    component.syncRotation();
+    tick(10000);
+    expect(component.rotationIndex).toBe(1);
+    hidden.and.returnValue(false);
+    component.syncRotation();
+    tick(4999);
+    expect(component.rotationIndex).toBe(1);
+    tick(1);
+    expect(component.rotationIndex).toBe(2);
+    component.ionViewWillLeave();
+    tick(5000);
+    expect(component.rotationIndex).toBe(2);
+  }));
+
   it('uses the widest headline across all three sections at one size until resize', async () => {
     // Allow the browser to deliver layout and resize notifications.
     const render = () => new Promise<void>((resolve) =>
@@ -89,6 +147,9 @@ describe('HomePage', () => {
     heading.style.fontSize = '40px';
     await render();
     const top = dek.getBoundingClientRect().top;
+    expect(getComputedStyle(line.querySelector('fd-sparkle')!).transform).toBe('none');
+    expect(getComputedStyle(line).opacity).toBe('1');
+    expect(getComputedStyle(line).transitionDuration).toBe('0s');
     const shortSize = getComputedStyle(line).fontSize;
     expect(parseFloat(shortSize)).toBeLessThan(40);
 
@@ -97,6 +158,8 @@ describe('HomePage', () => {
     await render();
     expect(getComputedStyle(line).fontSize).toBe(shortSize);
     expect(line.getBoundingClientRect().width).toBeLessThanOrEqual(300);
+    expect(line.querySelector('fd-sparkle')!.getBoundingClientRect().right)
+      .toBeLessThanOrEqual(heading.getBoundingClientRect().right);
     expect(line.querySelector('.topic')!.getClientRects().length).toBe(1);
     expect(dek.getBoundingClientRect().top).toBe(top);
 

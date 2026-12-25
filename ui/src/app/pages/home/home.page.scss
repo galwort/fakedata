@@ -4,40 +4,37 @@
 }
 
 .headline {
-  position: relative;
-  display: flex;
-  align-items: center;
   margin: 0;
   font-size: 2.5rem;
   line-height: 1.05;
+  -webkit-text-size-adjust: 100%;
 }
 
 .hero .fd-kicker { margin-bottom: .5rem; }
 .hero .fd-dek { margin-top: .5rem; font-size: 1rem; }
 
-// All candidates share one grid cell, so its intrinsic width is the widest label.
+// A single nonpainting ruler measures the widest line, including the space
+// occupied by the half-em sparkle and its margin. No duplicate links or SVGs.
 .measure {
-  position: absolute;
+  display: block;
   visibility: hidden;
-  left: 0;
-  width: 100%;
   height: 0;
   overflow: hidden;
 }
 
 .sample {
-  display: grid;
+  display: block;
   width: max-content;
-  white-space: nowrap;
-
-  span { grid-area: 1 / 1; }
-  .spark { grid-area: 1 / 2; }
+  padding-right: .56em;
+  white-space: pre;
+  &::before { content: attr(data-labels); }
 }
 
+// Give WebKit one opaque, full-width line to repaint when a label gets shorter.
 .line {
-  flex: none;
+  display: block;
+  background: var(--fd-paper);
   white-space: nowrap;
-  transition: opacity 0.25s ease;
 }
 
 .topic {
@@ -47,7 +44,6 @@
   background-repeat: no-repeat;
   background-size: 100% 0.14em;
   background-position: 0 100%;
-  transition: background-size 0.2s ease;
 
   &:hover {
     background-size: 100% 0.28em;
@@ -57,11 +53,7 @@
 .spark {
   font-size: 0.5em;
   margin-left: 0.12em;
-  transform: translateY(-0.45em);
-}
-
-.fading {
-  opacity: 0;
+  vertical-align: .45em;
 }
 
 .latest {

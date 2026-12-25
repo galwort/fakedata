@@ -51,6 +51,7 @@ let nextId = 0;
 })
 export class SkillRadarComponent {
   @Input() color = '#810f7c';
+  @Input() compact = false;
   readonly gradientId = 'skill-radar-' + nextId++;
   vertices: Vertex[] = [];
   grid: string[] = [];

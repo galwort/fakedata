@@ -2,6 +2,7 @@ import { Component, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { loadAdditions } from '../../shared/additions';
+import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { ProfileComponent } from '../../shared/profile.component';
 import { ProfileData } from '../../shared/profile-scores';
@@ -16,21 +17,19 @@ export function personProfile(person: Person, people: Person[], scores: ScoreArc
     models: reviews.map(review => review.model),
     defaults: PEOPLE_DEFAULTS, traits: PEOPLE_TRAITS,
     values: (id, keys, selected) => keys.map(key => skillMean(scores, id, key as RubricKey, selected)),
-    runs: (key, model) => reviews.find(review => review.model === model)?.runs
-      .map(run => run?.[key as RubricKey]) ?? [],
   };
 }
 
 @Component({
   selector: 'app-person',
   standalone: true,
-  imports: [IonicModule, FooterComponent, ProfileComponent],
+  imports: [PagePlaceholderComponent, IonicModule, FooterComponent, ProfileComponent],
   templateUrl: './person.page.html',
 })
 export class PersonPage implements OnInit {
   @ViewChild(ProfileComponent) profile?: ProfileComponent;
   data?: ProfileData;
-  status = 'Loading person…';
+  error = '';
 
   constructor(private current: ActivatedRoute) {}
 
@@ -43,7 +42,7 @@ export class PersonPage implements OnInit {
     try {
       const person = id && await findPerson(id);
       if (!person) {
-        this.status = 'Person not found.';
+        this.error = 'Person not found.';
         return;
       }
       const [registry, scores] = await Promise.all([loadRegistry(), loadScores()]);
@@ -54,7 +53,7 @@ export class PersonPage implements OnInit {
         this.data = personProfile(person, merged.people, merged.scores);
       }
     } catch {
-      this.status = 'Could not load this person.';
+      this.error = 'Could not load this person.';
     }
   }
 }

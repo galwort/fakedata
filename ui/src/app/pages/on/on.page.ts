@@ -1,5 +1,5 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
@@ -31,6 +31,7 @@ import {
 const app = getApps().length ? getApp() : initializeApp(environment.firebase);
 const db = getFirestore(app);
 
+const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => String(FIRST_YEAR + i));
 const MONO = "'Roboto Mono', 'SFMono-Regular', Consolas, monospace";
 // Sample size for the similar-trends comparison and the minimum correlation
 // a topic needs to qualify as "similar".
@@ -53,9 +54,19 @@ interface SimilarCard {
   templateUrl: './on.page.html',
   styleUrls: ['./on.page.scss', '../../shared/subject-heading.scss'],
 })
-export class OnPage implements OnInit {
+export class OnPage implements OnInit, OnDestroy {
   @ViewChild(IonContent) content?: IonContent;
 
+  // Bind to this view's canvas only after Angular swaps out the placeholder.
+  @ViewChild('relevanceChart')
+  set canvas(ref: ElementRef<HTMLCanvasElement> | undefined) {
+    this.chart?.destroy();
+    this.chart = undefined;
+    if (ref) this.initializeChart(ref.nativeElement);
+  }
+
+  state: 'loading' | 'ready' | 'failed' = 'loading';
+  private request = 0;
   topic = '';
   bundledId = '';
   icon?: string;
@@ -64,7 +75,6 @@ export class OnPage implements OnInit {
   chart: any;
   color = '#1a1a1a';
   updated = '';
-  runs = 0;
   hasData = false;
   peakYear = '';
   peakPct = 0;
@@ -73,12 +83,16 @@ export class OnPage implements OnInit {
   similar: SimilarCard[] = [];
   private currentSeries: number[] = [];
 
-  constructor(private route: ActivatedRoute, private router: Router) {
+  constructor(private route: ActivatedRoute) {
     Chart.register(...registerables);
   }
 
   ngOnInit() {
-    this.route.paramMap.subscribe((params) => {
+    this.route.paramMap.subscribe(async (params) => {
+      const request = ++this.request;
+      this.state = 'loading';
+      this.updated = '';
+      this.records = [];
       this.topic = params.get('topic')!;
       this.bundledId = iconManifest.things.includes(this.topic) ? this.topic : '';
       this.icon = topicIcon(this.topic);
@@ -86,21 +100,34 @@ export class OnPage implements OnInit {
       this.color = colorFor(this.topic);
       this.similar = [];
       this.content?.scrollToTop(0);
-      this.fetchTopicMeta();
-      this.fetchRecords().then(() => {
-        this.initializeChart();
-        this.fetchSimilar();
+      try {
+        await Promise.all([this.fetchTopicMeta(), this.fetchRecords()]);
+      } catch {
+        if (request === this.request) this.state = 'failed';
+        return;
+      }
+      if (request !== this.request) return;
+      this.currentSeries = seriesFor(this.records);
+      this.computeStats(YEARS, this.currentSeries);
+      this.state = 'ready';
+      this.fetchSimilar().catch(() => {
+        // A failed optional comparison should not replace the loaded chart.
       });
     });
   }
 
+  ngOnDestroy() {
+    this.request++;
+    this.chart?.destroy();
+  }
+
   async fetchTopicMeta() {
+    const request = this.request;
     const requested = this.topic;
     const snapshot = await getDoc(doc(db, 'topics', requested));
     const data = snapshot.data() as any;
-    if (!data || requested !== this.topic) return;
+    if (!data || request !== this.request) return;
     this.icon = topicIcon(requested, data['icon_svg']);
-    this.runs = data['runs'] ?? 0;
     const modified = data['modified_time']?.toDate?.();
     this.updated = modified
       ? `${
@@ -110,35 +137,20 @@ export class OnPage implements OnInit {
   }
 
   async fetchRecords() {
+    const request = this.request;
     const relevanceCollection = collection(db, 'relevance');
     const q = query(relevanceCollection, where('topic', '==', this.topic));
     const querySnapshot = await getDocs(q);
+    if (request !== this.request) return;
     this.records = querySnapshot.docs.map((doc) => doc.data());
   }
 
-  initializeChart() {
-    const years = Array.from(
-      { length: LAST_YEAR - FIRST_YEAR + 1 },
-      (_, i) => (FIRST_YEAR + i).toString()
-    );
-    const scores = seriesFor(this.records);
-    this.currentSeries = scores;
-
-    this.computeStats(years, scores);
-
-    const canvas = document.getElementById(
-      'relevanceChart'
-    ) as HTMLCanvasElement;
-    if (!canvas) {
-      console.error('Failed to find the canvas element');
-      return;
-    }
-
-    this.chart?.destroy();
+  initializeChart(canvas: HTMLCanvasElement) {
+    const scores = this.currentSeries;
     this.chart = new Chart(canvas, {
       type: 'line',
       data: {
-        labels: years,
+        labels: YEARS,
         datasets: [
           {
             label: 'Relevance',
@@ -290,10 +302,6 @@ export class OnPage implements OnInit {
       meta: `r = ${m.r.toFixed(3)}`,
       ...sparkline(m.series),
     }));
-  }
-
-  open(topicId: string) {
-    this.router.navigate(['/on', topicId]);
   }
 
   private computeStats(years: string[], scores: number[]) {

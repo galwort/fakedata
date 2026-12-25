@@ -28,7 +28,7 @@ export class ProfileFilters {
   }
 }
 
-// The same order on each page keeps the axes, columns and run breakdown aligned.
+// The same order on each page keeps the axes and columns aligned.
 export function overviewFirst<T extends Trait>(traits: T[], defaults: readonly string[]): T[] {
   const rank = (key: string) => {
     const index = defaults.indexOf(key);

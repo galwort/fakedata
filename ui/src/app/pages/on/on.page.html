@@ -1,5 +1,7 @@
 <ion-content>
-  <article class="fd-page story">
+  <fd-page-placeholder *ngIf="state === 'loading'" layout="profile" label="Loading thing"></fd-page-placeholder>
+  <p *ngIf="state === 'failed'" class="fd-page fd-status" role="status">Could not load this thing.</p>
+  <article *ngIf="state === 'ready'" class="fd-page story">
     <header>
       <div class="subject-heading">
         <fd-subject-icon kind="things" [subjectId]="bundledId" [svg]="icon"></fd-subject-icon>
@@ -31,35 +33,33 @@
       </div>
     </div>
 
-    <section class="chart-card">
+    <p *ngIf="!records.length" role="status">No relevance data available for this thing.</p>
+    <section class="chart-card" *ngIf="records.length">
       <h2 class="chart-title">Relevance of {{ topic_title }} over time</h2>
       <p class="chart-sub">Annual AI estimates, 1980–2020</p>
       <div class="chart-wrap">
-        <canvas id="relevanceChart"></canvas>
+        <canvas #relevanceChart id="relevanceChart"></canvas>
       </div>
-      <p class="source">
-        SOURCE: AI{{ runs > 0 ? ' · ' + runs + ' RUN' + (runs === 1 ? '' : 'S')
-        : '' }}
-      </p>
     </section>
 
     <section class="similar" *ngIf="similar.length">
       <div class="section-head">
-        <h2>Similar trends</h2>
+        <h2>Similar things</h2>
       </div>
       <div class="grid">
-        <fd-topic-card
-          *ngFor="let s of similar"
-          [style.--c]="s.color"
-          [title]="s.title"
-          [topicId]="s.id"
-          [icon]="s.icon"
-          [points]="s.points"
-          [endX]="s.endX"
-          [endY]="s.endY"
-          [meta]="s.meta"
-          (click)="open(s.id)"
-        ></fd-topic-card>
+        <a *ngFor="let s of similar" [routerLink]="['/on', s.id]">
+          <fd-topic-card
+            [compactOnMobile]="true"
+            [style.--c]="s.color"
+            [title]="s.title"
+            [topicId]="s.id"
+            [icon]="s.icon"
+            [points]="s.points"
+            [endX]="s.endX"
+            [endY]="s.endY"
+            [meta]="s.meta"
+          ></fd-topic-card>
+        </a>
       </div>
       <p class="method">
         METHODOLOGY: PEARSON CORRELATION AGAINST A SAMPLE OF OTHER THINGS
@@ -67,5 +67,5 @@
     </section>
   </article>
 
-  <fd-footer></fd-footer>
+  <fd-footer *ngIf="state === 'ready'"></fd-footer>
 </ion-content>

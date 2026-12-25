@@ -27,14 +27,14 @@ describe('Characteristic filter', () => {
   it('lists skills alphabetically with six defaults and no headings or presets', () => {
     const order = PEOPLE_TRAITS.map(t => t.key);
     click('.trigger');
-    expect(host.querySelectorAll('input[type=checkbox]').length).toBe(55);
+    expect(host.querySelectorAll('.option input[type=checkbox]').length).toBe(55);
     expect(host.querySelectorAll('input:checked').length).toBe(6);
     expect(host.querySelector('h3, .options [role=group]')).toBeNull();
-    const labels = Array.from(host.querySelectorAll('label'), el => el.textContent!.trim());
+    const labels = Array.from(host.querySelectorAll('.option label'), el => el.textContent!.trim());
     expect(labels).toEqual(PEOPLE_TRAITS.map(t => t.label).sort((a, b) => a.localeCompare(b, 'en')));
     expect(PEOPLE_TRAITS.map(t => t.key)).toEqual(order);
-    expect(host.querySelector('.presets, .overview, .all')).toBeNull();
-    expect(host.querySelector('.options')?.firstElementChild?.matches('input[type=search]')).toBeTrue();
+    expect(host.querySelector('.presets, .overview, .all, .only')).toBeNull();
+    expect(host.querySelector('.skill-controls')?.firstElementChild?.matches('input[type=search]')).toBeTrue();
     expect(Array.from(host.querySelectorAll<HTMLInputElement>('input:checked'), el => el.value).sort())
       .toEqual([...PEOPLE_DEFAULTS].sort());
     click('input[value=acting]');
@@ -49,30 +49,45 @@ describe('Characteristic filter', () => {
     click('.trigger');
     filter.query = 'Physical and performance';
     fixture.detectChanges();
-    expect(host.querySelectorAll('label').length).toBe(0);
+    expect(host.querySelectorAll('.option label').length).toBe(0);
     expect(host.querySelector('[role=status]')?.textContent).toContain('No matching skills');
     filter.query = '  PERFORMANCE ';
     fixture.detectChanges();
-    expect(host.querySelectorAll('label').length).toBe(1);
-    expect(host.querySelector('label')?.textContent?.trim()).toBe('Performance stamina');
+    expect(host.querySelectorAll('.option label').length).toBe(1);
+    expect(host.querySelector('.option label')?.textContent?.trim()).toBe('Performance stamina');
   });
 
-  it('finds and isolates one skill, then allows a second while preventing an empty selection', () => {
+  it('toggles from mixed to all to none and allows one skill to be selected or cleared', () => {
+    click('.trigger');
+    const all = host.querySelector<HTMLInputElement>('.select-all input')!;
+    expect(all.indeterminate).toBeTrue();
+    click('.select-all input');
+    expect(filter.selected).toEqual(PEOPLE_TRAITS.map(t => t.key));
+    expect(all.checked).toBeTrue();
+    expect(all.indeterminate).toBeFalse();
+    click('.select-all input');
+    expect(filter.selected).toEqual([]);
+    expect(all.checked).toBeFalse();
+    expect(all.indeterminate).toBeFalse();
+    click('input[value=acting]');
+    expect(filter.selected).toEqual(['acting']);
+    expect(all.indeterminate).toBeTrue();
+    click('input[value=acting]');
+    expect(filter.selected).toEqual([]);
+  });
+
+  it('applies Select all to search matches without disturbing hidden selections', () => {
     click('.trigger');
     const search = host.querySelector<HTMLInputElement>('input[type=search]')!;
-    search.value = 'ACting';
+    search.value = 'TIMing';
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(host.querySelectorAll('label').length).toBe(1);
-    click('.only');
-    expect(filter.selected).toEqual(['acting']);
-    expect(host.querySelector<HTMLInputElement>('input[value=acting]')?.disabled).toBeTrue();
-    click('input[value=acting]');
-    expect(filter.selected).toEqual(['acting']);
-    click('input[value=humor]');
-    expect(filter.selected).toEqual(['humor', 'acting']);
-    click('input[value=acting]');
-    expect(filter.selected).toEqual(['humor']);
+    expect(host.querySelector('.select-all')?.textContent?.trim()).toBe('Select all matches');
+    click('.select-all input');
+    expect(filter.selected).toEqual([...PEOPLE_DEFAULTS, 'reaction']);
+    expect(search.value).toBe('TIMing');
+    click('.select-all input');
+    expect(filter.selected).toEqual(PEOPLE_DEFAULTS);
   });
 
   it('uses quality labels for places and preserves selection on Escape and outside press', () => {
@@ -82,7 +97,7 @@ describe('Characteristic filter', () => {
     click('.trigger');
     expect(host.querySelector('.label')?.textContent).toBe('Qualities');
     expect(host.querySelector('h3')?.textContent).toBe('Life');
-    expect(host.querySelector('label')?.textContent?.trim()).toBe('Romance');
+    expect(host.querySelector('.option label')?.textContent?.trim()).toBe('Romance');
     expect(host.querySelector('input[type=search]')).toBeNull();
     click('.all');
     expect(filter.selected).toEqual(['romance', 'ambition']);

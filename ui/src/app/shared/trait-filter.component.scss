@@ -3,7 +3,8 @@
   max-height: min(30rem, var(--menu-space));
   scroll-padding-top: 2.75rem;
 }
-.presets, input[type=search] {
+.options:has(.skill-controls) { scroll-padding-top: 5.5rem; }
+.presets, .skill-controls {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -27,8 +28,11 @@
 .presets .all[aria-pressed=true]::after { content: none; }
 .presets button:hover { background: var(--fd-paper-soft); }
 .presets button[aria-pressed=true] { color: var(--fd-paper); background: var(--fd-ink); }
+.select-all { font-weight: 700; border-top: 1px solid var(--fd-rule); }
 input[type=search] {
   display: block;
+  border: 0;
+  background: var(--fd-paper);
   width: 100%;
   min-height: 42px;
   padding: 0 .85rem;

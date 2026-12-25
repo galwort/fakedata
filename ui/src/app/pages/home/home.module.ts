@@ -6,6 +6,7 @@ import { HomePage } from './home.page';
 
 import { HomePageRoutingModule } from './home-routing.module';
 import { SparkleComponent } from 'src/app/shared/sparkle.component';
+import { PagePlaceholderComponent } from 'src/app/shared/page-placeholder.component';
 import { FooterComponent } from 'src/app/shared/footer.component';
 import { TopicCardComponent } from 'src/app/shared/topic-card.component';
 
@@ -17,6 +18,7 @@ import { TopicCardComponent } from 'src/app/shared/topic-card.component';
     HomePageRoutingModule,
     SparkleComponent,
     FooterComponent,
+    PagePlaceholderComponent,
     TopicCardComponent,
   ],
   declarations: [HomePage],

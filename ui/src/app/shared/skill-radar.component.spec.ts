@@ -71,6 +71,10 @@ describe('Skill radar', () => {
     expect(host.querySelector('li:last-child .value')!.textContent).toBe('100.0');
     expect(host.querySelector('li:last-child .guide')!.textContent).toBe('1.0');
     expect(points('.scores').length).toBe(55);
+    fixture.componentInstance.compact = true;
+    fixture.detectChanges();
+    expect(host.querySelector('ol')).toBeNull();
+    expect(points('.scores').length).toBe(55);
     render(sample(2));
     expect(host.querySelector('svg')).toBeNull();
     expect(host.querySelector('ol')).toBeNull();

@@ -3,6 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { ArchiveComponent } from '../../shared/archive.component';
+import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { loadAdditions } from '../../shared/additions';
 import { ProfileFilters } from '../../shared/profile-filters';
@@ -25,7 +26,7 @@ function normalize(value: string): string {
 @Component({
   selector: 'app-people',
   standalone: true,
-  imports: [CommonModule, IonicModule, RouterModule, ArchiveComponent, FooterComponent, SubjectIconComponent],
+  imports: [PagePlaceholderComponent, CommonModule, IonicModule, RouterModule, ArchiveComponent, FooterComponent, SubjectIconComponent],
   templateUrl: './people.page.html',
 })
 export class PeoplePage implements OnInit {
@@ -84,7 +85,7 @@ export class PeoplePage implements OnInit {
   }
 
   selectTraits(selected: string[]) {
-    if (!this.scores || !selected.length) return;
+    if (!this.scores) return;
     this.applyFilters(this.selected, selected);
     this.filters.set('people', this.selected, this.selectedTraits);
   }
@@ -134,8 +135,14 @@ export class PeoplePage implements OnInit {
 
   updateView() {
     const query = normalize(this.searchQuery.trim());
-    this.view = this.people.filter(row => row.searchName.includes(query)
-      && (!this.selected.length || this.columns.some(({ key }) => row.values[key] !== undefined)));
+    this.view = this.people.filter(row => {
+      if (!row.searchName.includes(query)) return false;
+      if (!this.selected.length) return true;
+      if (this.columns.length) return this.columns.some(({ key }) => row.values[key] !== undefined);
+      // With no skills selected the archive still lists names for the chosen models.
+      return Object.values(this.scores?.people[row.person.id] ?? {})
+        .some(review => this.selected.includes(review.model));
+    });
   }
 
   open(id: string) { this.router.navigate(['/people', id]); }

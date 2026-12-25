@@ -33,7 +33,11 @@
     </table>
   </app-archive>
   <ng-template #status>
-    <p class="fd-page" role="status">{{ failed ? 'Could not load places.' : 'Loading places…' }}</p>
+    @if (failed) {
+      <p class="fd-page fd-status" role="status">Could not load places.</p>
+    } @else {
+      <fd-page-placeholder layout="archive" label="Loading places"></fd-page-placeholder>
+    }
   </ng-template>
   <fd-footer *ngIf="archive"></fd-footer>
 </ion-content>
