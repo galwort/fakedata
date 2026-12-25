@@ -43,16 +43,26 @@ We selected and adapted the added roster from [Pantheon by Datawheel](https://pa
 under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Wikidata, QRank and the Nobel Prize API supply CC0 data.
 
-Each model estimated 55 skills across seven groups three times on a 1–100
+Each model originally estimated 55 skills three times on a 1–100
 scale. The skills concern observable public work. The versioned `RUBRICS`
 in `people-data.ts` define the ID, label, behavior and domain of each skill.
 For the additions GPT-6.2 Astra scored one person per request via the Batch
 API. Claude Fable 5.2 received groups of up to ten, shuffled for each run.
 The group context may affect the scores. The original estimates are unchanged.
 
-Publish `registry.json` and `scores.json` together and update `peopleAsset` in
-`people-data.ts` to version both requests. Each score row identifies one person
-and stores a base64 block per provider. Each block contains three runs of 55
+The 17 additional characteristics in `everyday.json` cover the 1,981
+bundled people plus two daily profiles. The two models each scored them three
+times. Each provider block holds three runs of 17 bytes sorted by skill
+key. Join it to the original scores by person ID and provider. Older daily
+documents keep their three 55-key runs. A model without an older score only
+contributes to the 17 new characteristics. New daily documents contain three
+runs of all 72 keys in alphabetical key order. Empathy and Curiosity have
+distinct keys from the earlier Perspective-taking and Inquiry skills.
+
+Publish `registry.json`, `scores.json` and `everyday.json` together and update
+`peopleAsset` in `people-data.ts` to version the requests. Each row in the original
+`scores.json` identifies one person and stores a base64 block per provider.
+Each of those blocks contains three runs of 55
 bytes in the order given by `traits`. The Nobel import produces only the
 laureate portion. Write it to a separate file for comparison.
 

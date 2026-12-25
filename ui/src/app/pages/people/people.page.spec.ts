@@ -6,7 +6,7 @@ import { PeoplePage } from './people.page';
 describe('People archive columns', () => {
   const astra = 'gpt-6.2-astra';
   const claude = 'claude-fable-5-2';
-  const runs = (n: number) => Array.from({ length: 3 }, () => Array(55).fill(n));
+  const runs = (n: number) => Array.from({ length: 3 }, () => Array(72).fill(n));
   const people = ['Alice', 'Bob'].map((name, i) => ({
     id: String(i + 1), name, source: '', iconSvg: '',
     scores: { [astra]: runs(10 + i * 40), [claude]: runs(60 - i * 20) },
@@ -14,14 +14,14 @@ describe('People archive columns', () => {
   const scores = additionalScores(people);
   const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
-  it('starts with the existing overview, sorts every skill and removes hidden sorts', () => {
+  it('starts with the six default skills in profile order, sorts every skill and removes hidden sorts', () => {
     const page = new PeoplePage(router);
     page.setPeople(people, scores);
     expect(page.columns.map(c => c.key)).toEqual([
-      'charisma', 'humor', 'persuasion', 'warmth', 'reasoning', 'resourcefulness',
+      'creativity', 'intelligence', 'extroversion', 'sensitivity', 'charisma', 'empathy_response',
     ]);
     page.selectTraits(page.traits.map(t => t.key));
-    expect(page.columns.length).toBe(55);
+    expect(page.columns.length).toBe(72);
     for (const column of page.columns) {
       page.sortBy(column.key);
       expect(page.view[0].person.name).toBe('Bob');

@@ -1,4 +1,5 @@
 """Offline checks for admission, scoring and publication of daily additions."""
+from base64 import b64decode
 import json
 from pathlib import Path
 import sys
@@ -92,6 +93,8 @@ class GrowthTest(unittest.TestCase):
 
     def test_create_one_complete_person(self):
         self.check_publish('people', PERSON)
+        doc = self.ref.create.call_args.args[0]
+        self.assertEqual(len(doc['scores'][growth.SCORER]), 3 * 72)
 
     def test_create_one_complete_place(self):
         self.check_publish('places', CITY)
@@ -141,6 +144,15 @@ class GrowthTest(unittest.TestCase):
         self.ref.create.assert_not_called()
         self.render.assert_not_called()
 
+    def test_new_people_cannot_be_published_with_only_the_original_skills(self):
+        old = asset('people/scores.json')['traits']
+        values = card('people')['scores']
+        self.send.return_value = dict(sufficient=True, scores={key: values[key] for key in old})
+        with self.assertRaises(ValueError):
+            self.grow()
+        self.render.assert_not_called()
+        self.ref.create.assert_not_called()
+
     def test_missing_or_oversized_drawing_prevents_publication(self):
         for vector in (None, '', 'é' * 32001):
             with self.subTest(size=len(vector or '')), self.assertRaises(ValueError):
@@ -182,23 +194,65 @@ class GrowthTest(unittest.TestCase):
         self.assertCountEqual([c.args[0] for c in grow.call_args_list], ['people', 'places'])
 
 
-class ArchiveCompatibilityTest(unittest.TestCase):
-    def asset(self, path):
-        assets = Path(__file__).resolve().parents[1] / 'ui/src/assets'
-        return json.loads((assets / path).read_text(encoding='utf-8'))
+UI = Path(__file__).resolve().parents[1] / 'ui/src'
 
-    def test_people_seed_and_score_order_match_static_archive(self):
-        people = self.asset('people/registry.json')['people']
-        scores = self.asset('people/scores.json')
+
+def asset(path):
+    return json.loads((UI / 'assets' / path).read_text(encoding='utf-8'))
+
+
+class ArchiveCompatibilityTest(unittest.TestCase):
+    def test_people_seed_matches_static_archive(self):
+        people = asset('people/registry.json')['people']
+        scores = asset('people/scores.json')
         seed = growth.SEED['people']
         self.assertCountEqual([(p['id'], p['name']) for p in seed],
                               [(p['id'], p['name'].strip()) for p in people])
         self.assertEqual(len({p['qid'] for p in seed}), len(seed))
         self.assertCountEqual([p['id'] for p in seed], [r[0] for r in scores['rows']])
-        self.assertEqual(growth.contract('people')[2], scores['traits'])
+
+    def test_everyday_scores_cover_both_models_for_every_original_and_daily_id_in_the_release(self):
+        original = asset('people/scores.json')
+        extra = asset('people/everyday.json')
+        self.assertEqual(extra['version'], 1)
+        self.assertEqual(extra['providers'], original['providers'])
+        self.assertEqual(len(extra['providers']), 2)
+        expected = {row[0] for row in original['rows']} | {'Q23', 'Q91'}
+        self.assertCountEqual([row[0] for row in extra['rows']], expected)
+        for _, astra, claude in extra['rows']:
+            for values in (astra, claude):
+                scores = b64decode(values, validate=True)
+                self.assertEqual(len(scores), 3 * len(extra['traits']))
+                self.assertTrue(all(1 <= n <= 100 for n in scores))
+
+    def test_daily_people_contract_combines_both_ui_skill_sets_in_key_order(self):
+        # The UI keeps the original 55 tuples first, then the 17 everyday skills.
+        source = (UI / 'app/pages/people/people-data.ts').read_text(encoding='utf-8')
+        tuples, _ = json.JSONDecoder().raw_decode(source.partition('export const RUBRICS =')[2].lstrip())
+        self.assertEqual(growth.RUBRICS['people'], sorted(tuples))
+        original = sorted(row[0] for row in tuples[:55])
+        everyday = sorted(row[0] for row in tuples[55:])
+        self.assertEqual(original, asset('people/scores.json')['traits'])
+        self.assertEqual(len(everyday), 17)
+        self.assertIn('intelligence', everyday)
+        supplement = asset('people/everyday.json')
+        self.assertEqual(supplement['rubric'], 'everyday-17-v1')
+        self.assertEqual(everyday, supplement['traits'])
+
+        instruction, schema, keys = growth.contract('people')
+        self.assertEqual(len(set(keys)), 72)
+        self.assertEqual(keys, sorted(original + everyday))
+        scorecard = schema['properties']['scores']['anyOf'][0]
+        self.assertEqual(scorecard['required'], keys)
+        for key, label, behavior, _ in tuples:
+            self.assertIn(f'{key} — {label} — {behavior}', instruction)
+            self.assertEqual(scorecard['properties'][key], {'type': 'integer', 'minimum': 1, 'maximum': 100})
+        labels = {key: label for key, label, _, _ in tuples}
+        self.assertEqual([labels[k] for k in ('empathy', 'empathy_response', 'curiosity', 'curiosity_interest')],
+                         ['Perspective-taking', 'Empathy', 'Inquiry', 'Curiosity'])
 
     def test_place_seed_and_score_order_match_static_archive(self):
-        scores = self.asset('places/scores.json')
+        scores = asset('places/scores.json')
         fields = ('id', 'name', 'country')
         self.assertCountEqual(growth.SEED['places'],
                               [{k: p[k] for k in fields} for p in scores['places']])

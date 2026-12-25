@@ -27,7 +27,7 @@ describe('Characteristic filter', () => {
   it('lists skills alphabetically with six defaults and no headings or presets', () => {
     const order = PEOPLE_TRAITS.map(t => t.key);
     click('.trigger');
-    expect(host.querySelectorAll('.option input[type=checkbox]').length).toBe(55);
+    expect(host.querySelectorAll('.option input[type=checkbox]').length).toBe(72);
     expect(host.querySelectorAll('input:checked').length).toBe(6);
     expect(host.querySelector('h3, .options [role=group]')).toBeNull();
     const labels = Array.from(host.querySelectorAll('.option label'), el => el.textContent!.trim());
@@ -43,6 +43,23 @@ describe('Characteristic filter', () => {
     click('.trigger');
     click('.trigger');
     expect(host.querySelector<HTMLInputElement>('input[value=acting]')?.checked).toBeTrue();
+  });
+
+  it('distinguishes new skills from older skills with related internal keys', () => {
+    filter.selected = [];
+    click('.trigger');
+    for (const [label, key] of [
+      ['Empathy', 'empathy_response'], ['Perspective-taking', 'empathy'],
+      ['Curiosity', 'curiosity_interest'], ['Inquiry', 'curiosity'], ['Intelligence', 'intelligence'],
+    ]) {
+      filter.query = label;
+      fixture.detectChanges();
+      const matches = host.querySelectorAll<HTMLInputElement>('.option input');
+      expect(matches.length).toBe(1);
+      expect(matches[0].value).toBe(key);
+      click('.option input');
+      expect(filter.selected).toContain(key);
+    }
   });
 
   it('searches visible skill names only', () => {

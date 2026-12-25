@@ -13,10 +13,22 @@
       "Practical"
     ],
     [
+      "ambition",
+      "Ambition",
+      "Pursues increasingly challenging goals beyond immediate demands.",
+      "Practical"
+    ],
+    [
       "analogies",
       "Analogies",
       "Uses an apt comparison to illuminate unfamiliar ideas without distorting them.",
       "Communication"
+    ],
+    [
+      "assertiveness",
+      "Assertiveness",
+      "Speaks up for personal needs or convictions despite opposition.",
+      "Social"
     ],
     [
       "attribution",
@@ -55,6 +67,12 @@
       "Communication"
     ],
     [
+      "communication",
+      "Communication",
+      "Gets a point across and resolves misunderstandings in everyday exchanges.",
+      "Communication"
+    ],
+    [
       "composition",
       "Visual composition",
       "Organizes visual elements to guide attention and convey the intended effect.",
@@ -65,6 +83,12 @@
       "Concision",
       "Conveys the intended message with few unnecessary words for the format.",
       "Communication"
+    ],
+    [
+      "confidence",
+      "Confidence",
+      "Shows trust in their own judgment and abilities when acting.",
+      "Social"
     ],
     [
       "cooking",
@@ -91,9 +115,21 @@
       "Practical"
     ],
     [
+      "creativity",
+      "Creativity",
+      "Generates original ideas or unexpected solutions across situations.",
+      "Creativity"
+    ],
+    [
       "curiosity",
       "Inquiry",
       "Asks questions that reveal useful uncertainty and open productive investigations.",
+      "Thinking and learning"
+    ],
+    [
+      "curiosity_interest",
+      "Curiosity",
+      "Seeks out unfamiliar subjects or experiences to learn more.",
       "Thinking and learning"
     ],
     [
@@ -127,6 +163,12 @@
       "Social"
     ],
     [
+      "empathy_response",
+      "Empathy",
+      "Notices when others are struggling and responds to their needs with care.",
+      "Social"
+    ],
+    [
       "experimentation",
       "Experimentation",
       "Tests alternatives or controls, interprets the results, and updates the next step.",
@@ -137,6 +179,12 @@
       "Teaching",
       "Builds an unfamiliar concept from useful examples or steps for the intended learners.",
       "Communication"
+    ],
+    [
+      "extroversion",
+      "Extroversion",
+      "Seeks out and initiates social interaction when free to choose.",
+      "Social"
     ],
     [
       "facilitation",
@@ -157,6 +205,18 @@
       "Physical and performance"
     ],
     [
+      "focus",
+      "Focus",
+      "Stays on task despite distractions or competing demands.",
+      "Thinking and learning"
+    ],
+    [
+      "humility",
+      "Humility",
+      "Acknowledges personal limitations and gives others their due.",
+      "Social"
+    ],
+    [
       "humor",
       "Humor",
       "Uses intentional wit, timing or comic contrast effectively for the audience.",
@@ -175,10 +235,28 @@
       "Social"
     ],
     [
+      "independence",
+      "Independence",
+      "Acts and makes decisions without relying on direction or reassurance.",
+      "Practical"
+    ],
+    [
+      "intelligence",
+      "Intelligence",
+      "Grasps unfamiliar ideas and applies what was learned to new situations.",
+      "Thinking and learning"
+    ],
+    [
       "listening",
       "Active listening",
       "Shows understanding of another person’s point before responding or changing course.",
       "Social"
+    ],
+    [
+      "memory",
+      "Memory",
+      "Recalls information and experiences accurately after time has passed.",
+      "Thinking and learning"
     ],
     [
       "mentoring",
@@ -211,10 +289,22 @@
       "Thinking and learning"
     ],
     [
+      "optimism",
+      "Optimism",
+      "Expresses expectations of good outcomes even during setbacks.",
+      "Thinking and learning"
+    ],
+    [
       "originality",
       "Creative framing",
       "Introduces a distinctive, useful central angle; does not claim historical priority.",
       "Creativity"
+    ],
+    [
+      "patience",
+      "Patience",
+      "Handles delays, repetition and frustration calmly.",
+      "Social"
     ],
     [
       "persuasion",
@@ -281,6 +371,18 @@
       "Self-correction",
       "Revises an initial claim or approach in response to evidence and says why.",
       "Thinking and learning"
+    ],
+    [
+      "self_discipline",
+      "Self-discipline",
+      "Follows through on commitments despite temptations or short-term discomfort.",
+      "Practical"
+    ],
+    [
+      "sensitivity",
+      "Sensitivity",
+      "Shows strong emotional reactions to criticism or emotionally charged events.",
+      "Social"
     ],
     [
       "specificity",

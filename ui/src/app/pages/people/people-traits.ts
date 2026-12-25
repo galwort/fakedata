@@ -2,7 +2,7 @@ import { overviewFirst } from '../../shared/profile-filters';
 import { RUBRICS, RubricKey } from './people-data';
 
 export const PEOPLE_DEFAULTS: readonly RubricKey[] = [
-  'charisma', 'humor', 'persuasion', 'warmth', 'reasoning', 'resourcefulness',
+  'creativity', 'intelligence', 'extroversion', 'sensitivity', 'charisma', 'empathy_response',
 ];
 
 export const PEOPLE_TRAITS = overviewFirst(

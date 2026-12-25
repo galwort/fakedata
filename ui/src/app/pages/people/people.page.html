@@ -31,7 +31,7 @@
               </a>
             </th>
             @if (columns.length > 10 && view.length > 200) {
-              <!-- Keep names searchable and sortable without mounting 109,000 cells at once. -->
+              <!-- Keep names searchable and sortable without mounting every score cell at once. -->
               @defer (on viewport) {
                 <ng-container *ngTemplateOutlet="cells; context: { $implicit: row }"></ng-container>
               } @placeholder {

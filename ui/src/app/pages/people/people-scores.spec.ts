@@ -1,16 +1,18 @@
-import { RUBRICS, peopleAsset } from './people-data';
-import { PROVIDERS, RUNS, parseScores, skillMean, valueFor } from './people-scores';
+import { EVERYDAY_RUBRICS, PUBLIC_WORK_RUBRICS, RUBRICS, peopleAsset } from './people-data';
+import { PROVIDERS, RUNS, addEverydayScores, extendPeople, parseScores, skillMean, valueFor } from './people-scores';
 
 describe('People score archive', () => {
   it('requests the registry and scores with the same release version', () => {
     const registry = new URL(peopleAsset('registry'), 'https://example.org/');
     const scores = new URL(peopleAsset('scores'), 'https://example.org/');
+    const everyday = new URL(peopleAsset('everyday'), 'https://example.org/');
     expect(registry.searchParams.get('v')).toBeTruthy();
+    expect(everyday.searchParams.get('v')).toBe(registry.searchParams.get('v'));
     expect(scores.searchParams.get('v')).toBe(registry.searchParams.get('v'));
   });
 
   const run = (clarity: unknown = null) => Object.assign(
-    {}, ...RUBRICS.map(([key]) => ({ [key]: key === 'clarity' ? clarity : null })),
+    {}, ...PUBLIC_WORK_RUBRICS.map(([key]) => ({ [key]: key === 'clarity' ? clarity : null })),
   );
   const fixture = () => ({
     version: 1, rubric: 'public-work-skills-v2',
@@ -85,7 +87,7 @@ describe('People score archive', () => {
 
 describe('Compact People score archive', () => {
   const ids = ['1', '2'];
-  const traits = RUBRICS.map(([key]) => key).sort();
+  const traits = PUBLIC_WORK_RUBRICS.map(([key]) => key).sort();
   const slot = (score: number) => String.fromCharCode(...traits.map(key => key === 'clarity' ? score : 0));
   const missing = String.fromCharCode(255).repeat(traits.length);
   const fixture = () => ({
@@ -153,7 +155,7 @@ describe('Numeric People score archive', () => {
   const block = btoa(slot(1) + slot(50) + slot(100));
   const fixture = (roster = ids) => ({
     version: 2, rubric: 'public-work-skills-v3',
-    traits: RUBRICS.map(([key]) => key).sort(),
+    traits: PUBLIC_WORK_RUBRICS.map(([key]) => key).sort(),
     providers: [['openai', 'gpt-6.2-astra'], ['anthropic', 'claude-fable-5-2'], ['google', 'gemini-4-carbon']],
     rows: roster.map(id => [id, block, block, block] as (string | null)[]),
   });
@@ -174,7 +176,7 @@ describe('Numeric People score archive', () => {
       for (const provider of PROVIDERS) {
         for (const run of RUNS) {
           const expected = [1, 50, 100][run - 1];
-          for (const [key] of RUBRICS) {
+          for (const [key] of PUBLIC_WORK_RUBRICS) {
             if (valueFor(archive, id, provider.id, run, key) === expected) count++;
           }
         }
@@ -267,5 +269,95 @@ describe('Numeric People score archive', () => {
     expect(() => parseScores({ ...data, version: 1, people: {} }, ids)).toThrow();
     data.rows[0][0] = '2';
     expect(() => parseScores(data, ids)).toThrow();
+  });
+});
+
+describe('Everyday People scores', () => {
+  const ids = [
+    ...Array.from({length: 1000}, (_, i) => String(i + 1)),
+    ...Array.from({length: 981}, (_, i) => 'Q' + (i + 1)),
+  ];
+  const providers = [['openai', 'gpt-6.2-astra'], ['anthropic', 'claude-fable-5-2']];
+  const traits = [
+    'ambition', 'assertiveness', 'communication', 'confidence', 'creativity', 'curiosity_interest',
+    'empathy_response', 'extroversion', 'focus', 'humility', 'independence', 'intelligence', 'memory',
+    'optimism', 'patience', 'self_discipline', 'sensitivity',
+  ] as const;
+  const packed = (offset: number) => btoa(String.fromCharCode(...Array.from({length: 51}, (_, i) => offset + i + 1)));
+  const first = packed(0);
+  const second = packed(40);
+  const supplement = {
+    version: 1, rubric: 'everyday-17-v1', providers, traits,
+    rows: [
+      ['Q2001', packed(5), packed(35)], ['Q2002', packed(15), packed(25)],
+      ...ids.map(id => [id, id === 'Q1' ? packed(10) : first, second]).reverse(),
+    ],
+  };
+  const original = btoa(String.fromCharCode(32).repeat(165));
+  const base = parseScores({
+    version: 2, rubric: 'public-work-skills-v3', providers,
+    traits: PUBLIC_WORK_RUBRICS.map(([key]) => key).sort(),
+    rows: ids.map(id => [id, original, original]),
+  }, ids);
+
+  it('joins all original people by ID and each of the 17 scores by exact key, model and run', () => {
+    expect(EVERYDAY_RUBRICS.map(([key]) => key).sort()).toEqual([...traits]);
+    expect(new Set(RUBRICS.map(([key]) => key)).size).toBe(72);
+    const scores = addEverydayScores(base, supplement);
+    expect(Object.keys(scores.people).length).toBe(1981);
+    expect(valueFor(base, 'Q1', 'openai', 1, 'intelligence')).toBeUndefined();
+    expect(valueFor(scores, 'Q1', 'openai', 1, 'ambition')).toBe(11);
+    expect(valueFor(scores, '1', 'openai', 1, 'ambition')).toBe(1);
+    expect(valueFor(scores, 'Q1', 'openai', 1, 'empathy')).toBe(32);
+    expect(valueFor(scores, 'Q1', 'anthropic', 1, 'curiosity')).toBe(32);
+    for (const [i, key] of traits.entries()) {
+      for (const run of RUNS) {
+        const n = (run - 1) * 17 + i + 1;
+        expect(valueFor(scores, '1', 'openai', run, key)).toBe(n);
+        expect(valueFor(scores, '1', 'anthropic', run, key)).toBe(n + 40);
+      }
+      expect(skillMean(scores, '1', key, [])).toBe(i + 38);
+      expect(skillMean(scores, '1', key, [providers[1][1]])).toBe(i + 58);
+    }
+  });
+
+  it('attaches supplements only to matching daily profiles and keeps missing historical Claude scores absent', () => {
+    const archive = addEverydayScores(base, supplement);
+    const people = ids.map(id => ({ id, name: id, source: '' }));
+    const docs = ['Q2002', 'Q2001'].map(id => ({
+      id, data: {
+        id, name: id, source: 'https://www.wikidata.org/wiki/' + id,
+        icon_model: 'gpt-6.1-terra', icon_svg: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="2"/></svg>',
+        scores: { 'gpt-6.2-astra': Array(165).fill(84) },
+      },
+    }));
+    expect(archive.people['Q2001']).toBeUndefined();
+    const { people: merged, scores } = extendPeople(people, archive, docs);
+    expect(merged.length).toBe(1983);
+    expect(valueFor(scores, 'Q2001', 'openai', 2, 'clarity')).toBe(84);
+    expect(valueFor(scores, 'Q2001', 'anthropic', 2, 'clarity')).toBeUndefined();
+    expect(skillMean(scores, 'Q2001', 'clarity', [])).toBe(84);
+    expect(skillMean(scores, 'Q2001', 'clarity', [providers[1][1]])).toBeUndefined();
+    expect(valueFor(scores, 'Q2001', 'openai', 1, 'ambition')).toBe(6);
+    expect(valueFor(scores, 'Q2001', 'anthropic', 3, 'ambition')).toBe(70);
+    expect(valueFor(scores, 'Q2002', 'openai', 1, 'ambition')).toBe(16);
+    expect(valueFor(scores, 'Q2002', 'anthropic', 3, 'ambition')).toBe(60);
+    expect(skillMean(scores, 'Q2001', 'ambition', [])).toBe(38);
+    expect(archive.people['Q2001']).toBeUndefined();
+  });
+
+  it('requires complete coverage, the correct providers and three valid numeric runs', () => {
+    const { rows } = supplement;
+    for (const changes of [
+      { version: 2 }, { rubric: 'old' }, { providers: [...providers].reverse() },
+      { providers: [providers[0], ['anthropic', 'other']] }, { traits: [...traits].reverse() },
+      { rows: rows.slice(0, -1) }, { rows: [rows[0], ...rows] },
+      { rows: [['1001', first, second], ...rows] }, { rows: [['Q01', first, second], ...rows] },
+      { rows: [['Q1', first], ...rows] }, { rows: [['Q1', first, second, first], ...rows] },
+      ...[null, first.slice(1), '!'.repeat(68), ...[0, 101, 255].map(n => btoa(String.fromCharCode(n).repeat(51)))]
+        .map(bad => ({ rows: [['Q1', first, bad], ...rows] })),
+    ]) {
+      expect(() => addEverydayScores(base, { ...supplement, ...changes })).toThrow();
+    }
   });
 });

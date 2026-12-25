@@ -1,7 +1,8 @@
 import { mean } from '../../shared/models';
-import { Addition, AdditionDocument, parseAddition } from '../../shared/additions';
+import { Addition, AdditionDocument } from '../../shared/additions';
 import {
-  LEGACY_RUBRIC_VERSION, Person, RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry, peopleAsset,
+  EVERYDAY_RUBRICS, EVERYDAY_VERSION, LEGACY_RUBRIC_VERSION, Person, PUBLIC_WORK_RUBRICS,
+  RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry, parsePersonAddition, peopleAsset,
 } from './people-data';
 
 export const PROVIDERS = [
@@ -13,7 +14,7 @@ export type Provider = typeof PROVIDERS[number]['id'];
 export const RUNS = [1, 2, 3] as const;
 export type Run = typeof RUNS[number];
 export type Score = number | null | undefined; // null = abstained, undefined = no run
-type ScoreSet = Readonly<Record<RubricKey, number | null>>;
+type ScoreSet = Readonly<Partial<Record<RubricKey, number | null>>>;
 type Review = { model: string; runs: readonly (ScoreSet | null)[] };
 type PersonReviews = Partial<Record<Provider, Review>>;
 export interface ScoreArchive {
@@ -21,6 +22,8 @@ export interface ScoreArchive {
   readonly providers: readonly (typeof PROVIDERS[number])[];
   readonly pendingProviders: string;
   people: Readonly<Record<string, PersonReviews>>;
+  // Scores for daily IDs have no standalone profile until the matching document is available.
+  readonly dailySupplements?: Readonly<Record<string, PersonReviews>>;
   models: Partial<Record<Provider, string>>;
 }
 
@@ -30,8 +33,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function validRun(value: unknown): value is ScoreSet | null {
   if (value === null) return true;
-  if (!isRecord(value) || Object.keys(value).length !== RUBRICS.length) return false;
-  return RUBRICS.every(([key]) => {
+  if (!isRecord(value) || Object.keys(value).length !== PUBLIC_WORK_RUBRICS.length) return false;
+  return PUBLIC_WORK_RUBRICS.every(([key]) => {
     const score = value[key];
     return score === null || (typeof score === 'number' && Number.isInteger(score)
       && score >= SCORE_MIN && score <= SCORE_MAX);
@@ -40,10 +43,12 @@ function validRun(value: unknown): value is ScoreSet | null {
 
 // Format 2 packs three runs per model in rubric-key order. Only the legacy
 // rubric allows 0 for abstention or 255 throughout a missing run.
-const traits = RUBRICS.map(([key]) => key).sort();
-const missingRun = String.fromCharCode(255).repeat(traits.length);
+const publicWorkTraits = PUBLIC_WORK_RUBRICS.map(([key]) => key).sort();
+const everydayTraits = EVERYDAY_RUBRICS.map(([key]) => key).sort();
+const allTraits = RUBRICS.map(([key]) => key).sort();
+const missingRun = String.fromCharCode(255).repeat(publicWorkTraits.length);
 
-function unpackRuns(encoded: unknown, numericOnly: boolean): Review['runs'] {
+function unpackRuns(encoded: unknown, traits: readonly RubricKey[], numericOnly: boolean): Review['runs'] {
   const length = RUNS.length * traits.length;
   if (typeof encoded !== 'string' || encoded.length !== 4 * Math.ceil(length / 3)) {
     throw new Error('Invalid packed length');
@@ -53,7 +58,7 @@ function unpackRuns(encoded: unknown, numericOnly: boolean): Review['runs'] {
   return RUNS.map((_, index) => {
     const slot = bytes.slice(index * traits.length, (index + 1) * traits.length);
     if (!numericOnly && slot === missingRun) return null;
-    const run = {} as Record<RubricKey, number | null>;
+    const run: Partial<Record<RubricKey, number | null>> = {};
     traits.forEach((key, i) => {
       const value = slot.charCodeAt(i);
       if (value > SCORE_MAX || (numericOnly && value < SCORE_MIN)) throw new Error('Invalid packed score');
@@ -90,7 +95,7 @@ function unpackScores(data: Record<string, unknown>, registryIds?: readonly stri
   const providers = groups.find(group => JSON.stringify(group.map(p => [p.id, p.model])) === header);
   if ((!numericOnly && data['rubric'] !== LEGACY_RUBRIC_VERSION)
       || !registryIds || !validRoster(registryIds, numericOnly)
-      || JSON.stringify(data['traits']) !== JSON.stringify(traits)
+      || JSON.stringify(data['traits']) !== JSON.stringify(publicWorkTraits)
       || !providers
       || !Array.isArray(rows) || rows.length !== registryIds.length) {
     throw new Error('Incompatible score archive');
@@ -107,7 +112,7 @@ function unpackScores(data: Record<string, unknown>, registryIds?: readonly stri
     providers.forEach(({ id, model }, index) => {
       const encoded: unknown = row[index + 1];
       if (!numericOnly && encoded === null) return;
-      reviews[id] = { model, runs: unpackRuns(encoded, numericOnly) };
+      reviews[id] = { model, runs: unpackRuns(encoded, publicWorkTraits, numericOnly) };
       models[id] = model;
     });
     people[row[0]] = reviews;
@@ -145,6 +150,57 @@ export function parseScores(data: unknown, registryIds?: readonly string[]): Sco
   return { numericOnly: false, providers: PROVIDERS, pendingProviders: '', people, models };
 }
 
+const everydayProviders = PROVIDERS.slice(0, 2);
+
+// Merge by model and run, never by row position. A daily provider can have
+// only the new scores, or a complete newer scorecard which takes precedence.
+function withSupplement(original: PersonReviews, supplement: PersonReviews): PersonReviews {
+  const reviews = { ...original };
+  for (const { id } of everydayProviders) {
+    const added = supplement[id]!;
+    const prior = original[id];
+    reviews[id] = prior ? {
+      model: prior.model,
+      runs: prior.runs.map((run, i) => ({ ...added.runs[i], ...run })),
+    } : added;
+  }
+  return reviews;
+}
+
+export function addEverydayScores(base: ScoreArchive, data: unknown): ScoreArchive {
+  const ids = Object.keys(base.people);
+  const providers = everydayProviders.map(({id, model}) => [id, model]);
+  if (!base.numericOnly || ids.length !== 1981 || !validRoster(ids, true)
+    || !everydayProviders.every(({id, model}) => base.models[id] === model)
+    || !isRecord(data) || data['version'] !== 1 || data['rubric'] !== EVERYDAY_VERSION
+    || JSON.stringify(data['providers']) !== JSON.stringify(providers)
+    || JSON.stringify(data['traits']) !== JSON.stringify(everydayTraits)
+    || !Array.isArray(data['rows']) || data['rows'].length < ids.length) {
+    throw new Error('Incompatible everyday score archive');
+  }
+  const expected = new Set(ids);
+  const people: Record<string, PersonReviews> = {};
+  const dailySupplements: Record<string, PersonReviews> = {};
+  for (const row of data['rows']) {
+    if (!Array.isArray(row) || row.length !== everydayProviders.length + 1 || typeof row[0] !== 'string') {
+      throw new Error('Invalid everyday score row');
+    }
+    const personId = row[0];
+    const registered = expected.delete(personId);
+    if (!registered && (!wikidataId.test(personId) || people[personId] || dailySupplements[personId])) {
+      throw new Error('Duplicate or invalid everyday score ID');
+    }
+    const reviews: PersonReviews = {};
+    everydayProviders.forEach(({ id, model }, i) => {
+      reviews[id] = { model, runs: unpackRuns(row[i + 1], everydayTraits, true) };
+    });
+    if (registered) people[personId] = withSupplement(base.people[personId], reviews);
+    else dailySupplements[personId] = reviews;
+  }
+  if (expected.size) throw new Error('Missing everyday score row');
+  return { ...base, people, dailySupplements };
+}
+
 export function valueFor(
   scores: ScoreArchive | undefined, id: string, provider: Provider, run: Run, key: RubricKey,
 ): Score {
@@ -176,7 +232,9 @@ export function additionalScores(additions: Addition[]): ScoreArchive {
       if (!runs) continue;
       models[id] = model;
       reviews[id] = { model, runs: runs.map(values => {
-        const run = {} as Record<RubricKey, number>;
+        const traits = values.length === publicWorkTraits.length ? publicWorkTraits : allTraits;
+        if (values.length !== traits.length) throw new Error('Invalid daily score width');
+        const run: Partial<Record<RubricKey, number>> = {};
         traits.forEach((key, i) => { run[key] = values[i]; });
         return run;
       }) };
@@ -192,26 +250,35 @@ export function extendPeople(people: Person[], scores: ScoreArchive, docs: Addit
   const additions: Addition[] = [];
   for (const doc of docs) {
     if (ids.has(doc.id)) continue;
-    const addition = parseAddition('people', doc, traits.length);
+    const addition = parsePersonAddition(doc);
     if (!addition) continue;
     additions.push(addition);
     ids.add(doc.id);
   }
   if (!additions.length) return { people, scores };
   const extra = additionalScores(additions);
+  const peopleScores = { ...scores.people };
+  for (const { id } of additions) {
+    const supplement = scores.dailySupplements?.[id];
+    peopleScores[id] = supplement ? withSupplement(extra.people[id], supplement) : extra.people[id];
+  }
   const models = { ...extra.models, ...scores.models };
   const providers = PROVIDERS.filter(({ id }) => models[id]);
   return {
     people: [...people, ...additions],
-    scores: { ...scores, providers, models, people: { ...scores.people, ...extra.people } },
+    scores: { ...scores, providers, models, people: peopleScores },
   };
 }
 
 export function loadScores(): Promise<ScoreArchive> {
   if (!pending) {
-    pending = Promise.all([loadRegistry(), fetch(peopleAsset('scores'))]).then(async ([registry, response]) => {
-      if (!response.ok) throw new Error('Scores fetch failed');
-      return parseScores(await response.json(), registry.people.map(person => person.id));
+    pending = Promise.all([
+      loadRegistry(), fetch(peopleAsset('scores')), fetch(peopleAsset('everyday')),
+    ]).then(async ([registry, response, everyday]) => {
+      if (!response.ok || !everyday.ok) throw new Error('Scores fetch failed');
+      const [original, supplement] = await Promise.all([response.json(), everyday.json()]);
+      const base = parseScores(original, registry.people.map(person => person.id));
+      return addEverydayScores(base, supplement);
     }).catch(error => {
       pending = undefined;
       throw error;

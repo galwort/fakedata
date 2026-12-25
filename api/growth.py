@@ -64,7 +64,12 @@ def contract(kind):
             "Estimate observable skills in this individual's documented public work and actions. "
             "Consider their time and field. Do not reward fame, power or awards. Do not infer "
             "innate traits or rely on demographic characteristics, private life or moral judgments. "
+            "Use each key only as an identifier. Judge the specific public behavior described "
+            "for each skill independently, including when two labels are related. Never infer "
+            "private feelings, motives, personality or mental health. For Intelligence, "
+            "assess only demonstrated learning and application. Never estimate IQ. "
             "Use 1 for very weak, 50 for typical and 100 for exceptional. "
+            "Higher means more strongly demonstrated, regardless of whether that is desirable. "
             "Decide whether you know the person BEFORE looking at the specific skill list. "
             "Sufficiency is recognition of the individual and substantial familiarity with "
             "specific examples of their work across several domains. A passing mention or "
@@ -74,8 +79,10 @@ def contract(kind):
             "with low confidence, even if the person excels elsewhere. It is normal for a "
             "well-known person to have little evidence for a few of these skills."
         )
-        # Numeric archive stores keys in ascending order.
-        definitions = {key: label + " — " + behavior for key, label, behavior, _ in RUBRICS[kind]}
+        # Each daily run is one alphabetically sorted array across both skill sets.
+        definitions = {key: label + " — " + behavior for key, label, behavior, _ in sorted(RUBRICS[kind])}
+        if len(definitions) != len(RUBRICS[kind]):
+            raise ValueError("Duplicate People skill key")
     elif kind == "places":
         intro = (
             "Estimate this place's present public character through everyday life in public settings. "

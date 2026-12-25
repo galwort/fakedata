@@ -14,8 +14,8 @@ import { Router } from '@angular/router';
 import { colorFor, topicTitle } from 'src/app/shared/palette';
 import { seriesFor, sparkline } from 'src/app/shared/trends';
 import { topicIcon } from 'src/app/shared/icons';
-import { loadAdditions, parseAddition } from '../../shared/additions';
-import { loadRegistry, RUBRICS } from '../people/people-data';
+import { loadAdditions } from '../../shared/additions';
+import { loadRegistry, parsePersonAddition } from '../people/people-data';
 import { extendPlaces, loadPlaces } from '../places/places-data';
 import { buildRotation, Headline } from './home-rotation';
 
@@ -132,7 +132,7 @@ export class HomePage implements OnInit, OnDestroy {
     if (!additions.length) return registry.people;
     const people = new Map(registry.people.map(person => [person.id, person]));
     for (const doc of additions) {
-      const person = parseAddition('people', doc, RUBRICS.length);
+      const person = parsePersonAddition(doc);
       if (person && !people.has(person.id)) people.set(person.id, person);
     }
     return Array.from(people.values());

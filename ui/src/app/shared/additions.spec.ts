@@ -1,5 +1,5 @@
 import { Router } from '@angular/router';
-import { RUBRICS } from '../pages/people/people-data';
+import { PUBLIC_WORK_RUBRICS, RUBRICS, parsePersonAddition } from '../pages/people/people-data';
 import { additionalScores, extendPeople, skillMean, valueFor } from '../pages/people/people-scores';
 import { PeoplePage } from '../pages/people/people.page';
 import { extendPlaces, PlacesArchive } from '../pages/places/places-data';
@@ -41,7 +41,7 @@ describe('Daily archive additions', () => {
     const { people, scores } = extendPeople([published], original, [person('Q42'), person('bad'), daily, daily]);
     expect(people.map(p => p.name)).toEqual(['Published name', 'Example person']);
     expect(original.people['Q43']).toBeUndefined();
-    const i = RUBRICS.map(([key]) => key).sort().indexOf('reasoning');
+    const i = PUBLIC_WORK_RUBRICS.map(([key]) => key).sort().indexOf('reasoning');
     expect(valueFor(scores, 'Q43', 'openai', 3, 'reasoning')).toBe(i + 3);
     expect(valueFor(scores, 'Q43', 'anthropic', 1, 'reasoning')).toBeUndefined();
     expect(skillMean(scores, 'Q43', 'reasoning', [])).toBe(i + 2);
@@ -51,6 +51,31 @@ describe('Daily archive additions', () => {
     expect(page.view.map(row => row.person.id)).toEqual(['Q42']);
     page.selectModels([]);
     expect(page.view.length).toBe(2);
+  });
+
+  it('decodes both daily formats without shifting scores or accepting mixed-width documents', () => {
+    const keys = RUBRICS.map(([key]) => key).sort();
+    const legacy = person('Q42');
+    const extended = person('Q43');
+    const latest = Array.from({ length: 216 }, (_, i) => i % 72 + 1 + Math.floor(i / 72));
+    extended.data['scores'] = { [astra]: latest };
+    expect(parsePersonAddition(legacy)?.scores[astra][0].length).toBe(55);
+    expect(parsePersonAddition(extended)?.scores[astra][0].length).toBe(72);
+    const { scores } = extendPeople([], additionalScores([]), [legacy, extended]);
+    for (const [i, key] of keys.entries()) {
+      expect(valueFor(scores, 'Q43', 'openai', 1, key)).toBe(i + 1);
+      expect(valueFor(scores, 'Q43', 'openai', 3, key)).toBe(i + 3);
+    }
+    expect(valueFor(scores, 'Q42', 'openai', 1, 'intelligence')).toBeUndefined();
+    expect(valueFor(scores, 'Q43', 'anthropic', 1, 'intelligence')).toBeUndefined();
+    for (const invalid of [
+      { [astra]: latest.slice(0, 213) },
+      { [astra]: latest, [claude]: Array(165).fill(50) },
+      { [astra]: Array(165).fill(50), [claude]: latest },
+    ]) {
+      extended.data['scores'] = invalid;
+      expect(parsePersonAddition(extended)).toBeUndefined();
+    }
   });
 
   it('keeps place profiles distinct, averages available runs only and respects active filters', () => {

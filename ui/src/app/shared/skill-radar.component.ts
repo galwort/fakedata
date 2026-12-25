@@ -82,7 +82,8 @@ export class SkillRadarComponent {
     };
     const point = (i: number, score: number) => at(i, this.radius * score / 100);
     const labelAt = (i: number): Point => {
-      if (this.numbered) return at(i, 185);
+      // Stagger dense selections so consecutive two-digit labels stay apart.
+      if (this.numbered) return at(i, count > 55 ? (i % 2 ? 190 : 177) : 185);
       if (!i) return [0, -this.radius - 37];
       if (i * 2 === count) return [0, this.radius + 38];
       const [x, y] = rightLabels[count][Math.min(i, count - i) - 1];

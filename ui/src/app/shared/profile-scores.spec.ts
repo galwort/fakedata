@@ -10,8 +10,8 @@ import { compareProfile, median, ProfileData } from './profile-scores';
 describe('Profile comparisons', () => {
   const models = ['gpt-6.2-astra', 'claude-fable-5-2'];
   const person = (id: string, a: number, b?: number) => {
-    const scores: Record<string, number[][]> = { [models[0]]: [a, a, a + 1].map(n => Array(55).fill(n)) };
-    if (b) scores[models[1]] = [b, b, b].map(n => Array(55).fill(n));
+    const scores: Record<string, number[][]> = { [models[0]]: [a, a, a + 1].map(n => Array(72).fill(n)) };
+    if (b) scores[models[1]] = [b, b, b].map(n => Array(72).fill(n));
     return { id, name: id, scores, iconSvg: '', source: '' };
   };
 

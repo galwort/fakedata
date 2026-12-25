@@ -1,4 +1,4 @@
-import { Addition, findAddition, parseAddition } from '../../shared/additions';
+import { Addition, AdditionDocument, findAddition, parseAddition } from '../../shared/additions';
 
 export interface Person {
   id: string;
@@ -73,16 +73,38 @@ export const RUBRICS = [
   ["balance_control", "Balance and control", "Maintains or recovers stability while performing a documented moving or static task.", "Physical and performance"],
   ["stamina", "Performance stamina", "Maintains the relevant level of execution across a documented sustained performance.", "Physical and performance"],
   ["reaction", "Reaction timing", "Responds promptly and suitably to a timed or visible external cue in a documented task.", "Physical and performance"],
-  ["fine_motor", "Fine-motor control", "Performs precise small movements, such as instrument fingering or tool handling, in visible public work.", "Physical and performance"]
+  ["fine_motor", "Fine-motor control", "Performs precise small movements, such as instrument fingering or tool handling, in visible public work.", "Physical and performance"],
+  ["communication", "Communication", "Gets a point across and resolves misunderstandings in everyday exchanges.", "Communication"],
+  ["creativity", "Creativity", "Generates original ideas or unexpected solutions across situations.", "Creativity"],
+  ["empathy_response", "Empathy", "Notices when others are struggling and responds to their needs with care.", "Social"],
+  ["focus", "Focus", "Stays on task despite distractions or competing demands.", "Thinking and learning"],
+  ["memory", "Memory", "Recalls information and experiences accurately after time has passed.", "Thinking and learning"],
+  ["patience", "Patience", "Handles delays, repetition and frustration calmly.", "Social"],
+  ["ambition", "Ambition", "Pursues increasingly challenging goals beyond immediate demands.", "Practical"],
+  ["assertiveness", "Assertiveness", "Speaks up for personal needs or convictions despite opposition.", "Social"],
+  ["confidence", "Confidence", "Shows trust in their own judgment and abilities when acting.", "Social"],
+  ["curiosity_interest", "Curiosity", "Seeks out unfamiliar subjects or experiences to learn more.", "Thinking and learning"],
+  ["extroversion", "Extroversion", "Seeks out and initiates social interaction when free to choose.", "Social"],
+  ["humility", "Humility", "Acknowledges personal limitations and gives others their due.", "Social"],
+  ["independence", "Independence", "Acts and makes decisions without relying on direction or reassurance.", "Practical"],
+  ["optimism", "Optimism", "Expresses expectations of good outcomes even during setbacks.", "Thinking and learning"],
+  ["self_discipline", "Self-discipline", "Follows through on commitments despite temptations or short-term discomfort.", "Practical"],
+  ["sensitivity", "Sensitivity", "Shows strong emotional reactions to criticism or emotionally charged events.", "Social"],
+  ["intelligence", "Intelligence", "Grasps unfamiliar ideas and applies what was learned to new situations.", "Thinking and learning"]
 ] as const;
 
+// Keep the two published blocks independent. The original 55 keys determine
+// both public-work releases and the first daily scorecards.
+export const PUBLIC_WORK_RUBRICS = RUBRICS.slice(0, 55);
+export const EVERYDAY_RUBRICS = RUBRICS.slice(PUBLIC_WORK_RUBRICS.length);
+export const EVERYDAY_VERSION = 'everyday-17-v1';
 export type RubricKey = typeof RUBRICS[number][0];
 export const SCORE_MIN = 1;
 export const SCORE_MAX = 100;
 
-// Bump the release once for both files so cached rows and names stay in sync.
-export function peopleAsset(name: 'registry' | 'scores'): string {
-  return `assets/people/${name}.json?v=people-1981-1`;
+// Bump the release once for all People assets so cached rows and names stay in sync.
+export function peopleAsset(name: 'registry' | 'scores' | 'everyday'): string {
+  return `assets/people/${name}.json?v=people-72-1`;
 }
 
 let pendingRegistry: Promise<Registry> | undefined;
@@ -100,10 +122,14 @@ export function loadRegistry(): Promise<Registry> {
   return pendingRegistry;
 }
 
+export function parsePersonAddition(doc: AdditionDocument): Addition | undefined {
+  return parseAddition('people', doc, RUBRICS.length) ?? parseAddition('people', doc, PUBLIC_WORK_RUBRICS.length);
+}
+
 export async function findPerson(id: string): Promise<Person | Addition | undefined> {
   const { people } = await loadRegistry();
   const person = people.find(candidate => candidate.id === id);
   if (person || !/^Q[1-9]\d*$/.test(id)) return person;
   const doc = await findAddition('people', id);
-  return doc && parseAddition('people', doc, RUBRICS.length);
+  return doc && parsePersonAddition(doc);
 }
