@@ -41,7 +41,8 @@
 }
 
 .topic {
-  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
   background-image: linear-gradient(var(--c), var(--c));
   background-repeat: no-repeat;
   background-size: 100% 0.14em;

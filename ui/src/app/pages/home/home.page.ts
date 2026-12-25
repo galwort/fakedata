@@ -14,6 +14,10 @@ import { Router } from '@angular/router';
 import { colorFor, topicTitle } from 'src/app/shared/palette';
 import { seriesFor, sparkline } from 'src/app/shared/trends';
 import { topicIcon } from 'src/app/shared/icons';
+import { loadAdditions, parseAddition } from '../../shared/additions';
+import { loadRegistry, RUBRICS } from '../people/people-data';
+import { extendPlaces, loadPlaces } from '../places/places-data';
+import { buildRotation, Headline } from './home-rotation';
 
 const app = getApps().length ? getApp() : initializeApp(environment.firebase);
 const db = getFirestore(app);
@@ -42,12 +46,12 @@ interface TopicCard {
 export class HomePage implements OnInit, OnDestroy {
   cards: TopicCard[] = [];
   loaded = false;
-  rotation: string[] = [];
+  rotation: Headline[] = [];
   rotationIndex = 0;
-  currentTopic = '';
-  accent = 'var(--fd-gold)';
   fading = false;
-  private timer: any;
+  private timer?: ReturnType<typeof setInterval>;
+  private fadeTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
   private stopFitting?: () => void;
 
   constructor(private router: Router) {}
@@ -57,7 +61,9 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     clearInterval(this.timer);
+    clearTimeout(this.fadeTimer);
     this.stopFitting?.();
   }
 
@@ -88,6 +94,37 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   async fetchData() {
+    // Keep the remaining sections usable if an archive is unavailable.
+    const [cards, people, places] = await Promise.all([
+      this.latestCards().catch(() => []),
+      this.peopleForBanner().catch(() => []),
+      this.placesForBanner().catch(() => []),
+    ]);
+    if (this.destroyed) return;
+    this.cards = cards;
+    this.rotation = buildRotation(cards, people, places, LATEST_COUNT);
+    this.startRotation();
+    this.loaded = true;
+  }
+
+  private async peopleForBanner() {
+    // Only the registry is needed here. Leave the full skill scores for the profiles.
+    const [registry, additions] = await Promise.all([loadRegistry(), loadAdditions('people')]);
+    if (!additions.length) return registry.people;
+    const people = new Map(registry.people.map(person => [person.id, person]));
+    for (const doc of additions) {
+      const person = parseAddition('people', doc, RUBRICS.length);
+      if (person && !people.has(person.id)) people.set(person.id, person);
+    }
+    return Array.from(people.values());
+  }
+
+  private async placesForBanner() {
+    const [archive, additions] = await Promise.all([loadPlaces(), loadAdditions('places')]);
+    return extendPlaces(archive, additions).places;
+  }
+
+  private async latestCards(): Promise<TopicCard[]> {
     const topicsSnap = await getDocs(
       query(
         collection(db, 'topics'),
@@ -109,7 +146,7 @@ export class HomePage implements OnInit, OnDestroy {
       }
     }
 
-    this.cards = topicsSnap.docs.map((doc) => {
+    return topicsSnap.docs.map((doc) => {
       const data = doc.data() as any;
       const modified = data['modified_time']?.toDate?.();
       const updated = modified
@@ -131,42 +168,17 @@ export class HomePage implements OnInit, OnDestroy {
         ...spark,
       };
     });
-
-    this.rotation = this.shuffle(this.cards.map((c) => c.id));
-    this.startTopicRotation();
-    this.loaded = true;
   }
 
-  private shuffle(items: string[]): string[] {
-    for (let i = items.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [items[i], items[j]] = [items[j], items[i]];
-    }
-    return items;
-  }
-
-  startTopicRotation() {
-    if (!this.rotation.length) return;
-    this.applyTopic();
+  private startRotation() {
+    if (this.rotation.length < 2) return;
     this.timer = setInterval(() => {
       this.fading = true;
-      setTimeout(() => {
+      this.fadeTimer = setTimeout(() => {
         this.rotationIndex = (this.rotationIndex + 1) % this.rotation.length;
-        this.applyTopic();
         this.fading = false;
       }, 250);
     }, 5000);
-  }
-
-  private applyTopic() {
-    const id = this.rotation[this.rotationIndex];
-    this.currentTopic = topicTitle(id);
-    this.accent = colorFor(id);
-  }
-
-  navigateToTopic() {
-    if (!this.rotation.length) return;
-    this.router.navigate(['/on/', this.rotation[this.rotationIndex]]);
   }
 
   open(topicId: string) {

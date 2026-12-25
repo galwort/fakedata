@@ -7,6 +7,10 @@ import {
   platformBrowserDynamicTesting
 } from '@angular/platform-browser-dynamic/testing';
 
+// Ionic hides the document until its app shell is ready. Standalone fixtures
+// need a visible body for focus and layout even when they run before the shell.
+document.documentElement.classList.add('hydrated');
+
 // First, initialize the Angular testing environment.
 getTestBed().initTestEnvironment(
   BrowserDynamicTestingModule,
