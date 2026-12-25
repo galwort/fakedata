@@ -1,0 +1,40 @@
+<svg *ngIf="vertices.length" [attr.viewBox]="viewBox" text-anchor="middle" role="img"
+     [attr.aria-label]="description" [class.numbered]="numbered">
+  <defs>
+    <radialGradient [attr.id]="gradientId" gradientUnits="userSpaceOnUse" cx="0" cy="0" [attr.r]="radius">
+      <stop offset="0" [attr.stop-color]="color" stop-opacity=".09" />
+      <stop offset="1" [attr.stop-color]="color" stop-opacity=".26" />
+    </radialGradient>
+  </defs>
+  <polygon *ngFor="let points of grid; let i = index" class="grid" [attr.points]="points"
+           fill="none" [attr.stroke]="i === 3 ? '#b3b1b4' : '#d7d5d8'"
+           [attr.stroke-dasharray]="i % 2 ? null : '2 3'" />
+  <line *ngFor="let v of vertices" x1="0" y1="0" [attr.x2]="v.end[0]" [attr.y2]="v.end[1]" stroke="#d3d1d4" />
+  <polygon class="scores" [attr.points]="scores" [attr.fill]="'url(#' + gradientId + ')'"
+           [attr.stroke]="color" stroke-width="2.25" stroke-linejoin="round" />
+  <polygon class="median" [attr.points]="medians" fill="none" stroke="#52535b"
+           stroke-width="1.85" stroke-dasharray="5 4" stroke-linejoin="round" />
+  <circle cx="0" cy="0" r="2" fill="#848084" />
+  <circle *ngFor="let v of vertices" class="dot" [attr.cx]="v.dot[0]" [attr.cy]="v.dot[1]"
+          [attr.r]="dotSize" [attr.fill]="color" stroke="#fff" [attr.stroke-width]="numbered ? 1 : 1.6" />
+  <g *ngFor="let v of vertices; let i = index" [attr.transform]="'translate(' + v.label + ')'">
+    <text *ngIf="numbered" class="index" y="4.5">{{ i + 1 }}</text>
+    <ng-container *ngIf="!numbered">
+      <text *ngFor="let line of v.lines; let j = index" class="quality"
+            [attr.y]="j * 15 - (v.lines.length === 2 ? 12 : 4)"
+            [attr.textLength]="line.length > 12 ? 91 : null" lengthAdjust="spacingAndGlyphs">{{ line }}</text>
+      <text class="value" [attr.x]="-v.gap" [attr.y]="v.lines.length === 2 ? 22 : 15">{{ v.value }}</text>
+      <text class="guide" [attr.x]="v.gap" [attr.y]="v.lines.length === 2 ? 22 : 15">{{ v.median }}</text>
+    </ng-container>
+  </g>
+</svg>
+<ol *ngIf="numbered && vertices.length" aria-hidden="true">
+  <li *ngFor="let v of vertices; let i = index">
+    <span class="index">{{ i + 1 }}</span>
+    <div>
+      <div class="name">{{ v.name }}</div>
+      <span class="value">{{ v.value }}</span>
+      <span class="guide">{{ v.median }}</span>
+    </div>
+  </li>
+</ol>

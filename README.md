@@ -5,7 +5,16 @@ Fake Data charts AI estimates for things that are hard to measure.
 Search and filter the tables at `/people`, `/places` and `/things`. The model
 picker defaults to **All** and lists models with published scores. For People
 and Places, each value averages three runs per model and weights the selected
-models equally. Open a row to see the individual runs.
+models equally. Each archive starts with six characteristics and shares its
+filters with individual profiles for the duration of the visit. Open a row
+to see the chart, closest matches and individual runs.
+
+People use a polygon radar chart for three or more skills. Places and smaller
+skill selections use bars. Each median uses one average per scored profile
+in the archive, independent of the table search. The three closest profiles
+have the lowest mean absolute difference across the selected characteristics,
+calculated before rounding. The defaults live in `people-traits.ts` and
+`places-traits.ts`.
 
 ## Things archive
 

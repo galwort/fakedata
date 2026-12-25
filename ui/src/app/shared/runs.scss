@@ -1,28 +1,23 @@
-.story { padding-top: 1.8rem; }
-.back, .source { font: .75rem/1.6 var(--fd-mono); }
-.back { display: inline-block; margin-bottom: 1.8rem; text-transform: uppercase; text-decoration: none; }
-.back:hover { text-decoration: underline; }
-h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); overflow-wrap: anywhere; }
-h2 { margin: 2rem 0 0; font-size: 1.25rem; font-weight: 800; }
-section p { margin: .5rem 0 1rem; line-height: 1.5; }
-section p, .source, .question span { color: #606060; }
+details { border-block: 1px solid var(--fd-rule-dark); }
+summary { cursor: pointer; display: flex; justify-content: space-between; font-weight: 700; padding: 1rem 0; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: '+'; }
+details[open] summary::after { content: '−'; }
 table { width: 100%; table-layout: fixed; border-spacing: 0; }
-thead { position: sticky; top: 0; background: white; }
+thead { position: sticky; top: 0; background: var(--fd-paper); }
 th, td { text-align: center; padding: .85rem .5rem; border-bottom: 1px solid var(--fd-rule); }
 thead th { border-bottom: 2px solid; vertical-align: bottom; }
 td, thead th + th { border-left: 1px solid var(--fd-rule); }
-.question { text-align: left; width: 40%; padding-left: 0; }
-.question span { display: block; font-size: .8125rem; font-weight: 400; line-height: 1.5; margin-top: .25rem; }
+.trait { text-align: left; width: 40%; padding-left: 0; }
+.trait span { display: block; font-size: .8125rem; font-weight: 400; line-height: 1.5; margin-top: .25rem; color: #606060; }
 .numbers { display: grid; grid-template-columns: repeat(3, 1fr) 1.25fr; font: .875rem var(--fd-mono); }
 th .numbers { margin-top: .6rem; font-size: .75rem; color: #606060; }
 tbody tr:hover { background: var(--fd-paper-soft); }
-.source { margin-top: 1.5rem; }
 @media (max-width: 760px) {
-  .story { padding: 1.2rem 1rem 0; }
   table, thead, tbody { display: block; }
   tr { display: grid; grid-template-columns: repeat(var(--models), minmax(0, 1fr)); }
-  thead .question { display: none; }
-  tbody .question { grid-column: 1/-1; width: 100%; border: none; padding-bottom: 0; }
+  thead .trait { display: none; }
+  tbody .trait { grid-column: 1/-1; width: 100%; border: none; padding-bottom: 0; }
   td, thead th { padding: .85rem .1rem; }
   td:first-of-type, thead th:nth-child(2) { border-left: none; }
   thead th { font-size: .8125rem; }

@@ -1,0 +1,82 @@
+:host { display: block; }
+.story {
+  padding-top: 2rem;
+  --score-ink: color-mix(in srgb, var(--accent) 57%, var(--fd-ink));
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 2px solid var(--fd-ink);
+}
+.subject-heading { flex: 1 1 20rem; min-width: 0; }
+.fd-kicker {
+  color: var(--score-ink);
+  display: inline-block;
+  text-decoration: none;
+  margin-bottom: .4rem;
+  font-size: .6875rem;
+}
+.fd-kicker:hover { text-decoration: underline; }
+h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.region { font-size: .875rem; margin: .45rem 0 0; color: #606060; }
+.controls {
+  flex: 1 1 27rem;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: .625rem;
+  max-width: 32rem;
+  min-width: 0;
+}
+.key {
+  display: flex;
+  gap: .55rem 1.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: .875rem;
+  font-weight: 500;
+  margin: 1.35rem 0 .8rem;
+}
+.key span { display: inline-flex; align-items: center; gap: .5rem; }
+.scale {
+  font: .6875rem var(--fd-mono);
+  color: #606060;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  margin-left: auto;
+}
+.subject i { background: var(--accent); width: 1.1rem; height: .7rem; }
+.baseline i { width: 3px; height: 1rem; background: var(--fd-ink); }
+.radar {
+  .key { justify-content: center; margin-bottom: 0; }
+  .scale { display: none; }
+  .subject i { position: relative; width: 1.6rem; height: 2px; }
+  .subject i::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--accent);
+    width: .55rem;
+    height: .55rem;
+    border-radius: 50%;
+  }
+  .baseline i { width: 1.6rem; height: 0; background: none; border-top: 2px dashed #52535b; }
+}
+.source { margin: 1.5rem 0 0; font: .75rem/1.6 var(--fd-mono); color: #606060; }
+@media (max-width: 850px) {
+  .controls { max-width: none; flex-basis: 100%; }
+}
+@media (max-width: 600px) {
+  .story { padding: 1rem 1rem 0; }
+  header { gap: 1rem; padding-bottom: 1rem; }
+  .controls { gap: .5rem; }
+  .key { justify-content: center; gap: .6rem 1rem; margin-top: 1rem; font-size: clamp(.71rem, 3.35vw, .84rem); }
+  .key span { gap: .4rem; }
+  .key .scale { display: none; }
+  fd-skill-radar { margin: .25rem -.65rem 0; }
+}

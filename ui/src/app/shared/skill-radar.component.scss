@@ -1,0 +1,76 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: var(--fd-ink);
+  font-family: var(--fd-sans);
+}
+
+svg {
+  display: block;
+  width: 100%;
+  max-width: 454px;
+  margin: 0 auto;
+  height: auto;
+}
+
+.quality {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -.38px;
+  fill: currentColor;
+}
+
+.value, .guide, .index {
+  font-family: var(--fd-mono);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.value {
+  color: var(--score-ink, var(--fd-ink));
+  fill: currentColor;
+}
+
+.guide {
+  font-weight: 500;
+  color: #53545b;
+  fill: currentColor;
+}
+
+.index {
+  font-size: 13px;
+  fill: currentColor;
+}
+
+ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  column-gap: 14px;
+  margin: 8px auto 0;
+  padding: 0;
+  list-style: none;
+  max-width: 760px;
+}
+
+li {
+  padding: 8px 0;
+  border-top: 1px solid var(--fd-rule);
+  display: flex;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+
+li .index {
+  min-width: 2ch;
+  text-align: right;
+  color: var(--fd-gray);
+}
+
+li .value, li .guide {
+  display: inline-block;
+  font-size: 14px;
+  margin-right: 9px;
+}

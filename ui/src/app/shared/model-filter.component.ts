@@ -1,6 +1,45 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild } from '@angular/core';
+import { Component, Directive, ElementRef, EventEmitter, HostBinding, HostListener, Input, Output, ViewChild } from '@angular/core';
 import { modelLabel } from './models';
+
+// Both menus keep native checkbox navigation and close on focus moving to the other control.
+@Directive()
+export abstract class FilterMenu {
+  @ViewChild('trigger') trigger!: ElementRef<HTMLButtonElement>;
+  @HostBinding('class.above') above = false;
+  @HostBinding('style.--menu-space') space = '';
+  open = false;
+
+  constructor(private host: ElementRef<HTMLElement>) {}
+
+  toggleMenu() {
+    this.open = !this.open;
+    if (!this.open) return;
+    const { top, bottom } = this.trigger.nativeElement.getBoundingClientRect();
+    const below = window.innerHeight - bottom;
+    const above = top - 64; // fixed masthead
+    this.above = below < 300 && above > below;
+    this.space = Math.max(170, (this.above ? above : below) - 16) + 'px';
+  }
+
+  focusOptions(event: Event) {
+    event.preventDefault();
+    if (!this.open) this.toggleMenu();
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.options button')?.focus());
+  }
+
+  @HostListener('keydown.escape')
+  close() {
+    this.open = false;
+    this.trigger.nativeElement.focus();
+  }
+
+  @HostListener('document:pointerdown', ['$event.target'])
+  @HostListener('document:focusin', ['$event.target'])
+  dismiss(target: EventTarget | null) {
+    if (this.open && target instanceof Node && !this.host.nativeElement.contains(target)) this.open = false;
+  }
+}
 
 @Component({
   selector: 'app-model-filter',
@@ -8,7 +47,7 @@ import { modelLabel } from './models';
   imports: [CommonModule],
   template: `
     <button #trigger class="trigger" type="button" [attr.aria-expanded]="open" [attr.aria-label]="'Model ' + summary"
-            (click)="open = !open" (keydown.arrowdown)="focusOptions($event)">
+            (click)="toggleMenu()" (keydown.arrowdown)="focusOptions($event)">
       <span class="label" [class.compact]="summary !== 'ALL'">Model</span>
       <span class="value">{{ summary }}</span>
       <span class="chevron" aria-hidden="true"></span>
@@ -24,16 +63,12 @@ import { modelLabel } from './models';
   `,
   styleUrls: ['./model-filter.component.scss'],
 })
-export class ModelFilterComponent {
+export class ModelFilterComponent extends FilterMenu {
   @Input() models: string[] = [];
   // No explicit model filter means all published models. Choosing a name includes it.
   @Input() selected: string[] = [];
   @Output() selectedChange = new EventEmitter<string[]>();
-  @ViewChild('trigger') trigger!: ElementRef<HTMLButtonElement>;
   readonly label = modelLabel;
-  open = false;
-
-  constructor(private host: ElementRef<HTMLElement>) {}
 
   get summary(): string {
     if (this.selected.length === 1) return modelLabel(this.selected[0]);
@@ -46,23 +81,5 @@ export class ModelFilterComponent {
       ? this.selected.filter(value => value !== id)
       : [...this.selected, id];
     this.selectedChange.emit(next);
-  }
-
-  focusOptions(event: Event) {
-    event.preventDefault();
-    this.open = true;
-    setTimeout(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.all')?.focus());
-  }
-
-  @HostListener('keydown.escape')
-  close() {
-    this.open = false;
-    this.trigger.nativeElement.focus();
-  }
-
-  @HostListener('document:pointerdown', ['$event.target'])
-  @HostListener('document:focusin', ['$event.target'])
-  dismiss(target: EventTarget | null) {
-    if (this.open && target instanceof Node && !this.host.nativeElement.contains(target)) this.open = false;
   }
 }

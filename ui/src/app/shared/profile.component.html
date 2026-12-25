@@ -1,0 +1,97 @@
+<article class="fd-page story" [style.--accent]="color">
+  <header>
+    <div class="subject-heading">
+      <fd-subject-icon [kind]="data.kind" [subjectId]="data.current.id" [svg]="data.current.iconSvg"></fd-subject-icon>
+      <div>
+        <a class="fd-kicker" [routerLink]="['/', data.kind]">← All {{ data.kind }}</a>
+        <h1 class="fd-headline">{{ data.current.name }}</h1>
+        @if (data.region) { <p class="region">{{ data.region }}</p> }
+      </div>
+    </div>
+    <div class="controls">
+      <app-model-filter class="paired" [models]="data.models" [selected]="selected"
+        (selectedChange)="select($event, selectedTraits)"></app-model-filter>
+      <app-trait-filter [kind]="data.kind" [traits]="data.traits" [defaults]="data.defaults"
+        [selected]="selectedTraits" (selectedChange)="select(selected, $event)"></app-trait-filter>
+    </div>
+  </header>
+
+  @if (result.axes.length) {
+    <section class="chart" [class.radar]="radar" aria-label="Average scores and medians">
+      <div class="key">
+        <span class="subject"><i></i>Average score</span>
+        <span class="baseline"><i></i>Median of {{ result.count | number }} {{ data.kind }}</span>
+        <span class="scale">Out of 100</span>
+      </div>
+      @if (radar) {
+        <fd-skill-radar [axes]="result.axes" [color]="color"></fd-skill-radar>
+      } @else {
+        <fd-score-bars [axes]="result.axes" [color]="color"></fd-score-bars>
+      }
+    </section>
+
+    @if (result.matches.length) {
+      <section class="similar">
+        <div class="section-head">
+          <h2>Most similar {{ data.kind }}</h2>
+          <span>Average gap across {{ result.axes.length }}
+            {{ data.kind === 'people' ? (result.axes.length === 1 ? 'skill' : 'skills') : (result.axes.length === 1 ? 'quality' : 'qualities') }}
+          </span>
+        </div>
+        <div class="matches">
+          @for (match of result.matches; track match.subject.id) {
+            <a [routerLink]="['/', data.kind, match.subject.id]" [attr.data-gap]="match.gap">
+              <fd-subject-icon [kind]="data.kind" [subjectId]="match.subject.id" [svg]="match.subject.iconSvg"></fd-subject-icon>
+              <span class="name">{{ match.subject.name }}
+                @if (match.subject.country) { <small>{{ match.subject.country }}</small> }
+              </span>
+              <span class="gap">{{ match.gap.toFixed(1) }} pts</span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    <details class="runs">
+      <summary>Individual model runs</summary>
+      <table [style.--models]="result.models.length" aria-label="Scores by model and run">
+        <thead>
+          <tr>
+            <th scope="col" class="trait">{{ data.kind === 'people' ? 'Skill' : 'Quality' }}</th>
+            @for (model of result.models; track model) {
+              <th scope="col">{{ modelLabel(model) }}
+                <span class="numbers"><span>Run 1</span><span>Run 2</span><span>Run 3</span><span>Avg.</span></span>
+              </th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (axis of result.axes; track axis.key) {
+            <tr [attr.data-key]="axis.key" [attr.data-score]="axis.value" [attr.data-median]="axis.median">
+              <th scope="row" class="trait">{{ axis.label }}<span>{{ axis.description }}</span></th>
+              @for (runs of axis.runs; track $index) {
+                <td><span class="numbers">
+                  @for (score of runs; track $index) {
+                    <span>{{ score ?? '—' }}</span>
+                  }
+                  <strong>{{ (mean(runs) | number:'1.1-1') ?? '—' }}</strong>
+                </span></td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </details>
+  } @else {
+    <p role="status">Scores unavailable for this selection.</p>
+  }
+  <p class="source">
+    @if (data.kind === 'people') {
+      <a [href]="data.current.source" target="_blank" rel="noopener">Public profile</a>
+    } @else {
+      Location adapted from <a [href]="data.current.source || 'https://www.geonames.org/' + data.current.id + '/'">GeoNames</a>
+      (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+    }
+    · <a routerLink="/about">How we score {{ data.kind }}</a>
+  </p>
+</article>

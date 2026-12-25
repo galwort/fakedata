@@ -1,0 +1,53 @@
+import { Router } from '@angular/router';
+import { ProfileFilters } from '../../shared/profile-filters';
+import { additionalScores } from './people-scores';
+import { PeoplePage } from './people.page';
+
+describe('People archive columns', () => {
+  const astra = 'gpt-6.2-astra';
+  const claude = 'claude-fable-5-2';
+  const runs = (n: number) => Array.from({ length: 3 }, () => Array(55).fill(n));
+  const people = ['Alice', 'Bob'].map((name, i) => ({
+    id: String(i + 1), name, source: '', iconSvg: '',
+    scores: { [astra]: runs(10 + i * 40), [claude]: runs(60 - i * 20) },
+  }));
+  const scores = additionalScores(people);
+  const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+
+  it('starts with the existing overview, sorts every skill and removes hidden sorts', () => {
+    const page = new PeoplePage(router);
+    page.setPeople(people, scores);
+    expect(page.columns.map(c => c.key)).toEqual(['reasoning', 'clarity', 'storytelling', 'charisma', 'imagery', 'humor']);
+    page.selectTraits(page.traits.map(t => t.key));
+    expect(page.columns.length).toBe(55);
+    for (const column of page.columns) {
+      page.sortBy(column.key);
+      expect(page.view[0].person.name).toBe('Bob');
+    }
+    page.selectTraits(['reasoning']);
+    expect(page.sortField).toBe('name');
+    expect(page.view[0].person.name).toBe('Alice');
+  });
+
+  it('restores filters on load, on daily data merge and on return from profiles', () => {
+    const filters = new ProfileFilters();
+    filters.set('people', [astra], ['acting']);
+    const page = new PeoplePage(router, filters);
+    page.selectModels([]);
+    page.setPeople(people, scores);
+    page.selectTraits([]);
+    expect(page.selectedTraits).toEqual(['acting']);
+    page.sortBy('acting');
+    expect(page.view[0].values.acting).toBe(50);
+    page.selectModels([claude]);
+    page.selectTraits(['reasoning', 'acting']);
+    expect(filters.get('people', [])).toEqual({ models: [claude], traits: ['reasoning', 'acting'] });
+    page.setPeople(people, scores);
+    expect(page.view[0].values.acting).toBe(60);
+    page.searchQuery = 'bob';
+    filters.set('people', [], ['cooking']);
+    page.ionViewWillEnter();
+    expect(page.view.map(row => row.values.cooking)).toEqual([45]);
+    expect(page.columns.map(c => c.key)).toEqual(['cooking']);
+  });
+});

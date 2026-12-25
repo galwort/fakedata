@@ -1,51 +1,60 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
-import { colorFor } from '../../shared/palette';
+import { loadAdditions } from '../../shared/additions';
 import { FooterComponent } from '../../shared/footer.component';
-import { modelLabel } from '../../shared/models';
-import { SubjectIconComponent } from '../../shared/subject-icon.component';
-import { Person, RUBRICS, findPerson } from './people-data';
-import { RUNS, Score, ScoreArchive, additionalScores, loadScores, valueFor } from './people-scores';
+import { ProfileComponent } from '../../shared/profile.component';
+import { ProfileData } from '../../shared/profile-scores';
+import { findPerson, loadRegistry, Person, RubricKey } from './people-data';
+import { extendPeople, loadScores, ScoreArchive, skillMean } from './people-scores';
+import { PEOPLE_DEFAULTS, PEOPLE_TRAITS } from './people-traits';
+
+export function personProfile(person: Person, people: Person[], scores: ScoreArchive): ProfileData {
+  const reviews = Object.values(scores.people[person.id] ?? {});
+  return {
+    kind: 'people', current: person, subjects: people,
+    models: reviews.map(review => review.model),
+    defaults: PEOPLE_DEFAULTS, traits: PEOPLE_TRAITS,
+    values: (id, keys, selected) => keys.map(key => skillMean(scores, id, key as RubricKey, selected)),
+    runs: (key, model) => reviews.find(review => review.model === model)?.runs
+      .map(run => run?.[key as RubricKey]) ?? [],
+  };
+}
 
 @Component({
   selector: 'app-person',
   standalone: true,
-  imports: [CommonModule, IonicModule, FooterComponent, SubjectIconComponent],
-  styleUrls: ['./person.page.scss', '../../shared/subject-heading.scss'],
+  imports: [IonicModule, FooterComponent, ProfileComponent],
   templateUrl: './person.page.html',
 })
 export class PersonPage implements OnInit {
-  readonly runs = RUNS;
-  readonly modelLabel = modelLabel;
-  person?: Person;
-  scores?: ScoreArchive;
-  skills: { label: string; values: Score[][] }[] = [];
-  color = '';
-  loaded = false;
-  failed = false;
+  @ViewChild(ProfileComponent) profile?: ProfileComponent;
+  data?: ProfileData;
+  status = 'Loading person…';
 
   constructor(private current: ActivatedRoute) {}
 
+  ionViewWillEnter() {
+    this.profile?.restore();
+  }
+
   async ngOnInit() {
+    const id = this.current.snapshot.paramMap.get('id');
     try {
-      const id = this.current.snapshot.paramMap.get('id');
       const person = id && await findPerson(id);
-      if (person) {
-        const scores = 'scores' in person ? additionalScores([person]) : await loadScores().catch(() => undefined);
-        this.person = person;
-        this.color = colorFor(person.id);
-        this.scores = scores;
-        this.skills = RUBRICS.map(([key, label]) => ({
-          label,
-          values: scores?.providers.map(provider => RUNS.map(run => valueFor(scores, person.id, provider.id, run, key))) ?? [],
-        }));
+      if (!person) {
+        this.status = 'Person not found.';
+        return;
+      }
+      const [registry, scores] = await Promise.all([loadRegistry(), loadScores()]);
+      // Render the bundled archive immediately, including when Firestore is offline.
+      if (scores.people[person.id]) this.data = personProfile(person, registry.people, scores);
+      const merged = extendPeople(registry.people, scores, await loadAdditions('people'));
+      if (merged.scores !== scores || !this.data) {
+        this.data = personProfile(person, merged.people, merged.scores);
       }
     } catch {
-      this.failed = true;
-    } finally {
-      this.loaded = true;
+      this.status = 'Could not load this person.';
     }
   }
 }

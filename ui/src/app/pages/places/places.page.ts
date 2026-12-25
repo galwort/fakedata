@@ -5,8 +5,10 @@ import { IonicModule } from '@ionic/angular';
 import { ArchiveComponent } from '../../shared/archive.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { loadAdditions } from '../../shared/additions';
+import { ProfileFilters } from '../../shared/profile-filters';
 import { SubjectIconComponent } from '../../shared/subject-icon.component';
 import { average, extendPlaces, loadPlaces, Place, PlacesArchive } from './places-data';
+import { PLACE_DEFAULTS, placeTraits } from './places-traits';
 
 interface Row {
   place: Place;
@@ -32,13 +34,17 @@ export class PlacesPage implements OnInit {
   query = '';
   models: string[] = [];
   selected: string[] = [];
+  readonly defaults = PLACE_DEFAULTS;
+  traits: ReturnType<typeof placeTraits> = [];
+  columns: ReturnType<typeof placeTraits> = [];
+  selectedTraits: string[] = [];
   field = -1;
   ascending = true;
   view: Row[] = [];
   private rows: Row[] = [];
   private readonly collator = new Intl.Collator('en', { sensitivity: 'base' });
 
-  constructor(private router: Router) {}
+  constructor(private router: Router, private filters: ProfileFilters = new ProfileFilters()) {}
 
   async ngOnInit() {
     try {
@@ -58,15 +64,43 @@ export class PlacesPage implements OnInit {
       values: [],
     }));
     this.archive = archive;
+    this.traits = placeTraits(archive.questions);
     this.models = archive.models.map(model => model.id);
-    this.selectModels(this.selected);
+    const { models, traits } = this.filters.get('places', this.defaults);
+    this.applyFilters(models, traits);
+  }
+
+  ionViewWillEnter() {
+    if (!this.archive) return;
+    const { models, traits } = this.filters.get('places', this.defaults);
+    if (models.join() !== this.selected.join() || traits.join() !== this.selectedTraits.join()) {
+      this.applyFilters(models, traits);
+    }
   }
 
   selectModels(selected: string[]) {
-    this.selected = selected;
     if (!this.archive) return;
+    this.applyFilters(selected, this.selectedTraits);
+    this.filters.set('places', this.selected, this.selectedTraits);
+  }
+
+  selectTraits(selected: string[]) {
+    if (!this.archive || !selected.length) return;
+    this.applyFilters(this.selected, selected);
+    this.filters.set('places', this.selected, this.selectedTraits);
+  }
+
+  private applyFilters(selected: string[], traits: string[]) {
+    if (!this.archive) return;
+    this.selected = selected.filter(id => this.models.includes(id));
+    this.selectedTraits = traits;
+    this.columns = this.traits.filter(({ key }) => traits.includes(key));
+    if (this.field !== -1 && !this.columns.some(column => column.index === this.field)) {
+      this.field = -1;
+      this.ascending = true;
+    }
     const { models, questions } = this.archive;
-    const included = models.filter(model => !selected.length || selected.includes(model.id));
+    const included = models.filter(model => !this.selected.length || this.selected.includes(model.id));
     for (const row of this.rows) {
       // The archive validates exactly three runs per model. Sum before dividing to keep ties exact.
       const runs: number[][] = [];

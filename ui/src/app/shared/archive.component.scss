@@ -14,6 +14,9 @@ h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); text-wrap: balance; }
   gap: 1rem;
   margin: 2rem 0 1.25rem;
 }
+.controls.paired {
+  grid-template-columns: minmax(0, 1fr) repeat(2, 16rem);
+}
 input {
   width: 100%;
   min-width: 0;
@@ -60,6 +63,13 @@ input:focus, .results:focus-visible { outline: 3px solid var(--fd-gold); }
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+@media (max-width: 800px) {
+  .controls.paired {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .625rem;
+  }
+  .controls.paired input { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
   .archive { padding: 2rem 1rem 1rem; }

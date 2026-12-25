@@ -2,17 +2,18 @@
   <p *ngIf="!loaded" class="fd-page" role="status">{{ failed ? 'Could not load people.' : 'Loading people…' }}</p>
   <p *ngIf="loaded && !scores" class="fd-page" role="status">Skill scores unavailable.</p>
   <app-archive *ngIf="loaded" kind="people" [count]="people.length" [models]="models"
+              [traits]="traits" [defaults]="defaults" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
               [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"
               [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
-    <table>
+    <table class="traits" [class.wide]="columns.length > 10" [style.--skills]="columns.length">
       <thead>
         <tr>
           <th scope="col" [attr.aria-sort]="sortField === 'name' ? sortAsc ? 'ascending' : 'descending' : null">
             <button type="button" (click)="sortBy('name')">Person</button>
           </th>
           <th scope="col" class="num" *ngFor="let column of columns"
-              [attr.aria-sort]="sortField === column[0] ? sortAsc ? 'ascending' : 'descending' : null">
-            <button type="button" (click)="sortBy(column[0])">{{ column[1] }}</button>
+              [attr.aria-sort]="sortField === column.key ? sortAsc ? 'ascending' : 'descending' : null">
+            <button type="button" [title]="column.description" (click)="sortBy(column.key)">{{ column.label }}</button>
           </th>
         </tr>
       </thead>
@@ -25,15 +26,27 @@
                 {{ row.person.name }}
               </a>
             </th>
-            @for (column of columns; track column[0]) {
-              <td class="num" [class.sorted]="sortField === column[0]">
-                {{ (row.values[column[0]] | number:'1.1-1') ?? '—' }}
-              </td>
+            @if (columns.length > 10 && view.length > 200) {
+              <!-- Keep names searchable and sortable without mounting 109,000 cells at once. -->
+              @defer (on viewport) {
+                <ng-container *ngTemplateOutlet="cells; context: { $implicit: row }"></ng-container>
+              } @placeholder {
+                <td aria-hidden="true" [attr.colspan]="columns.length"></td>
+              }
+            } @else {
+              <ng-container *ngTemplateOutlet="cells; context: { $implicit: row }"></ng-container>
             }
           </tr>
         }
       </tbody>
     </table>
+    <ng-template #cells let-row>
+      @for (column of columns; track column.key) {
+        <td class="num" [class.sorted]="sortField === column.key">
+          {{ row.values[column.key]?.toFixed(1) ?? '—' }}
+        </td>
+      }
+    </ng-template>
   </app-archive>
   <fd-footer *ngIf="loaded"></fd-footer>
 </ion-content>

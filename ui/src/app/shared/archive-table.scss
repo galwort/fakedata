@@ -45,6 +45,17 @@ app-archive .results {
   [aria-sort=ascending] button::after { transform: rotate(180deg); }
   .num { text-align: right; }
   .num[aria-sort] button::after { left: auto; right: .75rem; }
+  // Keep the frozen name column tied to the viewport, even with all 55 skills visible.
+  table.traits .name { width: clamp(10rem, 24vw, 15rem); }
+  table.traits th.num button { white-space: normal; text-wrap: balance; letter-spacing: .045em; }
+  // Keep column sizes stable while additional rows of a wide archive enter the viewport.
+  table.traits.wide {
+    --names: clamp(9rem, 36vw, 15rem);
+    table-layout: fixed;
+    width: calc(var(--names) + 8.5rem * var(--skills));
+    thead th:first-child { width: var(--names); }
+    thead button { overflow-wrap: anywhere; }
+  }
   tbody tr { cursor: pointer; background: var(--fd-paper); }
   tbody tr:hover, tbody tr:focus-within { background: var(--fd-paper-soft); }
   tbody tr:hover a { text-decoration: underline; text-underline-offset: 3px; }
@@ -75,7 +86,7 @@ app-archive .results {
   }
   :focus-visible { outline: 3px solid var(--fd-gold); outline-offset: -3px; }
   @media (max-width: 760px) {
-    .name { width: 40vw; min-width: 9rem; }
+    .name, table.traits .name { width: 40vw; min-width: 9rem; }
     .name a { font-size: .875rem; padding-inline: .2rem .45rem; gap: .4rem; --icon-size: 2rem; }
     td, thead button { padding-inline: .55rem; }
   }

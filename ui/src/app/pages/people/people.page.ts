@@ -5,18 +5,12 @@ import { IonicModule } from '@ionic/angular';
 import { ArchiveComponent } from '../../shared/archive.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { loadAdditions } from '../../shared/additions';
+import { ProfileFilters } from '../../shared/profile-filters';
 import { SubjectIconComponent } from '../../shared/subject-icon.component';
 import { Person, RubricKey, loadRegistry } from './people-data';
 import { ScoreArchive, extendPeople, loadScores, skillMean } from './people-scores';
+import { PEOPLE_DEFAULTS, PEOPLE_TRAITS } from './people-traits';
 
-const COLUMNS: ReadonlyArray<readonly [RubricKey, string]> = [
-  ['reasoning', 'Reasoning'],
-  ['clarity', 'Clarity'],
-  ['storytelling', 'Storytelling'],
-  ['charisma', 'Charisma'],
-  ['imagery', 'Imagery'],
-  ['humor', 'Humor'],
-];
 type SortField = 'name' | RubricKey;
 interface PersonRow {
   person: Person;
@@ -35,7 +29,10 @@ function normalize(value: string): string {
   templateUrl: './people.page.html',
 })
 export class PeoplePage implements OnInit {
-  columns: typeof COLUMNS = [];
+  readonly defaults = PEOPLE_DEFAULTS;
+  traits: typeof PEOPLE_TRAITS = [];
+  columns: typeof PEOPLE_TRAITS = [];
+  selectedTraits: string[] = [];
   scores?: ScoreArchive;
   models: string[] = [];
   selected: string[] = [];
@@ -47,7 +44,7 @@ export class PeoplePage implements OnInit {
   loaded = false;
   failed = false;
 
-  constructor(private router: Router) {}
+  constructor(private router: Router, private filters: ProfileFilters = new ProfileFilters()) {}
 
   async ngOnInit() {
     try {
@@ -63,22 +60,47 @@ export class PeoplePage implements OnInit {
 
   setPeople(people: Person[], scores?: ScoreArchive) {
     this.scores = scores;
-    if (scores) {
-      this.columns = COLUMNS;
-      this.models = scores.providers.map(({ id }) => scores.models[id])
-        .filter((model): model is string => !!model);
-    }
+    this.traits = scores ? PEOPLE_TRAITS : [];
+    this.models = scores ? scores.providers.map(({ id }) => scores.models[id])
+      .filter((model): model is string => !!model) : [];
     this.people = people.map(person => ({ person, searchName: normalize(person.name), values: {} }));
-    this.selectModels(this.selected);
+    const { models, traits } = this.filters.get('people', this.defaults);
+    this.applyFilters(models, traits);
     this.loaded = true;
   }
 
+  ionViewWillEnter() {
+    if (!this.loaded) return;
+    const { models, traits } = this.filters.get('people', this.defaults);
+    if (models.join() !== this.selected.join() || traits.join() !== this.selectedTraits.join()) {
+      this.applyFilters(models, traits);
+    }
+  }
+
   selectModels(selected: string[]) {
-    this.selected = selected;
+    if (!this.scores) return;
+    this.applyFilters(selected, this.selectedTraits);
+    this.filters.set('people', this.selected, this.selectedTraits);
+  }
+
+  selectTraits(selected: string[]) {
+    if (!this.scores || !selected.length) return;
+    this.applyFilters(this.selected, selected);
+    this.filters.set('people', this.selected, this.selectedTraits);
+  }
+
+  private applyFilters(models: string[], traits: string[]) {
+    this.selected = models.filter(id => this.models.includes(id));
+    this.selectedTraits = traits;
+    this.columns = this.traits.filter(({ key }) => traits.includes(key));
+    if (this.sortField !== 'name' && !traits.includes(this.sortField)) {
+      this.sortField = 'name';
+      this.sortAsc = true;
+    }
     if (this.scores) {
       for (const row of this.people) {
-        for (const [key] of this.columns) {
-          row.values[key] = skillMean(this.scores, row.person.id, key, selected);
+        for (const { key } of this.columns) {
+          row.values[key] = skillMean(this.scores, row.person.id, key, this.selected);
         }
       }
     }
@@ -113,7 +135,7 @@ export class PeoplePage implements OnInit {
   updateView() {
     const query = normalize(this.searchQuery.trim());
     this.view = this.people.filter(row => row.searchName.includes(query)
-      && (!this.selected.length || this.columns.some(([key]) => row.values[key] !== undefined)));
+      && (!this.selected.length || this.columns.some(({ key }) => row.values[key] !== undefined)));
   }
 
   open(id: string) { this.router.navigate(['/people', id]); }

@@ -1,16 +1,17 @@
 <ion-content>
   <app-archive *ngIf="archive as data; else status" kind="places" [count]="data.places.length" [models]="models"
+              [traits]="traits" [defaults]="defaults" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
               [query]="query" (queryChange)="query = $event; updateView()"
               [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
-    <table>
+    <table class="traits">
       <thead>
         <tr>
           <th scope="col" [attr.aria-sort]="field === -1 ? ascending ? 'ascending' : 'descending' : null">
             <button type="button" (click)="sortBy(-1)">Place</button>
           </th>
-          <th scope="col" *ngFor="let q of data.questions; index as i" class="num"
-              [attr.aria-sort]="field === i ? ascending ? 'ascending' : 'descending' : null">
-            <button type="button" [title]="q.question" (click)="sortBy(i)">{{ q.name }}</button>
+          <th scope="col" *ngFor="let q of columns" class="num"
+              [attr.aria-sort]="field === q.index ? ascending ? 'ascending' : 'descending' : null">
+            <button type="button" [title]="q.description" (click)="sortBy(q.index)">{{ q.label }}</button>
           </th>
         </tr>
       </thead>
@@ -23,8 +24,8 @@
                 <span>{{ row.place.name }}<small>{{ row.place.country }}</small></span>
               </a>
             </th>
-            @for (score of row.values; track $index) {
-              <td class="num" [class.sorted]="field === $index">{{ score.toFixed(1) }}</td>
+            @for (column of columns; track column.key) {
+              <td class="num" [class.sorted]="field === column.index">{{ row.values[column.index].toFixed(1) }}</td>
             }
           </tr>
         }
