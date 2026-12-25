@@ -31,8 +31,8 @@ describe('Characteristic filter', () => {
     expect(host.querySelectorAll('h3').length).toBe(new Set(PEOPLE_TRAITS.map(t => t.group)).size);
     expect(host.querySelector('.overview')?.getAttribute('aria-pressed')).toBe('true');
     click('input[value=acting]');
-    click('input[value=clarity]');
-    expect(filter.selected).toEqual([...PEOPLE_DEFAULTS.filter(key => key !== 'clarity'), 'acting']);
+    click('input[value=' + PEOPLE_DEFAULTS[0] + ']');
+    expect(filter.selected).toEqual([...PEOPLE_DEFAULTS.slice(1), 'acting']);
     expect(host.querySelector('.overview')?.getAttribute('aria-pressed')).toBe('false');
     click('.all');
     expect(filter.selected).toEqual(PEOPLE_TRAITS.map(t => t.key));

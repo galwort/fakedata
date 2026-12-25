@@ -17,7 +17,9 @@ describe('People archive columns', () => {
   it('starts with the existing overview, sorts every skill and removes hidden sorts', () => {
     const page = new PeoplePage(router);
     page.setPeople(people, scores);
-    expect(page.columns.map(c => c.key)).toEqual(['reasoning', 'clarity', 'storytelling', 'charisma', 'imagery', 'humor']);
+    expect(page.columns.map(c => c.key)).toEqual([
+      'charisma', 'humor', 'persuasion', 'warmth', 'reasoning', 'resourcefulness',
+    ]);
     page.selectTraits(page.traits.map(t => t.key));
     expect(page.columns.length).toBe(55);
     for (const column of page.columns) {

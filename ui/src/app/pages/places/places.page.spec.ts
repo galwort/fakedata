@@ -21,7 +21,10 @@ describe('Places archive columns', () => {
   it('preserves the original score indexes in the overview, all columns and single selections', () => {
     const page = new PlacesPage(router);
     page.setPlaces(archive);
-    expect(page.columns.map(c => c.index)).toEqual([0, 2, 3, 4, 7, 8]);
+    expect(page.columns.map(c => c.key)).toEqual([
+      'recognizability', 'sociability', 'counterculture', 'cultural_influence', 'visible_history', 'futurism',
+    ]);
+    expect(page.columns.map(c => c.index)).toEqual([0, 4, 6, 7, 8, 9]);
     page.selectTraits(page.traits.map(t => t.key));
     expect(page.columns.length).toBe(10);
     for (const c of page.columns) {

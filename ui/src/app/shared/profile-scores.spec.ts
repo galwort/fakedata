@@ -51,7 +51,7 @@ describe('Profile comparisons', () => {
   });
 
   it('uses the published question index when the view changes order', () => {
-    const keys = ['romance', 'futurism', 'recognizability'];
+    const keys = ['futurism', 'romance', 'recognizability'];
     const places = ['1', '2'].map(id => ({ id, name: id, country: 'US', continent: 'North America', admin: '' }));
     const data = placeProfile(places[0], {
       questions: keys.map(key => ({ key, name: key, question: key, group: 'place' })), places,
@@ -61,11 +61,11 @@ describe('Profile comparisons', () => {
       } }],
     });
     const overview = compareProfile(data, [...PLACE_DEFAULTS], []);
-    expect(overview.axes.map(a => a.key)).toEqual(['recognizability', 'romance']);
+    expect(overview.axes.map(a => a.key)).toEqual(['recognizability', 'futurism']);
     expect(overview.axes.map(a => a.value)).toEqual([89, 20]);
     expect(overview.axes.map(a => a.median)).toEqual([84.5, 15]);
     expect(overview.matches[0].gap).toBe(9.5);
-    const single = compareProfile(data, ['futurism'], []);
+    const single = compareProfile(data, ['romance'], []);
     expect(single.axes[0].runs).toEqual([[55, 59, 60]]);
     expect(single.axes[0].value).toBe(58);
     expect(single.matches[0].gap).toBe(18);
