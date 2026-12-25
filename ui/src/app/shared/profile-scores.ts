@@ -1,4 +1,5 @@
 import { Section, Trait } from './profile-filters';
+import { MIN_MATCH, pearson } from './trends';
 
 export interface ProfileSubject {
   id: string;
@@ -26,14 +27,13 @@ export interface Axis extends Trait {
 
 interface Candidate {
   subject: ProfileSubject;
-  gap: number;
+  r: number;
   values: number[];
 }
 
 export interface Comparison {
   axes: Axis[];
-  count: number;
-  matches: { subject: ProfileSubject; gap: number; axes: Axis[] }[];
+  matches: { subject: ProfileSubject; r: number; axes: Axis[] }[];
 }
 
 export function median(numbers: number[]): number {
@@ -42,44 +42,49 @@ export function median(numbers: number[]): number {
   return numbers.length % 2 ? numbers[mid] : (numbers[mid - 1] + numbers[mid]) / 2;
 }
 
-export function compareProfile(data: ProfileData, keys: string[], selected: string[]): Comparison {
-  const wanted = data.traits.filter(trait => keys.includes(trait.key));
-  const own = data.values(data.current.id, wanted.map(t => t.key), selected);
-  const axes: Axis[] = [];
-  wanted.forEach((trait, i) => {
-    const value = own[i];
-    if (value !== undefined) {
-      axes.push({ ...trait, value, median: 0 });
-    }
-  });
-  if (!axes.length) return { axes, count: 0, matches: [] };
+function complete(values: (number | undefined)[], length: number): values is number[] {
+  return values.length === length && values.every(v => Number.isFinite(v));
+}
+
+// Compare the full profiles once per model selection. A small set of visible
+// axes can give a misleadingly high correlation, even for very different profiles.
+export function compareProfile(data: ProfileData, selected: string[]): Comparison {
+  const keys = data.traits.map(t => t.key);
+  const own = data.values(data.current.id, keys, selected);
+  const reference = complete(own, keys.length) ? own : null;
   const candidates: Candidate[] = [];
 
   // Each subject has one vote per axis, including the current subject. Never
   // pool individual runs or treat scores missing from a provider as zero.
-  const populations = axes.map(axis => [axis.value]);
-  const active = axes.map(axis => axis.key);
+  const populations = keys.map((): number[] => []);
   for (const subject of data.subjects) {
-    if (subject.id === data.current.id) continue;
-    const values = data.values(subject.id, active, selected);
-    let difference = 0;
-    for (let i = 0; i < axes.length; i++) {
-      const value = values[i];
-      if (value === undefined) continue;
-      populations[i].push(value);
-      difference += Math.abs(value - axes[i].value);
-    }
-    if (values.length === active.length && values.every((v): v is number => v !== undefined)) {
-      candidates.push({ subject, gap: difference / active.length, values });
+    const self = subject.id === data.current.id;
+    const values = self ? own : data.values(subject.id, keys, selected);
+    values.forEach((value, i) => {
+      if (value !== undefined && Number.isFinite(value)) populations[i].push(value);
+    });
+    if (!self && reference && complete(values, keys.length)) {
+      const r = pearson(reference, values);
+      if (r !== null && r >= MIN_MATCH) candidates.push({ subject, r, values });
     }
   }
-  axes.forEach((axis, i) => axis.median = median(populations[i]));
-  // Ignore floating point noise in mathematically identical distances.
-  candidates.sort((a, b) => Math.abs(a.gap - b.gap) > 1e-10 ? a.gap - b.gap
+  const axes: Axis[] = [];
+  own.forEach((value, i) => {
+    if (value !== undefined && Number.isFinite(value)) {
+      axes.push({ ...data.traits[i], value, median: median(populations[i]) });
+    }
+  });
+  candidates.sort((a, b) => Math.abs(a.r - b.r) > 1e-10 ? b.r - a.r
     : a.subject.name.localeCompare(b.subject.name) || a.subject.id.localeCompare(b.subject.id));
-  // Use the same axis order, archive medians and scores used to rank the matches.
-  const matches = candidates.slice(0, 3).map(({ subject, gap, values }) => ({
-    subject, gap, axes: axes.map((axis, i) => ({ ...axis, value: values[i] })),
+  const matches = candidates.slice(0, 3).map(({ subject, r, values }) => ({
+    subject, r, axes: axes.map((axis, i) => ({ ...axis, value: values[i] })),
   }));
-  return { axes, count: candidates.length + 1, matches };
+  return { axes, matches };
+}
+
+export function visibleComparison(full: Comparison, keys: readonly string[]): Comparison {
+  const visible = (axis: Axis) => keys.includes(axis.key);
+  const axes = full.axes.filter(visible);
+  const matches = axes.length ? full.matches.map(m => ({ ...m, axes: m.axes.filter(visible) })) : [];
+  return { axes, matches };
 }

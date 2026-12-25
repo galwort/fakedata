@@ -18,16 +18,15 @@
 
   @if (result.axes.length) {
     <section class="chart" [class.radar]="radar" aria-label="Average scores and medians">
-      <div class="key">
-        <span class="subject"><i></i>Average score</span>
-        <span class="baseline"><i></i>Median of {{ result.count | number }} {{ data.kind }}</span>
-        <span class="scale">Out of 100</span>
-      </div>
       @if (radar) {
         <fd-skill-radar [axes]="result.axes" [color]="color"></fd-skill-radar>
       } @else {
         <fd-score-bars [axes]="result.axes" [color]="color"></fd-score-bars>
       }
+      <div class="key">
+        <span class="subject"><i></i>Average score</span>
+        <span class="baseline"><i></i>Median of {{ data.kind === 'people' ? 'everyone' : 'all places' }}</span>
+      </div>
     </section>
 
     @if (result.matches.length) {
@@ -35,13 +34,13 @@
         <h2>Similar {{ data.kind }}</h2>
         <div class="matches">
           @for (match of result.matches; track match.subject.id) {
-            <a [routerLink]="['/', data.kind, match.subject.id]" [attr.data-gap]="match.gap"
+            <a [routerLink]="['/', data.kind, match.subject.id]" [attr.data-r]="match.r"
                [style.--accent]="colorFor(match.subject.id)">
               <fd-subject-icon [kind]="data.kind" [subjectId]="match.subject.id" [svg]="match.subject.iconSvg"></fd-subject-icon>
               <span class="name">{{ match.subject.name }}
                 @if (match.subject.country) { <small>{{ match.subject.country }}</small> }
               </span>
-              <span class="gap" title="Average difference in points">{{ match.gap.toFixed(1) }} pts</span>
+              <span class="correlation" title="Pearson correlation across all characteristics">r = {{ match.r.toFixed(3) }}</span>
               <div class="preview" aria-hidden="true">
                 @if (radar) {
                   <fd-skill-radar [axes]="match.axes" [color]="colorFor(match.subject.id)" [compact]="true"></fd-skill-radar>

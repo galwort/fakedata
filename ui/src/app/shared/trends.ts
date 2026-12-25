@@ -2,6 +2,7 @@
 
 export const FIRST_YEAR = 1980;
 export const LAST_YEAR = 2020;
+export const MIN_MATCH = 0.5;
 
 // Collapse a topic's relevance records into one value per year. Records may
 // each cover a subset of years; the first record with a value wins.
@@ -42,6 +43,7 @@ export function sparkline(series: number[]) {
 // side is flat (zero variance) and the statistic is undefined.
 export function pearson(a: number[], b: number[]): number | null {
   const n = a.length;
+  if (n < 2 || b.length !== n || a.every(v => v === a[0]) || b.every(v => v === b[0])) return null;
   const meanA = a.reduce((s, v) => s + v, 0) / n;
   const meanB = b.reduce((s, v) => s + v, 0) / n;
   let cov = 0;
@@ -54,6 +56,6 @@ export function pearson(a: number[], b: number[]): number | null {
     varA += da * da;
     varB += db * db;
   }
-  if (varA === 0 || varB === 0) return null;
-  return cov / Math.sqrt(varA * varB);
+  const r = cov / Math.sqrt(varA * varB);
+  return Number.isFinite(r) ? Math.max(-1, Math.min(1, r)) : null;
 }

@@ -6,12 +6,13 @@ import { Axis } from './profile-scores';
   selector: 'fd-score-bars',
   template: `
     <div class="ticks" aria-hidden="true">
-      <span></span>
+      <span>Out of 100</span>
       <div class="scale">
         @for (tick of [0, 25, 50, 75, 100]; track tick) {
           <span [style.left.%]="tick">{{ tick }}</span>
         }
       </div>
+      <div class="values"><strong>Average</strong><span>Median</span></div>
     </div>
     @for (axis of axes; track axis.key) {
       <div class="row" [attr.data-key]="axis.key">
@@ -21,7 +22,7 @@ import { Axis } from './profile-scores';
           <span class="marker" [style.left.%]="axis.median"></span>
         </div>
         <div class="values">
-          <strong><span class="sr">Score </span>{{ axis.value.toFixed(1) }}</strong>
+          <strong><span class="sr">Average score </span>{{ axis.value.toFixed(1) }}</strong>
           <span><span class="sr">Median </span>{{ axis.median.toFixed(1) }}</span>
         </div>
       </div>

@@ -23,6 +23,7 @@ import iconManifest from 'icons/index.json';
 import {
   FIRST_YEAR,
   LAST_YEAR,
+  MIN_MATCH,
   seriesFor,
   sparkline,
   pearson,
@@ -33,10 +34,7 @@ const db = getFirestore(app);
 
 const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => String(FIRST_YEAR + i));
 const MONO = "'Roboto Mono', 'SFMono-Regular', Consolas, monospace";
-// Sample size for the similar-trends comparison and the minimum correlation
-// a topic needs to qualify as "similar".
 const SAMPLE_SIZE = 200;
-const MIN_MATCH = 0.5;
 
 interface SimilarCard {
   id: string;

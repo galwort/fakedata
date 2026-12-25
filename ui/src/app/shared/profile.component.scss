@@ -33,26 +33,20 @@ h1 { font-size: clamp(2rem, 4vw, 3rem); }
 }
 .key {
   display: flex;
+  justify-content: center;
   gap: .55rem 1.5rem;
   align-items: center;
   flex-wrap: wrap;
   font-size: .875rem;
   font-weight: 500;
-  margin: 1.35rem 0 .8rem;
+  margin-top: 1.25rem;
 }
 .key span { display: inline-flex; align-items: center; gap: .5rem; }
-.scale {
-  font: .6875rem var(--fd-mono);
-  color: #606060;
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  margin-left: auto;
-}
 .subject i { background: var(--accent); width: 1.1rem; height: .7rem; }
 .baseline i { width: 3px; height: 1rem; background: var(--fd-ink); }
 .radar {
-  .key { justify-content: center; margin-bottom: 0; }
-  .scale { display: none; }
+  padding-top: 1rem;
+  .key { margin-top: .5rem; }
   .subject i { position: relative; width: 1.6rem; height: 2px; }
   .subject i::after {
     content: '';
@@ -74,8 +68,7 @@ h1 { font-size: clamp(2rem, 4vw, 3rem); }
   .story { padding: 1rem 1rem 0; }
   header { gap: 1rem; padding-bottom: 1rem; }
   .controls { gap: .5rem; }
-  .key { justify-content: center; gap: .6rem 1rem; margin-top: 1rem; font-size: clamp(.71rem, 3.35vw, .84rem); }
+  .key { gap: .6rem 1rem; margin-top: 1rem; font-size: clamp(.71rem, 3.35vw, .84rem); }
   .key span { gap: .4rem; }
-  .key .scale { display: none; }
-  fd-skill-radar { margin: .25rem -.65rem 0; }
+  fd-skill-radar { margin: 0 -.65rem; }
 }

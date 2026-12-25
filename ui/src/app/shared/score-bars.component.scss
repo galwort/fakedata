@@ -1,20 +1,30 @@
 :host {
   display: block;
   container-type: inline-size;
-  --cols: minmax(10rem, 20%) 1fr 7.5rem;
+  --numbers: 8.5rem;
+  --cols: minmax(10rem, 20%) 1fr var(--numbers);
   --grid: var(--fd-rule);
 }
 .row, .ticks { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 1.4rem; }
-.ticks { height: 1.75rem; font: .75rem var(--fd-mono); color: #626262; }
+.ticks {
+  height: 2.75rem;
+  font: 600 .6875rem var(--fd-mono);
+  color: #606060;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.ticks .values { font: inherit; white-space: nowrap; }
+.scale { font-weight: 400; }
 .scale, .plot { position: relative; }
 .scale span { position: absolute; transform: translate(-50%, -50%); }
 .scale span:first-child { transform: translateY(-50%); }
 .scale span:last-child { transform: translate(-100%, -50%); }
 .row { border-top: 1px solid var(--fd-rule); }
-.label { font-size: .9375rem; font-weight: 600; }
+.row:last-child { border-bottom: 1px solid var(--fd-rule); }
+.label { font-size: .9375rem; font-weight: 600; overflow-wrap: anywhere; }
 .values {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   text-align: right;
   font: .9375rem var(--fd-mono);
   color: #606060;
@@ -40,19 +50,22 @@ strong { color: var(--score-ink); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @container (max-width: 640px) {
-  .ticks { display: block; height: auto; padding: .75rem 0 1rem; font-size: .6875rem; }
-  .ticks > span { display: none; }
-  .row { grid-template-columns: 1fr auto; padding: .55rem 0; gap: .25rem; }
+  .ticks, .row { grid-template-columns: 1fr var(--numbers); gap: .25rem; }
+  .ticks { height: 2.25rem; }
+  .scale { display: none; }
+  .row { padding: .55rem 0; }
   .plot { grid-column: 1/-1; grid-row: 2; height: 1.5rem; }
   .bar { height: 50%; }
   .marker { height: 85%; }
-  .label, .values { font-size: .875rem; }
+  .label, .row .values { font-size: .875rem; }
 }
 
 :host(.compact) {
-  .ticks { display: none; }
+  --numbers: 6.5rem;
+  .ticks { height: 1.75rem; font-size: .625rem; letter-spacing: 0; }
+  .ticks > span { visibility: hidden; }
   .row { padding: .35rem 0; gap: .15rem; }
-  .label, .values { font-size: .75rem; }
+  .label, .row .values { font-size: .75rem; }
   .values { gap: .5rem; }
   .plot { height: 1rem; }
   .marker { width: 2px; }
