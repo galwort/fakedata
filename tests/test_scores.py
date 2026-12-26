@@ -87,7 +87,9 @@ class ScoreChecks(unittest.TestCase):
         topic.get.return_value.exists = True
         topic.get.return_value.to_dict.return_value = {'runs': 2}
         values = {**self.values, '1980': 0, '2020': 1}
-        self.scores.update_firestore('sportsrivalries', values, 'gpt-4o')
+        with patch.object(self.scores.activity, 'record') as record:
+            self.scores.update_firestore('sportsrivalries', values, 'gpt-4o')
+        record.assert_called_once_with('things', 'scored', 'sportsrivalries', 'run_3')
 
         topics.document.assert_called_once_with('sportsrivalries')
         topic.set.assert_not_called()
@@ -100,3 +102,18 @@ class ScoreChecks(unittest.TestCase):
             'insert_time': timestamp, **values,
         })
         topic.update.assert_called_once_with({'runs': 3, 'modified_time': timestamp})
+
+    def test_failed_score_counter_is_reported_without_claiming_success(self):
+        topics, relevance = Mock(), Mock()
+        self.scores.db.collection.side_effect = {'topics': topics, 'relevance': relevance}.__getitem__
+        topics.where.return_value.stream.return_value = [SimpleNamespace(id='coffee')]
+        topic = topics.document.return_value
+        topic.get.return_value.to_dict.return_value = {'runs': 1}
+        failure = PermissionError('private firestore details')
+        topic.update.side_effect = failure
+        with patch.object(self.scores, 'gen_relevance_scores', return_value=self.values), \
+                patch.object(self.scores.activity, 'record') as record, \
+                patch('builtins.print'), self.assertRaises(PermissionError):
+            self.scores.process_topics('gpt-4o')
+        relevance.document.return_value.set.assert_called_once()
+        record.assert_called_once_with('things', 'error', 'coffee', 'score_update_failed', error=failure)

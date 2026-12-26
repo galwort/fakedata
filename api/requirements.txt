@@ -4,6 +4,7 @@ azure-core==1.30.2
 azure-functions==1.19.0
 azure-identity==1.16.0
 azure-keyvault-secrets==4.8.0
+azure-storage-blob==12.25.1
 CacheControl==0.14.0
 cachetools==5.3.3
 certifi==2024.6.2

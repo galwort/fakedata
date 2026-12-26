@@ -10,6 +10,11 @@ import unicodedata
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+if __package__:
+    from . import activity
+else:
+    import activity
+
 
 CITIES = Path(__file__).with_name('discovery-cities.tsv')
 CONTINENTS = dict(AF='Africa', AS='Asia', EU='Europe', NA='North America',
@@ -124,7 +129,8 @@ def _lookup(kind, titles):
                 result[row['title']].append({**row, 'qid': uid.group(1)})
     except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
         logging.warning('Skipping %s discovery: Wikidata unavailable (%s)', kind, type(error).__name__)
-        return {}
+        activity.record(kind, 'error', reason='wikidata_unavailable', error=error)
+        return None
     # Reject conflicting birth years, multiple countries or alternative coordinates.
     return {title: matches[0] for title, matches in result.items() if len(matches) == 1}
 
@@ -163,29 +169,56 @@ def _city(row, cities):
 def _candidates(kind, titles, known):
     ids = {str(value) for item in known for value in (item['id'], item.get('qid')) if value}
     names = {_key(item['name']) for item in known}
-    if not isinstance(titles, list) or len(titles) > SHORTLIST:
+    if not isinstance(titles, list):
+        activity.record(kind, 'error', reason='invalid_proposals')
         return {}
-    titles = list(dict.fromkeys(t for t in titles if _plain(t, 100) and _key(t) not in names))
-    if not titles:
+    oversized = len(titles) > SHORTLIST
+    if oversized:
+        activity.record(kind, 'error', reason='oversized_proposals')
+    pending = []
+    for title in titles:
+        valid = _plain(title, 100)
+        activity.record(kind, 'proposed', title if valid else '')
+        if not valid:
+            activity.record(kind, 'rejected', reason='invalid_title')
+        elif oversized:
+            activity.record(kind, 'skipped', title, 'proposal_limit')
+        elif title in pending or _key(title) in names:
+            reason = 'duplicate_proposal' if title in pending else 'already_cataloged'
+            activity.record(kind, 'rejected', title, reason)
+        else:
+            pending.append(title)
+    if not pending:
         return {}
-    resolved = _lookup(kind, titles)
+    resolved = _lookup(kind, pending)
+    if resolved is None:
+        for title in pending:
+            activity.record(kind, 'skipped', title, 'wikidata_unavailable')
+        return {}
     cities = _cities() if kind == 'places' and resolved else None
     candidates = {}
-    for title in titles:
+    for title in pending:
         row = resolved.get(title)
-        if not row or row['qid'] in ids:
+        if not row:
+            activity.record(kind, 'rejected', title, 'unverified_identity')
+            continue
+        if row['qid'] in ids:
+            activity.record(kind, 'rejected', title, 'duplicate')
             continue
         if kind == 'people':
             if not re.fullmatch(r'-?[1-9][0-9]{0,3}', row.get('birth', '')):
+                activity.record(kind, 'rejected', title, 'missing_birth_year')
                 continue
             display = title.split(' (')[0]
             item = dict(id=row['qid'], name=display, source='https://www.wikidata.org/wiki/' + row['qid'])
         else:
             item = _city(row, cities)
-        if not item or item['id'] in ids:
+        if not item:
+            activity.record(kind, 'rejected', title, 'unverified_location')
             continue
         aliases = {_key(t) for t in [item['name'], title, row.get('name', '')] if t}
-        if aliases & names:
+        if item['id'] in ids or aliases & names:
+            activity.record(kind, 'rejected', title, 'duplicate')
             continue
         item['qid'] = row['qid']
         candidates[title] = (item, row)
@@ -194,26 +227,26 @@ def _candidates(kind, titles, known):
     return candidates
 
 
-def _ready(kind, review, row):
+def _rejection(kind, review, row):
     if review.get('decision') != 'ready' or not _plain(review.get('hint'), 160):
-        return False
+        return 'insufficient_knowledge'
     if kind == 'people':
         if type(review.get('birthYear')) is not int or review['birthYear'] != int(row['birth']):
-            return False
+            return 'identity_mismatch'
     elif review.get('countryCode') != row['code']:
-        return False
+        return 'identity_mismatch'
     seen = {_key(row['title']), _key(review['hint'])}
     for field in ('facts', 'features'):
         values = review.get(field)
         if not isinstance(values, list) or not 2 <= len(values) <= 3:
-            return False
+            return 'insufficient_' + field
         for value in values:
             if (not _plain(value, 160) or len(value.split()) < 2 or _key(value) in seen
                     or re.search(r"\b(unknown|unsure|uncertain|insufficient|cannot identify|not sure)\b",
                                  value, re.IGNORECASE)):
-                return False
+                return 'insufficient_' + field
             seen.add(_key(value))
-    return True
+    return None
 
 
 def discover(kind, headlines, known, ask):
@@ -224,24 +257,41 @@ def discover(kind, headlines, known, ask):
         'headlines': headlines[:5000],
         'existing': [entry['name'] for entry in known],
     }, PROPOSALS)
-    if not isinstance(suggestions, dict):
-        return
-    candidates = _candidates(kind, suggestions.get('titles'), known)
+    titles = suggestions.get('titles') if isinstance(suggestions, dict) else None
+    candidates = _candidates(kind, titles, known)
     if not candidates:
         return
     # No headlines, proposed explanations, external descriptions, or answer keys.
-    response = ask(_review_instructions(kind), {'titles': list(candidates)}, _review_schema(kind))
+    try:
+        response = ask(_review_instructions(kind), {'titles': list(candidates)}, _review_schema(kind))
+    except Exception:
+        for title in candidates:
+            activity.record(kind, 'skipped', title, 'review_failed')
+        raise
     reviews = response.get('reviews') if isinstance(response, dict) else None
-    if not isinstance(reviews, list) or len(reviews) != len(candidates):
-        return
+    if not isinstance(reviews, list):
+        reviews = []
     by_title = {r['title']: r for r in reviews if isinstance(r, dict) and isinstance(r.get('title'), str)}
-    if by_title.keys() != candidates.keys():
+    if len(reviews) != len(candidates) or by_title.keys() != candidates.keys():
+        activity.record(kind, 'error', reason='invalid_review')
+        for title in candidates:
+            activity.record(kind, 'skipped', title, 'invalid_review')
         return
     accepted = 0
     for title, (item, row) in candidates.items():
+        if accepted == LIMIT:
+            activity.record(kind, 'skipped', title, 'candidate_limit')
+            continue
         review = by_title[title]
-        if _ready(kind, review, row):
-            yield {**item, **{k: review[k] for k in ('hint', 'facts', 'features')}}
-            accepted += 1
-            if accepted == LIMIT:
-                return
+        if review.get('decision') not in ('ready', 'skip'):
+            activity.record(kind, 'error', title, 'invalid_review')
+            continue
+        reason = _rejection(kind, review, row)
+        if reason:
+            activity.record(kind, 'rejected', title, reason)
+            continue
+        # Keep the proposed title for matching log entries when the public label differs.
+        if item['name'] != title:
+            item['title'] = title
+        yield {**item, **{k: review[k] for k in ('hint', 'facts', 'features')}}
+        accepted += 1

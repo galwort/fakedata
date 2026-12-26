@@ -10,8 +10,13 @@ from concurrent.futures import ThreadPoolExecutor
 from json import loads, dumps
 from openai import OpenAI
 from requests import get, RequestException
-from .dedupe import candidate_slug, indexed_embeddings, review_topics, surface
+from .dedupe import candidate_slug, indexed_embeddings, normalized_slug, review_topics, surface
 import firebase_admin
+
+if __package__ == "topics":
+    import activity
+else:
+    from api import activity
 
 vault_url = "https://kv-galwort.vault.azure.net/"
 credential = DefaultAzureCredential()
@@ -69,30 +74,38 @@ def grow_archives():
         headlines = news_for_run()
     except (AzureError, RequestException, ValueError) as error:
         logging.warning("Archive discovery using catalog only (%s)", type(error).__name__)
+        for kind in ("people", "places"):
+            activity.record(kind, "warning", reason="news_unavailable", error=error)
         headlines = ""
     return daily(headlines, db, send)
 
 
-def normalize_generated_topics(generated_topics, limit):
+def normalize_generated_topics(generated_topics, limit, source=""):
     normalized_topics = []
     seen = set()
 
     if not isinstance(generated_topics, list):
-        generated_topics = []
+        activity.record("things", "error", reason="invalid_proposals", source=source)
+        return []
 
     for item in generated_topics:
-        if not isinstance(item, dict):
-            continue
-
-        topic = item.get("topic") or item.get("name") or item.get("label")
+        topic = None
+        if isinstance(item, dict):
+            topic = item.get("topic") or item.get("name") or item.get("label")
         normalized_topic = candidate_slug(topic)
-        if not normalized_topic or normalized_topic in seen:
-            continue
-
-        seen.add(normalized_topic)
-        normalized_topics.append(normalized_topic)
-        if len(normalized_topics) == limit:
-            break
+        # Keep the normalized identifier for a retired proposal without restoring it.
+        label = normalized_topic or normalized_slug(topic)
+        activity.record("things", "proposed", label, source=source)
+        if not normalized_topic:
+            reason = "retired" if label else "invalid_label"
+            activity.record("things", "rejected", label, reason, source=source)
+        elif normalized_topic in seen:
+            activity.record("things", "rejected", label, "duplicate_proposal", source=source)
+        elif limit > 0 and len(normalized_topics) == limit:
+            activity.record("things", "skipped", label, "proposal_limit", source=source)
+        else:
+            seen.add(normalized_topic)
+            normalized_topics.append(normalized_topic)
 
     return normalized_topics
 
@@ -123,7 +136,7 @@ def gen_topics_from_topics(model, topics, num_topics=3):
     )
 
     json_response = loads(response.choices[0].message.content)
-    return normalize_generated_topics(json_response.get("new_topics", []), num_candidates)
+    return normalize_generated_topics(json_response.get("new_topics"), num_candidates, "catalog")
 
 
 # The packaged worker is isolated for each refresh. Both branches share its feed.
@@ -160,9 +173,11 @@ def gen_topics_from_news(model, num_topics=3):
         headlines = news_for_run()
     except (AzureError, RequestException, ValueError) as error:
         logging.warning("News source unavailable (%s), using catalog only", type(error).__name__)
+        activity.record("things", "warning", reason="news_unavailable", source="news", error=error)
         return []
     if not headlines:
         logging.warning("No usable headlines, using catalog only")
+        activity.record("things", "warning", reason="no_headlines", source="news")
         return []
 
     num_candidates = max(num_topics * 4, 12)
@@ -190,7 +205,7 @@ def gen_topics_from_news(model, num_topics=3):
     )
 
     json_response = loads(response.choices[0].message.content)
-    return normalize_generated_topics(json_response.get("new_topics", []), num_candidates)
+    return normalize_generated_topics(json_response.get("new_topics"), num_candidates, "news")
 
 
 def update_firestore(topic):
@@ -198,15 +213,21 @@ def update_firestore(topic):
     if not topic:
         return False
 
-    topic_ref = db.collection("topics").document(topic)
-    if topic_ref.get().exists:
-        return False
+    try:
+        topic_ref = db.collection("topics").document(topic)
+        if topic_ref.get().exists:
+            activity.record("things", "skipped", topic, "already_exists")
+            return False
+    except Exception as error:
+        activity.record("things", "error", topic, "lookup_failed", error=error)
+        raise
 
     # A failed drawing never publishes a subject with a placeholder icon.
     try:
         icon = draw_topic(topic)
     except Exception as error:
         logging.warning("Skipping topic without a Terra icon (%s)", type(error).__name__)
+        activity.record("things", "error", topic, "icon_failed", error=error)
         return False
     current_time = datetime.now(timezone.utc)
     topic_data = {
@@ -221,7 +242,12 @@ def update_firestore(topic):
     try:
         topic_ref.create(topic_data)
     except AlreadyExists:
+        activity.record("things", "skipped", topic, "already_exists")
         return False
+    except Exception as error:
+        activity.record("things", "error", topic, "publish_failed", error=error)
+        raise
+    activity.record("things", "published", topic)
     logging.info("Published topic %s with generated icon", topic)
     return True
 
@@ -289,7 +315,13 @@ def judge_topic_neighbors(model, batch):
 def main():
     model = "gpt-4o"
     known = tuple(doc.id for doc in db.collection("topics").stream())
-    candidates = (gen_topics_from_topics(model, known), gen_topics_from_news(model))
+    catalog = gen_topics_from_topics(model, known)
+    try:
+        candidates = (catalog, gen_topics_from_news(model))
+    except Exception:
+        for topic in catalog:
+            activity.record("things", "skipped", topic, "news_generation_failed", source="catalog")
+        raise
     accepted = review_topics(candidates, known, embed_texts,
                              lambda batch: judge_topic_neighbors(model, batch))
     # The Functions host has a ten-minute execution limit.

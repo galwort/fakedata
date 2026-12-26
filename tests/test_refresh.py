@@ -16,6 +16,10 @@ class PackagedRefreshTests(TestCase):
         # Use a separate script and package tree, as in the Azure ZIP.
         script = self.root / "refresh.py"
         script.write_bytes(Path(refresh.__file__).read_bytes())
+        (self.root / "activity.py").write_bytes(Path(refresh.__file__).with_name("activity.py").read_bytes())
+        no_storage = patch.dict(os.environ, {"AzureWebJobsStorage": ""})
+        no_storage.start()
+        self.addCleanup(no_storage.stop)
         spec = importlib.util.spec_from_file_location("packaged", script)
         self.job = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.job)
@@ -39,9 +43,10 @@ class PackagedRefreshTests(TestCase):
         host = self.root / "host"
         host.mkdir()
         (host / "client.py").write_text("raise AttributeError('host library')")
-        with patch.dict(os.environ, {"PYTHONPATH": str(host)}):
-            self.job.run("daily")
+        with patch.dict(os.environ, {"PYTHONPATH": str(host)}), self.assertLogs(level="INFO") as logs:
+            self.job.run("daily", past_due=True)
         self.assertEqual(self.calls.read_text().splitlines(), ["topics:packaged", "scores:packaged"])
+        self.assertIn(" empty ", "".join(logs.output))
 
     def test_readiness_and_manual_stages(self):
         self.job.run("ready")
@@ -60,4 +65,5 @@ class PackagedRefreshTests(TestCase):
                 self.assertRaisesRegex(self.job.RefreshFailed, "^ValueError$"):
             self.job.run("daily")
         self.assertNotIn("private detail", "".join(logs.output))
+        self.assertIn(" failed ", "".join(logs.output))
         self.assertEqual(self.calls.read_text(), "scores:packaged\n")

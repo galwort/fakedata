@@ -34,9 +34,11 @@ class ReleaseChecks(TestCase):
                                  json.dumps({"bindings": [{"schedule": "0 0 2 * * *"}]}))
                 package.writestr(f"{name}/__init__.py", "")
             package.writestr("refresh.py", "")
+            package.writestr("activity.py", "")
             package.writestr("revision.txt", "revision\n")
             package.writestr("host.json", "{}")
             package.writestr(".python_packages/lib/site-packages/openai/__init__.py", "")
+            package.writestr(".python_packages/lib/site-packages/azure/storage/blob/__init__.py", "")
         release.inspect_package(data.getvalue(), "revision")
         with self.assertRaises(RuntimeError):
             release.inspect_package(data.getvalue(), "other")

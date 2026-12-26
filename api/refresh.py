@@ -35,7 +35,7 @@ def failure_kind(error):
     return type(error).__name__
 
 
-def execute(stage):
+def execute(stage, past_due=False):
     if stage == "generate":
         from topics.topics import main
         main()
@@ -44,31 +44,47 @@ def execute(stage):
         if stage == "score":
             main()
     elif stage == "daily":
+        if __package__:
+            from . import activity
+        else:
+            import activity
+
         def publish_additions():
             from topics.topics import grow_archives
             return grow_archives()
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            additions = pool.submit(publish_additions)
+
+        def step(section, name, work):
+            activity.record(section, "started", reason=name)
             try:
-                logging.info("Daily refresh starting generation")
-                execute("generate")
+                work()
+            except Exception as error:
+                activity.record(section, "failed", reason=name, error=error)
+                raise
+            activity.record(section, "completed", reason=name)
+
+        # Begin before importing provider clients. Each thread records its own
+        # failure even if a second exception prevents us reading its future.
+        with activity.capture(past_due), ThreadPoolExecutor(max_workers=1) as pool:
+            additions = pool.submit(step, "refresh", "discovery", publish_additions)
+            try:
+                step("things", "generation", lambda: execute("generate"))
             finally:
                 # An earlier run may have left things waiting for scores.
-                logging.info("Daily refresh starting scoring")
-                execute("score")
+                step("things", "scoring", lambda: execute("score"))
             additions.result()
         logging.info("Daily refresh completed")
     else:
         raise ValueError("Unknown refresh stage")
 
 
-def run(stage):
+def run(stage, past_due=False):
     if not PACKAGES.is_dir():
         # Local development uses the active virtual environment.
-        return execute(stage)
+        return execute(stage, past_due)
 
     result = subprocess.run(
-        [sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve()), stage],
+        [sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve()), stage,
+         *(["--past-due"] if past_due else [])],
         capture_output=True, text=True, errors="replace", timeout=570,
     )
     if result.stderr:
@@ -88,7 +104,7 @@ if __name__ == "__main__":
     status = sys.stdout
     sys.stdout = sys.stderr
     try:
-        execute(sys.argv[1])
+        execute(sys.argv[1], "--past-due" in sys.argv[2:])
     except Exception as error:
         # Keep provider responses, request headers and credentials out of logs.
         traceback.print_tb(error.__traceback__)

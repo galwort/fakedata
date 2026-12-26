@@ -2,7 +2,7 @@
 from io import BytesIO
 import json
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from urllib.parse import parse_qs, urlsplit
 
 from api import discovery
@@ -58,6 +58,50 @@ class DiscoveryTest(unittest.TestCase):
         for term in ['wdt:P31 wd:Q5', 'wdt:P106', 'wdt:P18', 'FILTER NOT EXISTS', 'wikibase:sitelinks']:
             self.assertIn(term, self.query())
 
+    @patch.object(discovery.activity, 'record')
+    def test_logs_title_only_before_screening_with_reasons_for_rejection(self, record):
+        self.http.return_value = reply(ORWELL)
+        reviews = [dict(PERSON, features=[])]
+        titles = ['Known', 'George Orwell', 'George Orwell', 'Unknown', 'unsafe\ntext']
+        self.assertEqual(self.run_candidates('people', titles, reviews, [{'name': 'Known', 'id': '1'}],
+                                             'Private news text'), [])
+        self.assertEqual(record.call_args_list, [
+            call('people', 'proposed', 'Known'),
+            call('people', 'rejected', 'Known', 'already_cataloged'),
+            call('people', 'proposed', 'George Orwell'),
+            call('people', 'proposed', 'George Orwell'),
+            call('people', 'rejected', 'George Orwell', 'duplicate_proposal'),
+            call('people', 'proposed', 'Unknown'),
+            call('people', 'proposed', ''),
+            call('people', 'rejected', reason='invalid_title'),
+            call('people', 'rejected', 'Unknown', 'unverified_identity'),
+            call('people', 'rejected', 'George Orwell', 'insufficient_features'),
+        ])
+
+    @patch.object(discovery.activity, 'record')
+    def test_logging_distinguishes_empty_invalid_and_unavailable(self, record):
+        self.assertEqual(self.run_candidates('places', [], []), [])
+        record.assert_not_called()
+        self.http.return_value = reply(MALAGA)
+        self.assertEqual(self.run_candidates('places', ['Málaga'], []), [])
+        record.assert_any_call('places', 'error', reason='invalid_review')
+        record.assert_any_call('places', 'skipped', 'Málaga', 'invalid_review')
+        record.reset_mock()
+        self.http.side_effect = TimeoutError()
+        self.assertEqual(self.run_candidates('places', ['Málaga'], []), [])
+        record.assert_any_call('places', 'error', reason='wikidata_unavailable', error=self.http.side_effect)
+        record.assert_called_with('places', 'skipped', 'Málaga', 'wikidata_unavailable')
+
+    @patch.object(discovery.activity, 'record')
+    def test_oversized_shortlist_is_logged_and_still_rejected_in_full(self, record):
+        titles = ['City ' + str(i) for i in range(discovery.SHORTLIST + 1)]
+        self.assertEqual(self.run_candidates('places', titles, []), [])
+        self.http.assert_not_called()
+        record.assert_any_call('places', 'error', reason='oversized_proposals')
+        for title in titles:
+            record.assert_any_call('places', 'proposed', title)
+            record.assert_any_call('places', 'skipped', title, 'proposal_limit')
+
     def test_geo_lookup_checks_location_and_uses_the_settlement_id(self):
         self.http.return_value = reply(MALAGA)
         self.assertEqual(self.run_candidates('places', ['Málaga'], [CITY]), [
@@ -106,7 +150,8 @@ class DiscoveryTest(unittest.TestCase):
         self.http.return_value = reply(MALAGA)
         self.assertEqual(self.run_candidates('places', ['Málaga'], [dict(CITY, countryCode='IT')]), [])
 
-    def test_order_and_limit_apply_after_checks(self):
+    @patch.object(discovery.activity, 'record')
+    def test_order_and_limit_apply_after_checks(self, record):
         self.http.return_value = reply(
             ORWELL, result('Dolly Parton', 'Q180453', birth='1946'),
             result('Beyoncé', 'Q36153', birth='1981'), result('Ada Lovelace', 'Q7259', birth='1815'))
@@ -124,6 +169,8 @@ class DiscoveryTest(unittest.TestCase):
         ]
         chosen = self.run_candidates('people', ['George Orwell', 'Ada Lovelace', 'Beyoncé', 'Dolly Parton'], reviews)
         self.assertEqual([item['name'] for item in chosen], ['Ada Lovelace', 'Beyoncé'])
+        record.assert_any_call('people', 'rejected', 'George Orwell', 'insufficient_knowledge')
+        record.assert_any_call('people', 'skipped', 'Dolly Parton', 'candidate_limit')
 
     def test_discovery_fails_closed_on_incomplete_or_failed_lookups(self):
         for response in [BytesIO(b'<html>unavailable</html>'), reply(),

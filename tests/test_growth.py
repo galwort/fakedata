@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from api import growth
 
@@ -99,6 +99,33 @@ class GrowthTest(unittest.TestCase):
     def test_create_one_complete_place(self):
         self.check_publish('places', CITY)
 
+    @patch.object(growth.activity, 'record')
+    def test_logs_accepted_title_and_unused_alternate_without_publishing_internal_details(self, record):
+        self.discover.return_value = [dict(CITY, title='Málaga, Spain'), dict(CITY, name='Other city')]
+        self.send.return_value = card('places')
+        self.assertTrue(self.grow('places'))
+        self.assertEqual(record.call_args_list, [
+            call('places', 'published', 'Málaga, Spain'),
+            call('places', 'skipped', 'Other city', 'daily_limit'),
+        ])
+        self.assertNotIn('title', self.ref.create.call_args.args[0])
+        self.assertEqual(self.send.call_count, 3)
+
+    @patch.object(growth.activity, 'record')
+    def test_logs_model_decline_separately_from_bad_scorecard_or_icon_failure(self, record):
+        self.send.return_value = DECLINE
+        self.assertFalse(self.grow())
+        record.assert_called_once_with('people', 'rejected', 'George Orwell', 'insufficient_knowledge')
+        self.send.return_value = {}
+        self.assertFalse(self.grow())
+        record.assert_called_with('people', 'error', 'George Orwell', 'invalid_scorecard')
+        self.send.return_value = card('people')
+        self.render.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            self.grow()
+        record.assert_called_with('people', 'error', 'George Orwell', 'icon_failed', error=self.render.side_effect)
+        self.ref.create.assert_not_called()
+
     def test_decline_before_drawing_or_publication(self):
         self.send.return_value = DECLINE
         self.assertFalse(self.grow())
@@ -183,15 +210,34 @@ class GrowthTest(unittest.TestCase):
         self.assertFalse(self.grow())
         self.ref.create.assert_called_once()
 
-    def test_failure_in_one_section_does_not_skip_the_other(self):
+    @patch.object(growth.activity, 'record')
+    def test_publish_failure_skips_alternate_and_never_reports_publication(self, record):
+        self.discover.return_value = [PERSON, dict(PERSON, name='Other author', id='Q2')]
+        self.ref.create.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            self.grow()
+        self.assertEqual(record.call_args_list, [
+            call('people', 'error', 'George Orwell', 'publish_failed', error=self.ref.create.side_effect),
+            call('people', 'skipped', 'Other author', 'section_failed'),
+        ])
+        self.ref.create.assert_called_once()
+
+    @patch.object(growth.activity, 'record')
+    def test_failure_in_one_section_does_not_skip_the_other(self, record):
+        error = TimeoutError()
+
         def run(kind, *args):
             if kind == 'people':
-                raise TimeoutError()
+                raise error
             return True
 
         with patch.object(growth, 'grow', side_effect=run) as grow, self.assertRaises(TimeoutError):
             growth.daily('', self.db, self.send)
         self.assertCountEqual([c.args[0] for c in grow.call_args_list], ['people', 'places'])
+        self.assertCountEqual(record.call_args_list, [
+            call('people', 'started'), call('places', 'started'),
+            call('people', 'failed', reason='growth', error=error), call('places', 'completed'),
+        ])
 
 
 UI = Path(__file__).resolve().parents[1] / 'ui/src'

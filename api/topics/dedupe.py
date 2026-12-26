@@ -3,6 +3,11 @@ import math
 import re
 from difflib import SequenceMatcher
 
+if __package__ == "topics":  # Isolated Azure worker
+    import activity
+else:
+    from api import activity
+
 
 NEIGHBORS = 5
 JUDGE_BATCH = 8
@@ -50,11 +55,15 @@ RETIRED_SLUGS = frozenset({
 })
 
 
-def candidate_slug(value):
+def normalized_slug(value):
     """Normalize only generated labels. Never rewrite an existing catalog ID."""
     if not isinstance(value, str):
         return ""
-    slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+
+
+def candidate_slug(value):
+    slug = normalized_slug(value)
     return "" if slug in RETIRED_SLUGS else LABEL_ALIASES.get(slug, slug)
 
 
@@ -112,16 +121,42 @@ def shortlist(topic, refs, unit):
 def review_topics(pools, existing, embed, judge, limit=3):
     """Review both sources in order; exact catalog hits never reach the judge."""
     base = list(dict.fromkeys(existing))
-    seen = {surface(slug) for slug in base}
+    catalog = {surface(slug) for slug in base}
+    seen = set()
+    sources = {0: "catalog", 1: "news"}
     candidates = []
     for source, pool in enumerate(pools):
         for topic in pool:
-            if topic and surface(topic) not in seen:
-                seen.add(surface(topic))
-                candidates.append((source, topic))
+            if not topic:
+                continue
+            label = surface(topic)
+            if label in catalog or label in seen:
+                reason = "already_cataloged" if label in catalog else "duplicate_proposal"
+                activity.record("things", "rejected", topic, reason, source=sources.get(source, ""))
+                continue
+            seen.add(label)
+            candidates.append((source, topic))
     accepted = [[] for _ in pools]
     if not candidates:
         return accepted
+    try:
+        verdicts = _review_candidates(base, candidates, embed, judge)
+    except Exception:
+        # A malformed batch invalidates the entire review, including earlier batches.
+        for source, topic in candidates:
+            activity.record("things", "skipped", topic, "review_failed", source=sources.get(source, ""))
+        raise
+    for idx, (source, topic) in enumerate(candidates):
+        if verdicts[idx] != "distinct":
+            activity.record("things", "rejected", topic, verdicts[idx], source=sources.get(source, ""))
+        elif len(accepted[source]) >= limit:
+            activity.record("things", "skipped", topic, "source_limit", source=sources.get(source, ""))
+        else:
+            accepted[source].append(topic)
+    return accepted
+
+
+def _review_candidates(base, candidates, embed, judge):
     all_topics = base + [slug for _, slug in candidates]
     norms = valid_vectors(all_topics, embed([surface(x) for x in all_topics]))
     refs = list(base)
@@ -150,7 +185,4 @@ def review_topics(pools, existing, embed, judge, limit=3):
             elif result not in ("distinct", "unsuitable", "uncertain") or match is not None:
                 raise ValueError("Invalid topic review decision")
             verdicts[idx] = result
-    for idx, (source, topic) in enumerate(candidates):
-        if verdicts[idx] == "distinct" and len(accepted[source]) < limit:
-            accepted[source].append(topic)
-    return accepted
+    return verdicts

@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 spec = importlib.util.spec_from_file_location('topic_dedupe', Path(__file__).resolve().parents[1] / 'api/topics/dedupe.py')
 dedupe = importlib.util.module_from_spec(spec)
@@ -98,6 +98,21 @@ class AdmissionChecks(unittest.TestCase):
         self.assertEqual(review_topics((['ai', ''], ['ai']), ['ai'],
                                        self.fail, self.fail), [[], []])
 
+    def test_model_rejection_and_limit_are_distinct(self):
+        def judge(batch):
+            return [dict(index=0, verdict='duplicate', match='tea'),
+                    dict(index=1, verdict='distinct', match=None),
+                    dict(index=2, verdict='distinct', match=None)]
+
+        with patch.object(dedupe.activity, 'record') as record:
+            result = review_topics(([], ['teas', 'coffee', 'water']), ['tea'],
+                                   self.embed, judge, limit=1)
+        self.assertEqual(result, [[], ['coffee']])
+        self.assertEqual(record.call_args_list, [
+            call('things', 'rejected', 'teas', 'duplicate', source='news'),
+            call('things', 'skipped', 'water', 'source_limit', source='news'),
+        ])
+
     def test_legacy_word_boundaries_do_not_create_a_second_history(self):
         self.assertEqual(dedupe.candidate_slug('sportsrivalries'), 'sports-rivalries')
         self.assertEqual(dedupe.surface('sportsrivalries'), 'sports rivalries')
@@ -185,8 +200,11 @@ class AdmissionChecks(unittest.TestCase):
                     for row in batch]
 
         first = ['subject-' + str(i) for i in range(dedupe.JUDGE_BATCH)]
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ValueError), patch.object(dedupe.activity, 'record') as record:
             review_topics((first, ['coffee']), [], self.embed, judge)
+        self.assertEqual(record.call_args_list, [
+            call('things', 'skipped', topic, 'review_failed', source='catalog') for topic in first
+        ] + [call('things', 'skipped', 'coffee', 'review_failed', source='news')])
 
 
 class PublicationChecks(unittest.TestCase):
@@ -251,17 +269,21 @@ class PublicationChecks(unittest.TestCase):
 
     def test_concurrent_creation_never_overwrites_history(self):
         self.ref.create.side_effect = self.app.AlreadyExists('inserted during icon lookup')
-        self.assertFalse(self.app.update_firestore('Coffee'))
+        with patch.object(self.app.activity, 'record') as record:
+            self.assertFalse(self.app.update_firestore('Coffee'))
+        record.assert_called_once_with('things', 'skipped', 'coffee', 'already_exists')
         self.ref.create.assert_called_once()
         self.ref.update.assert_not_called()
         self.ref.set.assert_not_called()
 
     def test_missing_icon_prevents_creation(self):
         for error in (TimeoutError(), ConnectionError(), ValueError(), KeyError('icons')):
-            with self.subTest(error=type(error)), self.assertLogs(level='WARNING'):
+            with self.subTest(error=type(error)), self.assertLogs(level='WARNING'), \
+                 patch.object(self.app.activity, 'record') as record:
                 self.icon.side_effect = error
                 self.assertFalse(self.app.update_firestore('Coffee'))
                 self.ref.create.assert_not_called()
+                record.assert_called_once_with('things', 'error', 'coffee', 'icon_failed', error=error)
 
     def test_icons_do_not_bypass_failed_review(self):
         self.collection.stream.return_value = [SimpleNamespace(id='tea')]
@@ -275,9 +297,11 @@ class PublicationChecks(unittest.TestCase):
 
     def test_other_publication_errors_are_not_treated_as_duplicates(self):
         self.ref.create.side_effect = PermissionError('write unavailable')
-        with self.assertRaises(PermissionError):
+        with self.assertRaises(PermissionError), patch.object(self.app.activity, 'record') as record:
             self.app.update_firestore('Coffee')
         self.ref.create.assert_called_once()
+        record.assert_called_once_with('things', 'error', 'coffee', 'publish_failed',
+                                       error=self.ref.create.side_effect)
 
     def test_both_sources_share_one_catalog_and_only_distinct_items_reach_create(self):
         self.collection.stream.return_value = [SimpleNamespace(id='ai')]
@@ -297,20 +321,47 @@ class PublicationChecks(unittest.TestCase):
                     enumerate(['distinct', 'unsuitable', 'uncertain', 'distinct'])]
 
         with patch('builtins.print'), \
+             patch.object(self.app.activity, 'record') as record, \
              patch.object(self.app.client.chat.completions, 'create', side_effect=generate), \
              patch.object(self.app, 'get_news_topics', return_value='headlines'), \
              patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
              patch.object(self.app, 'judge_topic_neighbors', side_effect=judge):
             self.app.main()
+        proposed = [(c.args[2], c.kwargs['source']) for c in record.call_args_list
+                    if c.args[1] == 'proposed']
+        self.assertEqual(proposed, [
+            ('ai', 'catalog'), ('artificial-intelligence', 'catalog'),
+            ('coffee', 'catalog'), ('cooking', 'catalog'),
+            ('coffee', 'news'), ('quantum-mind-theories', 'news'),
+            ('baking', 'news'), ('bread', 'news'),
+        ])
+        self.assertCountEqual([c for c in record.call_args_list if c.args[1] != 'proposed'], [
+            call('things', 'rejected', 'ai', 'already_cataloged', source='catalog'),
+            call('things', 'rejected', 'artificial-intelligence', 'retired', source='catalog'),
+            call('things', 'rejected', 'cooking', 'unsuitable', source='catalog'),
+            call('things', 'rejected', 'coffee', 'duplicate_proposal', source='news'),
+            call('things', 'rejected', 'quantum-mind-theories', 'retired', source='news'),
+            call('things', 'rejected', 'baking', 'uncertain', source='news'),
+            call('things', 'published', 'coffee'), call('things', 'published', 'bread'),
+        ])
         self.collection.stream.assert_called_once()
         self.assertCountEqual([c.args[0] for c in self.collection.document.call_args_list],
                          ['coffee', 'bread'])
         self.assertEqual(self.ref.create.call_count, 2)
-        for call in self.ref.create.call_args_list:
-            self.assertEqual(call.args[0]['runs'], 0)
-            self.assertEqual(call.args[0]['icon_svg'], '<svg/>')
-            self.assertEqual(call.args[0]['icon_model'], 'gpt-6.1-terra')
+        for write in self.ref.create.call_args_list:
+            self.assertEqual(write.args[0]['runs'], 0)
+            self.assertEqual(write.args[0]['icon_svg'], '<svg/>')
+            self.assertEqual(write.args[0]['icon_model'], 'gpt-6.1-terra')
         self.ref.set.assert_not_called()
+
+    def test_news_generation_failure_accounts_for_catalog_proposals(self):
+        self.collection.stream.return_value = []
+        with patch.object(self.app, 'gen_topics_from_topics', return_value=['coffee']), \
+             patch.object(self.app, 'gen_topics_from_news', side_effect=TimeoutError()), \
+             patch.object(self.app.activity, 'record') as record, self.assertRaises(TimeoutError):
+            self.app.main()
+        record.assert_called_once_with('things', 'skipped', 'coffee', 'news_generation_failed', source='catalog')
+        self.collection.document.assert_not_called()
 
     def test_malformed_verdict_prevents_every_write(self):
         self.collection.stream.return_value = [SimpleNamespace(id='ai')]
@@ -330,11 +381,13 @@ class PublicationChecks(unittest.TestCase):
                  patch.object(self.app, 'gen_topics_from_topics',
                               return_value=['sports-rivalries', 'coffee']), \
                  patch.object(self.app, 'get_news_topics', side_effect=error), \
+                 patch.object(self.app.activity, 'record') as record, \
                  patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
                  patch.object(self.app, 'judge_topic_neighbors', return_value=[
                      dict(index=0, verdict='distinct', match=None)
                  ]) as judge, patch('builtins.print'), self.assertLogs(level='WARNING'):
                 self.app.main()
+                record.assert_any_call('things', 'warning', reason='news_unavailable', source='news', error=error)
                 self.assertEqual(judge.call_args.args[1][0]['topic'], 'coffee')
                 self.collection.document.assert_called_once_with('coffee')
                 self.ref.create.assert_called_once()

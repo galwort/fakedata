@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -26,6 +27,9 @@ class TimerChecks(unittest.TestCase):
         packages = patch.object(refresh, "PACKAGES", Mock(is_dir=lambda: False))
         packages.start()
         self.addCleanup(packages.stop)
+        storage = patch("api.activity._destination", return_value=Mock())
+        self.blob = storage.start().return_value
+        self.addCleanup(storage.stop)
 
         self.grow = Mock()
         self.generate = Mock()
@@ -37,12 +41,17 @@ class TimerChecks(unittest.TestCase):
         providers.start()
         self.addCleanup(providers.stop)
 
+    def report(self):
+        return json.loads(self.blob.upload_blob.call_args.args[0])
+
     def test_generation_precedes_scoring_even_when_past_due(self):
         self.score.side_effect = lambda: self.generate.assert_called_once_with()
         with self.assertLogs(level='WARNING'):
             self.timer.main(SimpleNamespace(past_due=True))
         self.score.assert_called_once_with()
         self.grow.assert_called_once_with()
+        self.assertTrue(self.report()['past_due'])
+        self.assertEqual(self.report()['state'], 'empty')
 
     def test_generation_error_still_drains_queue_and_fails_timer(self):
         self.generate.side_effect = RuntimeError('review failed')
@@ -56,3 +65,15 @@ class TimerChecks(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'scoring failed'):
             self.timer.main(SimpleNamespace(past_due=False))
         self.generate.assert_called_once_with()
+        self.assertEqual(self.report()['state'], 'failed')
+        failures = [event for event in self.report()['events'] if event['action'] == 'failed']
+        self.assertEqual([event['reason'] for event in failures], ['scoring'])
+
+    def test_concurrent_failures_are_recorded_even_when_another_error_escapes(self):
+        self.generate.side_effect = RuntimeError('generation error')
+        self.grow.side_effect = ValueError('discovery error')
+        self.score.side_effect = TimeoutError('scoring error')
+        with self.assertRaises(TimeoutError):
+            self.timer.main(SimpleNamespace(past_due=False))
+        failures = {e['reason']: e['error_type'] for e in self.report()['events'] if e['action'] == 'failed'}
+        self.assertEqual(failures, dict(generation='RuntimeError', discovery='ValueError', scoring='TimeoutError'))

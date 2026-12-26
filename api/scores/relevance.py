@@ -6,6 +6,11 @@ from json import loads
 from openai import OpenAI
 import firebase_admin
 
+if __package__ == "scores":
+    import activity
+else:
+    from api import activity
+
 vault_url = "https://kv-galwort.vault.azure.net/"
 credential = DefaultAzureCredential()
 secret_client = SecretClient(vault_url=vault_url, credential=credential)
@@ -80,6 +85,7 @@ def update_firestore(topic, relevance_scores, model):
 
     if not topic_doc.exists:
         # Admission and icon generation belong to topics, never the score worker.
+        activity.record("things", "warning", topic, "missing_score_target")
         return
     topic_data = topic_doc.to_dict()
     run = topic_data.get("runs", 0)
@@ -98,6 +104,7 @@ def update_firestore(topic, relevance_scores, model):
     relevance_ref.set(relevance_data)
 
     topic_ref.update({"runs": new_run, "modified_time": current_time})
+    activity.record("things", "scored", topic, f"run_{new_run}")
 
 
 def process_topics(model):
@@ -111,8 +118,14 @@ def process_topics(model):
 
         for topic in topics:
             print(f"Processing topic: {topic}")
-            relevance_scores = gen_relevance_scores(topic, model)
-            update_firestore(topic, relevance_scores, model)
+            reason = "score_generation_failed"
+            try:
+                relevance_scores = gen_relevance_scores(topic, model)
+                reason = "score_update_failed"
+                update_firestore(topic, relevance_scores, model)
+            except Exception as error:
+                activity.record("things", "error", topic, reason, error=error)
+                raise
             print(f"Completed processing topic: {topic}")
 
 

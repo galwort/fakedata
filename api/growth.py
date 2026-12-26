@@ -7,8 +7,9 @@ import logging
 from pathlib import Path
 
 if __package__:
-    from . import discovery, illustrations
+    from . import activity, discovery, illustrations
 else:  # Azure runs refresh.py directly from the function package.
+    import activity
     import discovery
     import illustrations
 
@@ -20,6 +21,10 @@ SEED = json.loads((ROOT / "subject_seed.json").read_text(encoding="utf-8"))
 
 class Declined(ValueError):
     """Insufficient evidence or a model that cannot identify the candidate."""
+
+    def __init__(self, message, reason="model_declined"):
+        super().__init__(message)
+        self.reason = reason
 
 
 def _unique(pairs):
@@ -116,38 +121,96 @@ def score(kind, identity, send):
         raise ValueError("Malformed reply")
     values = response.get("scores")
     if response.get("sufficient") is not True or not isinstance(values, dict):
-        raise Declined("Insufficient supporting work or local knowledge")
+        if response.get("sufficient") is False and values is None:
+            raise Declined("Insufficient supporting work or local knowledge", "insufficient_knowledge")
+        raise Declined("Malformed scorecard", "invalid_scorecard")
     if set(values) != set(keys) or any(type(v) is not int or not 1 <= v <= 100 for v in values.values()):
         raise ValueError("Malformed scorecard")
     if len(set(values.values())) < 2:
-        raise Declined("Undifferentiated estimates")
+        raise Declined("Undifferentiated estimates", "flat_scores")
     return [values[k] for k in keys]
 
 
 def complete(kind, candidate, send):
     """Separate discovery, model recall, three independent scores and a valid drawing."""
+    # A later score can fail while the icon is being drawn. Record failures
+    # in the worker that observed them even if another future raises first.
+    def checked(reason, task, *args):
+        try:
+            return task(*args)
+        except Declined:
+            raise
+        except Exception as error:
+            activity.record(kind, "error", _title(candidate), reason, error=error)
+            raise
+
     public = ("id", "name", "qid", "source")
     if kind == "places":
         public += ("country", "admin", "continent")
     doc = {k: candidate[k] for k in public}
     # Scoring receives no headlines, suggestions, or proposed answers.
     identity = {k: doc[k] for k in ("id", "name", "country", "admin") if k in doc}
-    first = score(kind, identity, send)
+    first = checked("scoring_failed", score, kind, identity, send)
     subject = dict(identity, kind=kind)
     subject.pop("admin", None)
     # Visual evidence was elicited from the icon model in a blind, separate request.
     subject["hint"] = candidate["hint"]
     subject["features"] = candidate["features"]
+
+    def draw():
+        vector = illustrations.render(subject, send)
+        if not isinstance(vector, str) or not vector or len(vector.encode()) > 64000:
+            raise ValueError("Invalid icon size")
+        return vector
+
     with ThreadPoolExecutor(max_workers=3) as pool:
-        drawing = pool.submit(illustrations.render, subject, send)
-        more = [pool.submit(score, kind, identity, send) for _ in range(2)]
+        drawing = pool.submit(checked, "icon_failed", draw)
+        more = [pool.submit(checked, "scoring_failed", score, kind, identity, send) for _ in range(2)]
         runs = first + more[0].result() + more[1].result()
         vector = drawing.result()
-    if not isinstance(vector, str) or not vector or len(vector.encode()) > 64000:
-        raise ValueError("Invalid icon size")
     return {**doc, "insert_time": datetime.now(timezone.utc),
             "icon_model": illustrations.MODEL, "icon_svg": vector,
             "scores": {SCORER: runs}, "version": 1}
+
+
+def _title(item):
+    return item.get("title", item.get("name", ""))
+
+
+def _publish(kind, item, known, collection, send):
+    """Return None to try another candidate. A create race ends this section."""
+    title = _title(item)
+    if item["id"] in known:
+        activity.record(kind, "rejected", title, "already_cataloged")
+        return None
+    try:
+        ref = collection.document(item["id"])
+        if ref.get().exists:
+            activity.record(kind, "skipped", title, "already_exists")
+            return None
+    except Exception as error:
+        activity.record(kind, "error", title, "lookup_failed", error=error)
+        raise
+    try:
+        doc = complete(kind, item, send)
+    except Declined as decline:
+        action = "error" if decline.reason == "invalid_scorecard" else "rejected"
+        activity.record(kind, action, title, decline.reason)
+        return None
+    # create, never set/upsert. Concurrent admission cannot replace an earlier score.
+    from google.api_core.exceptions import AlreadyExists
+    try:
+        ref.create(doc)
+    except AlreadyExists:
+        activity.record(kind, "skipped", title, "already_exists")
+        return False
+    except Exception as error:
+        activity.record(kind, "error", title, "publish_failed", error=error)
+        raise
+    else:
+        activity.record(kind, "published", title)
+        logging.info("Published %s/%s", kind, doc["id"])
+        return True
 
 
 def grow(kind, headlines, db, send):
@@ -163,31 +226,36 @@ def grow(kind, headlines, db, send):
     def discover_call(instructions, payload, schema):
         return ask(send, instructions, payload, schema)
 
-    for item in discovery.discover(kind, headlines, existing, discover_call):
-        if item["id"] in known:
-            continue
-        ref = collection.document(item["id"])
-        if ref.get().exists:
-            continue
+    # Discovery already reviews the shortlist in one request. Keep its two
+    # finalists so an early exit can account for the unscored alternate.
+    finalists = list(discovery.discover(kind, headlines, existing, discover_call))
+    for index, item in enumerate(finalists):
         try:
-            doc = complete(kind, item, send)
-        except Declined:
-            logging.info("Declined an insufficiently known %s candidate", kind)
-            continue
-        # create, never set/upsert. Concurrent admission cannot replace an earlier score.
-        from google.api_core.exceptions import AlreadyExists
-        try:
-            ref.create(doc)
-        except AlreadyExists:
-            return False
-        logging.info("Published %s/%s", kind, doc["id"])
-        return True
+            result = _publish(kind, item, known, collection, send)
+        except Exception:
+            for other in finalists[index + 1:]:
+                activity.record(kind, "skipped", _title(other), "section_failed")
+            raise
+        if result is not None:
+            for other in finalists[index + 1:]:
+                activity.record(kind, "skipped", _title(other), "daily_limit" if result else "publication_race")
+            return result
     logging.info("No qualifying additions for %s", kind)
     return False
 
 
 def daily(headlines, db, send):
+    def section(kind):
+        activity.record(kind, "started")
+        try:
+            published = grow(kind, headlines, db, send)
+        except Exception as error:
+            activity.record(kind, "failed", reason="growth", error=error)
+            raise
+        activity.record(kind, "completed")
+        return published
+
     # Both sections get a chance even if one upstream source fails.
     with ThreadPoolExecutor(max_workers=2) as pool:
-        tasks = [pool.submit(grow, kind, headlines, db, send) for kind in ("people", "places")]
+        tasks = [pool.submit(section, kind) for kind in ("people", "places")]
         return [task.result() for task in tasks]
