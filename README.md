@@ -126,3 +126,37 @@ With the API requirements installed, run
 archives from a roster keyed by section-ID and matching model output files.
 Update `api/subject_seed.json` when changing the base People or Places roster.
 Never store credentials or full provider responses in the repository.
+
+## Checking a daily refresh
+
+The Azure timer runs at 02:00 UTC daily. Each scheduled invocation writes a
+separate JSON report to the private `fakedata-refresh-activity` container in
+the Function App’s Azure storage account. Look under `runs/YYYY-MM-DD/`
+using the UTC start date. A second invocation on the same day gets a new ID.
+Manual generation, manual scoring and readiness checks leave this history alone.
+
+The report starts before discovery and records progress throughout the run.
+It includes the deployed revision, timestamps, whether the timer was late,
+section counts and events for individual proposals. Rejections include reasons
+such as duplicates or insufficient knowledge. Skips cover limits, races and
+work blocked by another failure. A Things publication records creation of the
+topic. Each subsequent `scored` event confirms a saved relevance run.
+
+| State | Meaning |
+| --- | --- |
+| `completed` | The run published at least one entry without reported issues. |
+| `empty` | The run completed cleanly with no additions. |
+| `partial` | A warning or a handled failure affected the run. Check the counts and reasons. |
+| `failed` | An exception escaped, or errors occurred and nothing was added. Earlier writes can still have succeeded. |
+| `running` | Progress was saved but a final record has yet to arrive. After the ten-minute execution limit, check for an interruption or a missing final write. |
+
+For a quick check, rerun the `inspect-api` job on an existing `[inspect-api]`
+commit in GitHub Actions. It reads the timer checkpoint and summarizes the
+seven most recent reports without deploying or generating data. Public job
+output omits subject names and raw error messages. Authorized operators can
+read the full reports in Azure Storage. The reporter stores error categories
+and HTTP status codes and omits prompts, headlines, keys and model responses.
+
+If the checkpoint advances without a matching report, check the Function App
+logs for startup or storage errors. A checkpoint alone only confirms an attempt.
+Storage failures are logged separately so the refresh can continue.
