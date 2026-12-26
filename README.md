@@ -110,8 +110,17 @@ and one new city can be admitted per daily refresh. Empty days are expected.
   flattened in run order, and a Terra SVG. The UI merges these with the bundled
   archives by ID. It averages only available models and preserves both original
   providers. A failed live read leaves the base archives available.
-- Things still use embeddings for duplicate detection. A new topic needs a
-  Terra SVG before creation. Its relevance scores are generated separately.
+- Things use the same scope prompt for catalog suggestions, headline suggestions
+  and final review. The model looks for standalone subjects and rejects narrow
+  applications as `unsuitable`. Embeddings identify possible duplicates for the
+  model to check. A new topic needs a Terra SVG before creation. Its relevance
+  scores are generated separately.
+
+To test the scope prompt with the production model, install the API requirements,
+set `OPENAI_API_KEY` and run
+`RUN_TOPIC_MODEL_TESTS=1 python -m unittest discover -s tests -p test_topic_dedupe.py`.
+This adds one paid review of fixed examples. It never writes to the catalog.
+The default test suite runs offline.
 
 All sections use `api/illustrations`. GPT-6.1 Terra supplies drawing commands
 using a shared reference strip. The renderer parses and bounds the paths, assigns

@@ -1,6 +1,7 @@
 import unittest
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -244,6 +245,55 @@ class PublicationChecks(unittest.TestCase):
         icons = patch.object(self.app, 'draw_topic', return_value='<svg/>')
         self.icon = icons.start()
         self.addCleanup(icons.stop)
+
+    def test_generation_and_review_share_scope_and_review_decides_admission(self):
+        self.collection.stream.return_value = []
+        replies = [
+            {'new_topics': [{'topic': 'In Vitro Fertilization'}]},
+            {'new_topics': [{'topic': 'Newsroom AI'}, {'topic': 'Journalism'}]},
+            {'decisions': [
+                dict(index=0, verdict='distinct', match=None),
+                dict(index=1, verdict='unsuitable', match=None),
+                dict(index=2, verdict='distinct', match=None),
+            ]},
+        ]
+        responses = [SimpleNamespace(choices=[SimpleNamespace(
+            message=SimpleNamespace(content=json.dumps(body)))]) for body in replies]
+        with patch.object(self.app, 'news_for_run', return_value='headlines'), \
+             patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
+             patch.object(self.app.client.chat.completions, 'create', side_effect=responses) as chat:
+            self.app.main()
+        prompts = [c.kwargs['messages'] for c in chat.call_args_list]
+        self.assertEqual(len(prompts), 3)
+        for messages in prompts:
+            self.assertIn(self.app.TOPIC_SCOPE, messages[0]['content'])
+        batch = json.loads(prompts[-1][1]['content'])
+        self.assertEqual([row['topic'] for row in batch],
+                         ['in-vitro-fertilization', 'newsroom-ai', 'journalism'])
+        self.assertCountEqual(self.icon.call_args_list,
+                              [call('in-vitro-fertilization'), call('journalism')])
+
+    @unittest.skipUnless(os.getenv('RUN_TOPIC_MODEL_TESTS') == '1', 'opt-in paid model evaluation')
+    def test_live_scope_verdicts(self):
+        # Test the review directly so neither catalog matches nor publication
+        # limits can produce a passing result. Only the judge sees a real client.
+        from openai import OpenAI
+        cases = [
+            ('spirituality', ['religion', 'wellness', 'ethics'], 'distinct'),
+            ('ai-in-news-media', ['media-ethics', 'media', 'social-media'], 'unsuitable'),
+            ('psychotherapy', ['psychoanalysis', 'psychology', 'mental-health'], 'distinct'),
+            ('opera', ['art', 'poetry', 'entertainment'], 'distinct'),
+            ('us-politics', ['politics', 'political-campaigns'], 'distinct'),
+            ('british-monarchy', ['britain', 'government'], 'distinct'),
+            ('newsroom-ai', ['journalism', 'ai'], 'unsuitable'),
+            ('in-vitro-fertilization', ['fertility', 'reproductive-health'], 'distinct'),
+        ]
+        batch = [dict(index=i, topic=name, neighbors=neighbors)
+                 for i, (name, neighbors, _) in enumerate(cases)]
+        with OpenAI(timeout=45, max_retries=1) as client, patch.object(self.app, 'client', client):
+            decisions = self.app.judge_topic_neighbors(self.app.TOPIC_MODEL, batch)
+        self.assertCountEqual(decisions, [dict(index=i, verdict=verdict, match=None)
+                                          for i, (_, _, verdict) in enumerate(cases)])
 
     def test_rejected_exact_names_do_not_need_a_live_catalog_match(self):
         self.assertEqual(len(dedupe.RETIRED_SLUGS), 31)
