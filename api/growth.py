@@ -148,6 +148,8 @@ def complete(kind, candidate, send):
     if kind == "places":
         public += ("country", "admin", "continent")
     doc = {k: candidate[k] for k in public}
+    if kind == "people" and candidate.get("description"):
+        doc["description"] = candidate["description"]
     # Scoring receives no headlines, suggestions, or proposed answers.
     identity = {k: doc[k] for k in ("id", "name", "country", "admin") if k in doc}
     first = checked("scoring_failed", score, kind, identity, send)

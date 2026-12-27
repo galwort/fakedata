@@ -18,6 +18,8 @@ const labels = new Map([
   ['bangladesh', 'Bangladesh'],
   ['brazil', 'Brazil'],
   ['britain', 'Britain'],
+  ['british-monarchy', 'British monarchy'],
+  ['children-s-welfare', 'children’s welfare'],
   ['canada', 'Canada'],
   ['china', 'China'],
   ['democrat', 'Democrat'],
@@ -41,13 +43,29 @@ const labels = new Map([
   ['sportsrivalries', 'sports rivalries'],
   ['super-bowl', 'Super Bowl'],
   ['tv', 'TV'],
+  ['us-china-relations', 'US–China relations'],
+  ['us-politics', 'US politics'],
+  ['women-s-soccer', 'women’s soccer'],
   ['walmart', 'Walmart'],
   ['wellbeing', 'well-being'],
 ]);
 
-export function topicTitle(id: string): string {
+// A withdrawn publication keeps its historic ID and score runs in Firestore.
+// This editorial decision is independent of how new candidates are reviewed.
+export const withdrawnTopics: ReadonlySet<string> = new Set(['ai-in-news-media']);
+
+export function topicTitle(id: string, displayName?: unknown): string {
+  if (typeof displayName === 'string' && displayName.trim()) return displayName.trim();
   const slug = id.replace(/[-_\s]+/g, '-');
   return labels.get(slug) ?? slug.replace(/-/g, ' ');
+}
+
+// Only infer sentence case for legacy IDs. The saved display name may start
+// with a lowercase letter, as in iPhone.
+export function topicHeading(id: string, displayName?: unknown): string {
+  const title = topicTitle(id, displayName);
+  return typeof displayName === 'string' && displayName.trim()
+    ? title : title.charAt(0).toUpperCase() + title.slice(1);
 }
 
 // Deterministic color per topic, so a topic looks the same everywhere.

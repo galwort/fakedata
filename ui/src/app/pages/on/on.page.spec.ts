@@ -40,7 +40,7 @@ describe('Thing detail', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(host.querySelector('fd-page-placeholder')).toBeNull();
-    expect(host.querySelector('h1')!.textContent).toBe('sports rivalries');
+    expect(host.querySelector('h1')!.textContent).toBe('Sports rivalries');
     expect(host.querySelector('.chart-title')!.textContent).toContain('sports rivalries');
     expect(host.querySelector('.stats')!.textContent).toContain('80%');
     expect(draw).toHaveBeenCalledOnceWith(host.querySelector('canvas')!);

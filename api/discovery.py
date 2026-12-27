@@ -100,11 +100,12 @@ def _lookup(kind, titles):
     if kind == 'people':
         match = """?item wdt:P31 wd:Q5; wdt:P569 ?dob.
         FILTER EXISTS { ?item wdt:P106 ?occupation }
+        OPTIONAL { ?item schema:description ?description. FILTER(LANG(?description)="en") }
         BIND(YEAR(?dob) AS ?birth)"""
     else:
         match = """?item wdt:P17/wdt:P297 ?code; wdt:P625 ?point;
                     wdt:P31/wdt:P279* wd:Q515."""
-    query = f"""SELECT DISTINCT ?title ?item ?birth ?code ?point ?name WHERE {{
+    query = f"""SELECT DISTINCT ?title ?item ?birth ?code ?point ?name ?description WHERE {{
         VALUES ?title {{ {literals} }}
         ?page schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title; schema:about ?item.
         ?item wikibase:sitelinks ?links.
@@ -211,6 +212,8 @@ def _candidates(kind, titles, known):
                 continue
             display = title.split(' (')[0]
             item = dict(id=row['qid'], name=display, source='https://www.wikidata.org/wiki/' + row['qid'])
+            if _plain(row.get('description'), 500):
+                item['description'] = row['description']
         else:
             item = _city(row, cities)
         if not item:

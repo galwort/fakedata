@@ -1,6 +1,7 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
+import wikidata from '../../../assets/people/descriptions.json';
 import { loadAdditions } from '../../shared/additions';
 import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
 import { FooterComponent } from '../../shared/footer.component';
@@ -10,10 +11,15 @@ import { findPerson, loadRegistry, Person, RubricKey } from './people-data';
 import { extendPeople, loadScores, ScoreArchive, skillMean } from './people-scores';
 import { PEOPLE_DEFAULTS, PEOPLE_TRAITS } from './people-traits';
 
+// Keep this snapshot in the lazy detail page. Keys are profile IDs, including
+// the original numeric Nobel IDs as well as Wikidata IDs.
+const descriptions: Readonly<Record<string, string>> = wikidata;
+
 export function personProfile(person: Person, people: Person[], scores: ScoreArchive): ProfileData {
   const reviews = Object.values(scores.people[person.id] ?? {});
   return {
     kind: 'people', current: person, subjects: people,
+    region: person.description ?? descriptions[person.id],
     models: reviews.map(review => review.model),
     defaults: PEOPLE_DEFAULTS, traits: PEOPLE_TRAITS,
     values: (id, keys, selected) => keys.map(key => skillMean(scores, id, key as RubricKey, selected)),

@@ -44,6 +44,14 @@ class DiscoveryTest(unittest.TestCase):
         self.assertIn('FakeDataArchive', args[0].get_header('User-agent'))
         return parse_qs(urlsplit(args[0].full_url).query)['query'][0]
 
+    def test_wikidata_description_stays_out_of_the_blind_review(self):
+        self.http.return_value = reply(result('George Orwell', 'Q3335', birth='1903',
+                                              description='English writer (1903–1950)'))
+        items = self.run_candidates('people', ['George Orwell'], [PERSON])
+        self.assertIn('schema:description', self.query())
+        self.assertEqual(items[0]['description'], 'English writer (1903–1950)')
+        self.assertEqual(self.ask.call_args.args[1], {'titles': ['George Orwell']})
+
     def test_person_checked_blind_without_headlines_or_supplied_facts(self):
         self.http.return_value = reply(ORWELL)
         news = 'Unverified headline about an award'

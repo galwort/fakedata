@@ -36,6 +36,17 @@ describe('Things archive', () => {
     expect(host.querySelector('table')).not.toBeNull();
   });
 
+  it('keeps withdrawn Things out of counts and accepts both apostrophes and plain search', () => {
+    const page = TestBed.createComponent(TopicsPage).componentInstance;
+    page.setTopics([topic('children-s-welfare'), topic('ai-in-news-media')]);
+    expect(page.topics.map(row => row.id)).toEqual(['children-s-welfare']);
+    for (const query of ["Children's", 'Children’s', 'childrens', 'children-s-welfare']) {
+      page.searchQuery = query;
+      page.updateView();
+      expect(page.view.map(row => row.id)).toEqual(['children-s-welfare']);
+    }
+  });
+
   it('finds both corrected names and old IDs without changing links', () => {
     const fixture = TestBed.createComponent(TopicsPage);
     const page = fixture.componentInstance;

@@ -91,6 +91,10 @@ class GrowthTest(unittest.TestCase):
         self.render.assert_called_once()
         self.assertEqual(self.render.call_args.args[0]['features'], item['features'])
 
+    def test_description_is_published_but_never_used_as_evidence(self):
+        self.check_publish('people', dict(PERSON, description='English writer (1903–1950)'))
+        self.assertNotIn('description', self.render.call_args.args[0])
+
     def test_create_one_complete_person(self):
         self.check_publish('people', PERSON)
         doc = self.ref.create.call_args.args[0]

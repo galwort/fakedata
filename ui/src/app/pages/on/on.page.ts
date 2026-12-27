@@ -1,5 +1,6 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
@@ -17,7 +18,7 @@ import {
 } from 'firebase/firestore';
 import { environment } from 'src/environments/environment';
 import { Chart, registerables } from 'chart.js';
-import { colorFor, topicTitle } from 'src/app/shared/palette';
+import { colorFor, topicHeading, topicTitle, withdrawnTopics } from 'src/app/shared/palette';
 import { topicIcon } from 'src/app/shared/icons';
 import iconManifest from 'icons/index.json';
 import {
@@ -69,6 +70,7 @@ export class OnPage implements OnInit, OnDestroy {
   bundledId = '';
   icon?: string;
   topic_title = '';
+  heading = '';
   records: any[] = [];
   chart: any;
   color = '#1a1a1a';
@@ -81,7 +83,7 @@ export class OnPage implements OnInit, OnDestroy {
   similar: SimilarCard[] = [];
   private currentSeries: number[] = [];
 
-  constructor(private route: ActivatedRoute) {
+  constructor(private route: ActivatedRoute, private router: Router, private title: Title) {
     Chart.register(...registerables);
   }
 
@@ -95,6 +97,7 @@ export class OnPage implements OnInit, OnDestroy {
       this.bundledId = iconManifest.things.includes(this.topic) ? this.topic : '';
       this.icon = topicIcon(this.topic);
       this.topic_title = topicTitle(this.topic);
+      this.heading = topicHeading(this.topic);
       this.color = colorFor(this.topic);
       this.similar = [];
       this.content?.scrollToTop(0);
@@ -126,6 +129,12 @@ export class OnPage implements OnInit, OnDestroy {
     const data = snapshot.data() as any;
     if (!data || request !== this.request) return;
     this.icon = topicIcon(requested, data['icon_svg']);
+    this.topic_title = topicTitle(requested, data['displayName']);
+    this.heading = topicHeading(requested, data['displayName']);
+    // Ionic retains earlier views. Only the active detail can update the tab.
+    if (this.router.isActive(this.router.createUrlTree(['/on', requested]), false)) {
+      this.title.setTitle('data on ' + this.topic_title);
+    }
     const modified = data['modified_time']?.toDate?.();
     this.updated = modified
       ? `${
@@ -260,7 +269,7 @@ export class OnPage implements OnInit, OnDestroy {
     for (const d of sampleDocs) {
       const data = d.data() as any;
       const id = data['topic'];
-      if (!id || id === requested) continue;
+      if (!id || id === requested || withdrawnTopics.has(id)) continue;
       (recordsByTopic[id] ||= []).push(data);
     }
 
@@ -277,13 +286,18 @@ export class OnPage implements OnInit, OnDestroy {
       .sort((a, b) => b.r - a.r)
       .slice(0, 3);
 
-    // Similar trends are calculated from scores, which have no icon field.
-    // Fetch only new matches not already cached by the home page or archive.
-    const fresh = matches.map(m => m.id).filter(id => !iconManifest.things.includes(id) && !topicIcon(id));
+    // Relevance records have only IDs. Resolve the saved labels as well as
+    // icons for post-snapshot matches, even if the icon was cached earlier.
+    const names = new Map<string, string>();
+    const fresh = matches.map(m => m.id).filter(id => !iconManifest.things.includes(id));
     if (fresh.length && this.topic === requested) {
       try {
         const docs = await getDocs(query(collection(db, 'topics'), where(documentId(), 'in', fresh)));
-        for (const entry of docs.docs) topicIcon(entry.id, entry.data()['icon_svg']);
+        for (const entry of docs.docs) {
+          const data = entry.data();
+          topicIcon(entry.id, data['icon_svg']);
+          names.set(entry.id, topicHeading(entry.id, data['displayName']));
+        }
       } catch {
         // Trends remain available offline with the standard fallback icon.
       }
@@ -295,7 +309,7 @@ export class OnPage implements OnInit, OnDestroy {
     this.similar = matches.map((m) => ({
       id: m.id,
       icon: topicIcon(m.id),
-      title: topicTitle(m.id),
+      title: names.get(m.id) ?? topicHeading(m.id),
       color: colorFor(m.id),
       meta: `r = ${m.r.toFixed(3)}`,
       ...sparkline(m.series),

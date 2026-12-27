@@ -78,9 +78,6 @@ import { SubjectIconComponent } from './subject-icon.component';
         overflow-wrap: anywhere;
       }
 
-      h3::first-letter {
-        text-transform: uppercase;
-      }
 
       .meta {
         margin: 0.55rem 0 0;

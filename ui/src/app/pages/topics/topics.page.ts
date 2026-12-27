@@ -3,7 +3,7 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getFirestore, collection, getDocs } from 'firebase/firestore';
 import { environment } from 'src/environments/environment';
 import { Router } from '@angular/router';
-import { topicTitle } from 'src/app/shared/palette';
+import { topicHeading, withdrawnTopics } from 'src/app/shared/palette';
 import { topicIcon } from 'src/app/shared/icons';
 import { FIRST_YEAR, seriesFor } from 'src/app/shared/trends';
 
@@ -109,7 +109,7 @@ export class TopicsPage implements OnInit {
       const modifiedTime = data['modified_time']?.toDate?.();
       return {
         id: doc.id,
-        title: topicTitle(doc.id),
+        title: topicHeading(doc.id, data['displayName']),
         icon: topicIcon(doc.id, data['icon_svg']),
         formattedInsertTime: this.formatDate(insertTime),
         formattedModifiedTime: this.formatDate(modifiedTime),
@@ -122,9 +122,9 @@ export class TopicsPage implements OnInit {
   }
 
   setTopics(topics: Topic[]) {
-    this.topics = topics;
+    this.topics = topics.filter(topic => !withdrawnTopics.has(topic.id));
     const models = new Set<string>();
-    for (const topic of topics) {
+    for (const topic of this.topics) {
       for (const record of topic.records) {
         const id = modelId(record);
         if (id) models.add(id);
@@ -211,7 +211,7 @@ export class TopicsPage implements OnInit {
 
   updateView() {
     const normalize = (value: string) =>
-      value.toLowerCase().replace(/[-_\s]+/g, ' ').trim();
+      value.toLowerCase().replace(/['’]/g, '').replace(/[-_–—\s]+/g, ' ').trim();
     const query = normalize(this.searchQuery);
     this.view = query
       ? this.rows.filter((t) =>

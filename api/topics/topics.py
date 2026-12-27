@@ -55,8 +55,13 @@ TOPIC_STYLE_GUIDE = (
     "Propose only standalone subjects in plain language. When a story is "
     "about an application, choose an underlying subject. If it is already "
     "covered, look for a different subject instead of narrowing it. "
-    "Good examples: 'baseball', 'coffee', 'climate change', 'legal cases', "
-    "'renewable materials', 'political campaigns', 'AI'. "
+    "Return each topic as its finished English display name in sentence case. "
+    "Check spelling and grammar. Capitalize the first word, proper nouns and "
+    "acronyms, respecting established spellings such as iPhone. Preserve "
+    "apostrophes, hyphens, accents and other meaningful punctuation. Use natural "
+    "word spacing. Do not copy the capitalization of headlines or URL slugs. "
+    "Examples include 'Baseball', 'Coffee', 'Climate change', 'Children’s literature', "
+    "'US elections', 'AI', 'British cinema' and 'Renewable materials'. "
     "Bad examples: article headlines, full claims, essay titles, research "
     "questions, speculative combinations, or explanatory phrases with no "
     "stable subject. Keep recognized fields and historical subjects; never "
@@ -81,9 +86,9 @@ def send(request):
     return provide(client.api_key, request)
 
 
-def draw_topic(topic):
+def draw_topic(topic, display_name):
     from illustrations import render
-    return render({"kind": "things", "id": topic, "name": surface(topic)}, send)
+    return render({"kind": "things", "id": topic, "name": display_name}, send)
 
 
 def grow_archives():
@@ -100,31 +105,33 @@ def grow_archives():
 
 
 def normalize_generated_topics(generated_topics, limit, source=""):
-    normalized_topics = []
-    seen = set()
+    """Map stable IDs to their original labels, in proposal order."""
+    normalized_topics = {}
 
     if not isinstance(generated_topics, list):
         activity.record("things", "error", reason="invalid_proposals", source=source)
-        return []
+        return {}
 
     for item in generated_topics:
         topic = None
         if isinstance(item, dict):
             topic = item.get("topic") or item.get("name") or item.get("label")
-        normalized_topic = candidate_slug(topic)
+        display_name = " ".join(topic.split()) if isinstance(topic, str) else ""
+        if not display_name.isprintable():
+            display_name = ""
+        normalized_topic = candidate_slug(display_name)
         # Keep the normalized identifier for a retired proposal without restoring it.
-        label = normalized_topic or normalized_slug(topic)
+        label = normalized_topic or normalized_slug(display_name)
         activity.record("things", "proposed", label, source=source)
         if not normalized_topic:
             reason = "retired" if label else "invalid_label"
             activity.record("things", "rejected", label, reason, source=source)
-        elif normalized_topic in seen:
+        elif normalized_topic in normalized_topics:
             activity.record("things", "rejected", label, "duplicate_proposal", source=source)
         elif limit > 0 and len(normalized_topics) == limit:
             activity.record("things", "skipped", label, "proposal_limit", source=source)
         else:
-            seen.add(normalized_topic)
-            normalized_topics.append(normalized_topic)
+            normalized_topics[normalized_topic] = display_name
 
     return normalized_topics
 
@@ -193,11 +200,11 @@ def gen_topics_from_news(model, num_topics=3):
     except (AzureError, RequestException, ValueError) as error:
         logging.warning("News source unavailable (%s), using catalog only", type(error).__name__)
         activity.record("things", "warning", reason="news_unavailable", source="news", error=error)
-        return []
+        return {}
     if not headlines:
         logging.warning("No usable headlines, using catalog only")
         activity.record("things", "warning", reason="no_headlines", source="news")
-        return []
+        return {}
 
     num_candidates = max(num_topics * 4, 12)
     system_message = (
@@ -227,8 +234,8 @@ def gen_topics_from_news(model, num_topics=3):
     return normalize_generated_topics(json_response.get("new_topics"), num_candidates, "news")
 
 
-def update_firestore(topic):
-    topic = candidate_slug(topic)
+def update_firestore(display_name):
+    topic = candidate_slug(display_name)
     if not topic:
         return False
 
@@ -243,13 +250,14 @@ def update_firestore(topic):
 
     # A failed drawing never publishes a subject with a placeholder icon.
     try:
-        icon = draw_topic(topic)
+        icon = draw_topic(topic, display_name)
     except Exception as error:
         logging.warning("Skipping topic without a Terra icon (%s)", type(error).__name__)
         activity.record("things", "error", topic, "icon_failed", error=error)
         return False
     current_time = datetime.now(timezone.utc)
     topic_data = {
+        "displayName": display_name,
         "insert_time": current_time,
         "icon_svg": icon,
         "icon_model": "gpt-6.1-terra",
@@ -350,9 +358,11 @@ def main():
         raise
     accepted = review_topics(candidates, known, embed_texts,
                              lambda batch: judge_topic_neighbors(TOPIC_MODEL, batch))
+    # Review uses IDs. Recover the spelling from the source that won admission.
+    names = (source[topic] for source, group in zip(candidates, accepted) for topic in group)
     # The Functions host has a ten-minute execution limit.
     with ThreadPoolExecutor(max_workers=3) as pool:
-        created = sum(pool.map(update_firestore, (topic for group in accepted for topic in group)))
+        created = sum(pool.map(update_firestore, names))
     logging.info("Daily generation proposed %d from catalog and %d from news, created %d",
                  len(candidates[0]), len(candidates[1]), created)
     if not created:

@@ -20,6 +20,8 @@ describe('Browser tab titles', () => {
       ['/places?run=2', 'data on places'],
       ['/topics', 'data on things'],
       ['/on/ai', 'data on AI'],
+      ['/on/ai-in-news-media', 'data on things'],
+      ['/on/us-politics', 'data on US politics'],
       ['/on/self-driving-cars', 'data on self-driving cars'],
       ['/about', 'data on about'],
       ['/download', 'data on download'],

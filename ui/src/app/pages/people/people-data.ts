@@ -5,6 +5,7 @@ export interface Person {
   name: string;
   source: string;
   iconSvg?: string;
+  description?: string;
 }
 
 export interface Registry {
@@ -122,11 +123,16 @@ export function loadRegistry(): Promise<Registry> {
   return pendingRegistry;
 }
 
-export function parsePersonAddition(doc: AdditionDocument): Addition | undefined {
-  return parseAddition('people', doc, RUBRICS.length) ?? parseAddition('people', doc, PUBLIC_WORK_RUBRICS.length);
+export function parsePersonAddition(doc: AdditionDocument): (Person & Addition) | undefined {
+  const person = parseAddition('people', doc, RUBRICS.length)
+    ?? parseAddition('people', doc, PUBLIC_WORK_RUBRICS.length);
+  if (!person) return undefined;
+  const description = doc.data['description'];
+  return typeof description === 'string' && description.trim()
+    ? { ...person, description: description.trim() } : person;
 }
 
-export async function findPerson(id: string): Promise<Person | Addition | undefined> {
+export async function findPerson(id: string): Promise<Person | undefined> {
   const { people } = await loadRegistry();
   const person = people.find(candidate => candidate.id === id);
   if (person || !/^Q[1-9]\d*$/.test(id)) return person;

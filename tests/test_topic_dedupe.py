@@ -249,7 +249,7 @@ class PublicationChecks(unittest.TestCase):
     def test_generation_and_review_share_scope_and_review_decides_admission(self):
         self.collection.stream.return_value = []
         replies = [
-            {'new_topics': [{'topic': 'In Vitro Fertilization'}]},
+            {'new_topics': [{'topic': 'In vitro fertilization'}]},
             {'new_topics': [{'topic': 'Newsroom AI'}, {'topic': 'Journalism'}]},
             {'decisions': [
                 dict(index=0, verdict='distinct', match=None),
@@ -271,7 +271,8 @@ class PublicationChecks(unittest.TestCase):
         self.assertEqual([row['topic'] for row in batch],
                          ['in-vitro-fertilization', 'newsroom-ai', 'journalism'])
         self.assertCountEqual(self.icon.call_args_list,
-                              [call('in-vitro-fertilization'), call('journalism')])
+                              [call('in-vitro-fertilization', 'In vitro fertilization'),
+                               call('journalism', 'Journalism')])
 
     @unittest.skipUnless(os.getenv('RUN_TOPIC_MODEL_TESTS') == '1', 'opt-in paid model evaluation')
     def test_live_scope_verdicts(self):
@@ -300,14 +301,37 @@ class PublicationChecks(unittest.TestCase):
         labels = [{'topic': slug.replace('-', ' ').title()} for slug in dedupe.RETIRED_SLUGS]
         labels.extend([{'topic': 'Ancient Migration Pathways!'}, {'name': 'AI'},
                        {'label': 'Public health'}, {'topic': 'public-health'}])
-        self.assertEqual(self.app.normalize_generated_topics(labels, 40), ['ai', 'public-health'])
+        self.assertEqual(self.app.normalize_generated_topics(labels, 40),
+                         {'ai': 'AI', 'public-health': 'Public health'})
         self.assertFalse(self.app.update_firestore('Artificial Intelligence'))
         self.app.db.collection.assert_not_called()
 
     def test_malformed_proposals_cannot_turn_into_labels(self):
         malformed = [{}, None, {'topic': None}, {'topic': 27}, {'name': True},
                      {'topic': ['Coffee']}, {'label': {'text': 'coffee'}}]
-        self.assertEqual(self.app.normalize_generated_topics(malformed, 3), [])
+        self.assertEqual(self.app.normalize_generated_topics(malformed, 3), {})
+
+    def test_original_spelling_survives_slug_review_and_cross_source_duplicates(self):
+        self.collection.stream.return_value = []
+        catalog = self.app.normalize_generated_topics(
+            [{'topic': '  Children’s    welfare  '}, {'topic': "Children's welfare"}], 3)
+        news = self.app.normalize_generated_topics(
+            [{'topic': 'Children s welfare'}, {'topic': "US women's tennis"}], 3)
+        self.assertEqual(catalog, {'children-s-welfare': 'Children’s welfare'})
+        verdicts = [dict(index=i, verdict='distinct', match=None) for i in range(2)]
+        with patch.object(self.app, 'gen_topics_from_topics', return_value=catalog), \
+             patch.object(self.app, 'gen_topics_from_news', return_value=news), \
+             patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
+             patch.object(self.app, 'judge_topic_neighbors', return_value=verdicts):
+            self.app.main()
+
+        self.assertCountEqual(self.collection.document.call_args_list,
+                              [call('children-s-welfare'), call('us-women-s-tennis')])
+        self.assertCountEqual(self.icon.call_args_list,
+                              [call('children-s-welfare', 'Children’s welfare'),
+                               call('us-women-s-tennis', "US women's tennis")])
+        self.assertCountEqual([c.args[0]['displayName'] for c in self.ref.create.call_args_list],
+                              ['Children’s welfare', "US women's tennis"])
 
     def test_existing_document_never_receives_an_icon_or_run_reset(self):
         self.ref.get.return_value.exists = True
@@ -337,8 +361,8 @@ class PublicationChecks(unittest.TestCase):
 
     def test_icons_do_not_bypass_failed_review(self):
         self.collection.stream.return_value = [SimpleNamespace(id='tea')]
-        with patch.object(self.app, 'gen_topics_from_topics', return_value=['coffee']), \
-             patch.object(self.app, 'gen_topics_from_news', return_value=[]), \
+        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': 'Coffee'}), \
+             patch.object(self.app, 'gen_topics_from_news', return_value={}), \
              patch.object(self.app, 'embed_texts', side_effect=ConnectionError()), \
              self.assertRaises(ConnectionError):
             self.app.main()
@@ -406,7 +430,7 @@ class PublicationChecks(unittest.TestCase):
 
     def test_news_generation_failure_accounts_for_catalog_proposals(self):
         self.collection.stream.return_value = []
-        with patch.object(self.app, 'gen_topics_from_topics', return_value=['coffee']), \
+        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': 'Coffee'}), \
              patch.object(self.app, 'gen_topics_from_news', side_effect=TimeoutError()), \
              patch.object(self.app.activity, 'record') as record, self.assertRaises(TimeoutError):
             self.app.main()
@@ -415,8 +439,8 @@ class PublicationChecks(unittest.TestCase):
 
     def test_malformed_verdict_prevents_every_write(self):
         self.collection.stream.return_value = [SimpleNamespace(id='ai')]
-        with patch.object(self.app, 'gen_topics_from_topics', return_value=['coffee']), \
-             patch.object(self.app, 'gen_topics_from_news', return_value=['bread']), \
+        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': 'Coffee'}), \
+             patch.object(self.app, 'gen_topics_from_news', return_value={'bread': 'Bread'}), \
              patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
              patch.object(self.app, 'judge_topic_neighbors', return_value=[
                  dict(index=0, verdict='distinct', match=None)
@@ -429,7 +453,7 @@ class PublicationChecks(unittest.TestCase):
         for error in (PermissionError(), TimeoutError(), ValueError()):
             with self.subTest(error=type(error)), \
                  patch.object(self.app, 'gen_topics_from_topics',
-                              return_value=['sports-rivalries', 'coffee']), \
+                              return_value={'sports-rivalries': 'Sports rivalries', 'coffee': 'Coffee'}), \
                  patch.object(self.app, 'get_news_topics', side_effect=error), \
                  patch.object(self.app.activity, 'record') as record, \
                  patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
@@ -460,7 +484,7 @@ class PublicationChecks(unittest.TestCase):
 
     def test_no_new_things_is_visible_without_relaxing_review(self):
         self.collection.stream.return_value = [SimpleNamespace(id='coffee')]
-        with patch.object(self.app, 'gen_topics_from_topics', return_value=['coffee']), \
+        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': 'Coffee'}), \
              patch.object(self.app, 'get_news_topics', return_value=''), \
              self.assertLogs(level='WARNING') as logs:
             self.app.main()

@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore';
 import { environment } from 'src/environments/environment';
 import { Router } from '@angular/router';
-import { colorFor, topicTitle } from 'src/app/shared/palette';
+import { colorFor, topicHeading, withdrawnTopics } from 'src/app/shared/palette';
 import { seriesFor, sparkline } from 'src/app/shared/trends';
 import { topicIcon } from 'src/app/shared/icons';
 import { loadAdditions } from '../../shared/additions';
@@ -148,10 +148,11 @@ export class HomePage implements OnInit, OnDestroy {
       query(
         collection(db, 'topics'),
         orderBy('modified_time', 'desc'),
-        limit(LATEST_COUNT)
+        limit(LATEST_COUNT + withdrawnTopics.size)
       )
     );
-    const ids = topicsSnap.docs.map((d) => d.id);
+    const latest = topicsSnap.docs.filter(d => !withdrawnTopics.has(d.id)).slice(0, LATEST_COUNT);
+    const ids = latest.map((d) => d.id);
 
     const recordsByTopic: Record<string, any[]> = {};
     if (ids.length) {
@@ -165,7 +166,7 @@ export class HomePage implements OnInit, OnDestroy {
       }
     }
 
-    return topicsSnap.docs.map((doc) => {
+    return latest.map((doc) => {
       const data = doc.data() as any;
       const modified = data['modified_time']?.toDate?.();
       const updated = modified
@@ -177,7 +178,7 @@ export class HomePage implements OnInit, OnDestroy {
       const spark = sparkline(seriesFor(recordsByTopic[doc.id] ?? []));
       return {
         id: doc.id,
-        title: topicTitle(doc.id),
+        title: topicHeading(doc.id, data['displayName']),
         icon: topicIcon(doc.id, data['icon_svg']),
         color: colorFor(doc.id),
         meta: [updated && `Updated ${updated}`, `${runs} run${runs === 1 ? '' : 's'}`]

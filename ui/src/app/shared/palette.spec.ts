@@ -1,6 +1,16 @@
-import { topicTitle } from './palette';
+import { topicTitle, topicHeading } from './palette';
 
 describe('Thing labels', () => {
+  it('uses saved labels verbatim and repairs historical slugs', () => {
+    expect(topicHeading('children-s-welfare')).toBe('Children’s welfare');
+    expect(topicHeading('women-s-soccer')).toBe('Women’s soccer');
+    expect(topicHeading('us-china-relations')).toBe('US–China relations');
+    expect(topicTitle('british-monarchy')).toBe('British monarchy');
+    expect(topicHeading('us-politics', ' ')).toBe('US politics');
+    expect(topicHeading('iphone-sales', 'iPhone sales')).toBe('iPhone sales');
+    expect(topicTitle('uk-workers-rights', 'UK workers’ rights')).toBe('UK workers’ rights');
+  });
+
   it('repairs legacy word boundaries and preserves ordinary compounds', () => {
     expect(topicTitle('sportsrivalries')).toBe('sports rivalries');
     expect(topicTitle('sports-rivalries')).toBe('sports rivalries');
