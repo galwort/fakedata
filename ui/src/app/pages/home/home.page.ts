@@ -29,6 +29,7 @@ const LATEST_COUNT = 12;
 interface TopicCard {
   id: string;
   title: string;
+  inlineName?: string;
   icon?: string;
   color: string;
   meta: string;
@@ -179,6 +180,7 @@ export class HomePage implements OnInit, OnDestroy {
       return {
         id: doc.id,
         title: topicHeading(doc.id, data['displayName']),
+        inlineName: data['inlineName'] ?? data['displayName'],
         icon: topicIcon(doc.id, data['icon_svg']),
         color: colorFor(doc.id),
         meta: [updated && `Updated ${updated}`, `${runs} run${runs === 1 ? '' : 's'}`]

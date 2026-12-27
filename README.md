@@ -28,7 +28,9 @@ scored and compares it with other series using Pearson correlation.
 Browse the Things archive at `/things`. Existing links to `/topics` redirect
 there. Display names are separate from the Firestore IDs used for links
 and scoring history. New topics retain the proposed spelling and punctuation
-in `displayName`. The shared label helpers handle earlier ID-only records.
+in `displayName`. The same generation request supplies `inlineName` for the
+homepage phrase “Data on …”. Only the initial letter may change case. The
+shared label helpers handle earlier ID-only records.
 The editorial withdrawal list in `shared/palette.ts` removes a publication from
 the archive, home page, related cards and detail routes while keeping its
 scores and duplicate protection. When filtering by model, the table uses the first

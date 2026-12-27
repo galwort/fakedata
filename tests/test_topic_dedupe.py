@@ -237,6 +237,7 @@ class PublicationChecks(unittest.TestCase):
 
     def setUp(self):
         self.app = self.generator
+        self.name = self.app.TopicName
         self.app.news_for_run.cache_clear()
         self.app.db = Mock()
         self.collection = self.app.db.collection.return_value
@@ -249,8 +250,9 @@ class PublicationChecks(unittest.TestCase):
     def test_generation_and_review_share_scope_and_review_decides_admission(self):
         self.collection.stream.return_value = []
         replies = [
-            {'new_topics': [{'topic': 'In vitro fertilization'}]},
-            {'new_topics': [{'topic': 'Newsroom AI'}, {'topic': 'Journalism'}]},
+            {'new_topics': [{'topic': 'In vitro fertilization', 'inlineName': 'in vitro fertilization'}]},
+            {'new_topics': [{'topic': 'Newsroom AI', 'inlineName': 'newsroom AI'},
+                            {'topic': 'Journalism', 'inlineName': 'journalism'}]},
             {'decisions': [
                 dict(index=0, verdict='distinct', match=None),
                 dict(index=1, verdict='unsuitable', match=None),
@@ -265,6 +267,10 @@ class PublicationChecks(unittest.TestCase):
             self.app.main()
         prompts = [c.kwargs['messages'] for c in chat.call_args_list]
         self.assertEqual(len(prompts), 3)
+        for request in chat.call_args_list[:2]:
+            self.assertEqual(request.kwargs['response_format'], self.app.TOPIC_PROPOSALS)
+        self.assertCountEqual([c.args[0]['inlineName'] for c in self.ref.create.call_args_list],
+                              ['in vitro fertilization', 'journalism'])
         for messages in prompts:
             self.assertIn(self.app.TOPIC_SCOPE, messages[0]['content'])
         batch = json.loads(prompts[-1][1]['content'])
@@ -302,8 +308,8 @@ class PublicationChecks(unittest.TestCase):
         labels.extend([{'topic': 'Ancient Migration Pathways!'}, {'name': 'AI'},
                        {'label': 'Public health'}, {'topic': 'public-health'}])
         self.assertEqual(self.app.normalize_generated_topics(labels, 40),
-                         {'ai': 'AI', 'public-health': 'Public health'})
-        self.assertFalse(self.app.update_firestore('Artificial Intelligence'))
+                         {'ai': self.name('AI', 'AI'), 'public-health': self.name('Public health', 'Public health')})
+        self.assertFalse(self.app.update_firestore(self.name('Artificial Intelligence', 'artificial intelligence')))
         self.app.db.collection.assert_not_called()
 
     def test_malformed_proposals_cannot_turn_into_labels(self):
@@ -311,13 +317,29 @@ class PublicationChecks(unittest.TestCase):
                      {'topic': ['Coffee']}, {'label': {'text': 'coffee'}}]
         self.assertEqual(self.app.normalize_generated_topics(malformed, 3), {})
 
+    def test_banner_may_only_lower_the_first_letter(self):
+        items = [
+            {'topic': 'Opera', 'inlineName': 'opera'},
+            {'topic': 'History of Rome', 'inlineName': 'history of Rome'},
+            {'topic': 'US politics', 'inlineName': 'us politics'},
+            {'topic': 'AI', 'inlineName': 'aI'},
+            {'topic': 'British cinema', 'inlineName': 'British cinema'},
+            {'topic': 'iPhone sales', 'inlineName': 'Iphone sales'},
+            {'topic': 'Coffee', 'inlineName': 'tea'},
+            {'topic': 'Opera houses', 'inlineName': []},
+        ]
+        names = self.app.normalize_generated_topics(items, 12)
+        self.assertEqual([name.inline for name in names.values()],
+                         ['opera', 'history of Rome', 'US politics', 'AI', 'British cinema',
+                          'iPhone sales', 'Coffee', 'Opera houses'])
+
     def test_original_spelling_survives_slug_review_and_cross_source_duplicates(self):
         self.collection.stream.return_value = []
         catalog = self.app.normalize_generated_topics(
-            [{'topic': '  Children’s    welfare  '}, {'topic': "Children's welfare"}], 3)
+            [{'topic': '  Children’s    welfare  ', 'inlineName': 'children’s welfare'}, {'topic': "Children's welfare"}], 3)
         news = self.app.normalize_generated_topics(
             [{'topic': 'Children s welfare'}, {'topic': "US women's tennis"}], 3)
-        self.assertEqual(catalog, {'children-s-welfare': 'Children’s welfare'})
+        self.assertEqual(catalog, {'children-s-welfare': self.name('Children’s welfare', 'children’s welfare')})
         verdicts = [dict(index=i, verdict='distinct', match=None) for i in range(2)]
         with patch.object(self.app, 'gen_topics_from_topics', return_value=catalog), \
              patch.object(self.app, 'gen_topics_from_news', return_value=news), \
@@ -335,7 +357,7 @@ class PublicationChecks(unittest.TestCase):
 
     def test_existing_document_never_receives_an_icon_or_run_reset(self):
         self.ref.get.return_value.exists = True
-        self.assertFalse(self.app.update_firestore('AI'))
+        self.assertFalse(self.app.update_firestore(self.name('AI', 'AI')))
         self.icon.assert_not_called()
         self.ref.create.assert_not_called()
         self.ref.update.assert_not_called()
@@ -344,7 +366,7 @@ class PublicationChecks(unittest.TestCase):
     def test_concurrent_creation_never_overwrites_history(self):
         self.ref.create.side_effect = self.app.AlreadyExists('inserted during icon lookup')
         with patch.object(self.app.activity, 'record') as record:
-            self.assertFalse(self.app.update_firestore('Coffee'))
+            self.assertFalse(self.app.update_firestore(self.name('Coffee', 'coffee')))
         record.assert_called_once_with('things', 'skipped', 'coffee', 'already_exists')
         self.ref.create.assert_called_once()
         self.ref.update.assert_not_called()
@@ -355,13 +377,13 @@ class PublicationChecks(unittest.TestCase):
             with self.subTest(error=type(error)), self.assertLogs(level='WARNING'), \
                  patch.object(self.app.activity, 'record') as record:
                 self.icon.side_effect = error
-                self.assertFalse(self.app.update_firestore('Coffee'))
+                self.assertFalse(self.app.update_firestore(self.name('Coffee', 'coffee')))
                 self.ref.create.assert_not_called()
                 record.assert_called_once_with('things', 'error', 'coffee', 'icon_failed', error=error)
 
     def test_icons_do_not_bypass_failed_review(self):
         self.collection.stream.return_value = [SimpleNamespace(id='tea')]
-        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': 'Coffee'}), \
+        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': self.name('Coffee', 'coffee')}), \
              patch.object(self.app, 'gen_topics_from_news', return_value={}), \
              patch.object(self.app, 'embed_texts', side_effect=ConnectionError()), \
              self.assertRaises(ConnectionError):
@@ -372,7 +394,7 @@ class PublicationChecks(unittest.TestCase):
     def test_other_publication_errors_are_not_treated_as_duplicates(self):
         self.ref.create.side_effect = PermissionError('write unavailable')
         with self.assertRaises(PermissionError), patch.object(self.app.activity, 'record') as record:
-            self.app.update_firestore('Coffee')
+            self.app.update_firestore(self.name('Coffee', 'coffee'))
         self.ref.create.assert_called_once()
         record.assert_called_once_with('things', 'error', 'coffee', 'publish_failed',
                                        error=self.ref.create.side_effect)
@@ -430,7 +452,7 @@ class PublicationChecks(unittest.TestCase):
 
     def test_news_generation_failure_accounts_for_catalog_proposals(self):
         self.collection.stream.return_value = []
-        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': 'Coffee'}), \
+        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': self.name('Coffee', 'coffee')}), \
              patch.object(self.app, 'gen_topics_from_news', side_effect=TimeoutError()), \
              patch.object(self.app.activity, 'record') as record, self.assertRaises(TimeoutError):
             self.app.main()
@@ -439,8 +461,8 @@ class PublicationChecks(unittest.TestCase):
 
     def test_malformed_verdict_prevents_every_write(self):
         self.collection.stream.return_value = [SimpleNamespace(id='ai')]
-        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': 'Coffee'}), \
-             patch.object(self.app, 'gen_topics_from_news', return_value={'bread': 'Bread'}), \
+        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': self.name('Coffee', 'coffee')}), \
+             patch.object(self.app, 'gen_topics_from_news', return_value={'bread': self.name('Bread', 'bread')}), \
              patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
              patch.object(self.app, 'judge_topic_neighbors', return_value=[
                  dict(index=0, verdict='distinct', match=None)
@@ -453,7 +475,8 @@ class PublicationChecks(unittest.TestCase):
         for error in (PermissionError(), TimeoutError(), ValueError()):
             with self.subTest(error=type(error)), \
                  patch.object(self.app, 'gen_topics_from_topics',
-                              return_value={'sports-rivalries': 'Sports rivalries', 'coffee': 'Coffee'}), \
+                              return_value={'sports-rivalries': self.name('Sports rivalries', 'sports rivalries'),
+                                           'coffee': self.name('Coffee', 'coffee')}), \
                  patch.object(self.app, 'get_news_topics', side_effect=error), \
                  patch.object(self.app.activity, 'record') as record, \
                  patch.object(self.app, 'embed_texts', side_effect=AdmissionChecks.embed), \
@@ -484,7 +507,7 @@ class PublicationChecks(unittest.TestCase):
 
     def test_no_new_things_is_visible_without_relaxing_review(self):
         self.collection.stream.return_value = [SimpleNamespace(id='coffee')]
-        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': 'Coffee'}), \
+        with patch.object(self.app, 'gen_topics_from_topics', return_value={'coffee': self.name('Coffee', 'coffee')}), \
              patch.object(self.app, 'get_news_topics', return_value=''), \
              self.assertLogs(level='WARNING') as logs:
             self.app.main()

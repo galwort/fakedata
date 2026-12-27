@@ -8,6 +8,7 @@ from google.api_core.exceptions import AlreadyExists
 from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor
 from json import loads, dumps
+from typing import NamedTuple
 from openai import OpenAI
 from requests import get, RequestException
 from .dedupe import candidate_slug, indexed_embeddings, normalized_slug, review_topics, surface
@@ -62,6 +63,12 @@ TOPIC_STYLE_GUIDE = (
     "word spacing. Do not copy the capitalization of headlines or URL slugs. "
     "Examples include 'Baseball', 'Coffee', 'Climate change', 'Children’s literature', "
     "'US elections', 'AI', 'British cinema' and 'Renewable materials'. "
+    "In each JSON object put that heading in 'topic' and the same name as it "
+    "would appear after 'Data on ' in 'inlineName'. Omit the prefix. Lowercase "
+    "only the first letter of a common noun phrase. Keep proper names, national "
+    "adjectives, brands and acronyms intact. For example, 'Climate change' becomes "
+    "'climate change', 'History of Rome' becomes 'history of Rome', and 'British "
+    "cinema', 'AI' and 'iPhone sales' stay the same. "
     "Bad examples: article headlines, full claims, essay titles, research "
     "questions, speculative combinations, or explanatory phrases with no "
     "stable subject. Keep recognized fields and historical subjects; never "
@@ -70,6 +77,33 @@ TOPIC_STYLE_GUIDE = (
     "Multi-word topics must include spaces between the words; never concatenate "
     "them. Prefer the shortest natural name of the subject, not a word cap."
 )
+
+TOPIC_PROPOSALS = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "topic_proposals",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {"new_topics": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"topic": {"type": "string"}, "inlineName": {"type": "string"}},
+                    "required": ["topic", "inlineName"],
+                    "additionalProperties": False,
+                },
+            }},
+            "required": ["new_topics"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+class TopicName(NamedTuple):
+    heading: str
+    inline: str
 
 
 def embed_texts(texts):
@@ -131,7 +165,14 @@ def normalize_generated_topics(generated_topics, limit, source=""):
         elif limit > 0 and len(normalized_topics) == limit:
             activity.record("things", "skipped", label, "proposal_limit", source=source)
         else:
-            normalized_topics[normalized_topic] = display_name
+            # Never let the banner introduce a different subject, spelling or link.
+            inline = item.get("inlineName")
+            if isinstance(inline, str):
+                inline = " ".join(inline.split())
+            lower_initial = display_name[:1].lower() + display_name[1:]
+            if inline != lower_initial or display_name[1:2].isupper():
+                inline = display_name
+            normalized_topics[normalized_topic] = TopicName(display_name, inline)
 
     return normalized_topics
 
@@ -146,8 +187,7 @@ def gen_topics_from_topics(model, topics, num_topics=3):
         "Do not create new topics by adding academic modifiers or abstract "
         "qualifiers to existing topics. "
         "Silently discard any candidate that does not meet this standard. "
-        "Reply in JSON format with the key 'new_topics' "
-        "and an array of new topic objects. Each object must have a 'topic' key."
+        "Return the candidates in the 'new_topics' array."
     )
     user_message = {
         "role": "user",
@@ -157,7 +197,7 @@ def gen_topics_from_topics(model, topics, num_topics=3):
     messages = [{"role": "system", "content": system_message}, user_message]
     response = client.chat.completions.create(
         model=model,
-        response_format={"type": "json_object"},
+        response_format=TOPIC_PROPOSALS,
         messages=messages,
     )
 
@@ -215,8 +255,7 @@ def gen_topics_from_news(model, num_topics=3):
         f"{TOPIC_STYLE_GUIDE} "
         "Extract the underlying subject, not the article headline. "
         "Silently discard any candidate that does not meet this standard. "
-        "Reply in JSON format with the key 'new_topics' "
-        "and an array of new topic objects. Each object must have a 'topic' key."
+        "Return the candidates in the 'new_topics' array."
     )
     user_message = {
         "role": "user",
@@ -226,7 +265,7 @@ def gen_topics_from_news(model, num_topics=3):
     messages = [{"role": "system", "content": system_message}, user_message]
     response = client.chat.completions.create(
         model=model,
-        response_format={"type": "json_object"},
+        response_format=TOPIC_PROPOSALS,
         messages=messages,
     )
 
@@ -234,7 +273,8 @@ def gen_topics_from_news(model, num_topics=3):
     return normalize_generated_topics(json_response.get("new_topics"), num_candidates, "news")
 
 
-def update_firestore(display_name):
+def update_firestore(name: TopicName):
+    display_name = name.heading
     topic = candidate_slug(display_name)
     if not topic:
         return False
@@ -258,6 +298,7 @@ def update_firestore(display_name):
     current_time = datetime.now(timezone.utc)
     topic_data = {
         "displayName": display_name,
+        "inlineName": name.inline,
         "insert_time": current_time,
         "icon_svg": icon,
         "icon_model": "gpt-6.1-terra",

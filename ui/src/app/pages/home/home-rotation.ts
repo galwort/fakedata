@@ -1,4 +1,4 @@
-import { colorFor } from '../../shared/palette';
+import { colorFor, topicTitle } from '../../shared/palette';
 
 interface Subject {
   id: string;
@@ -24,7 +24,7 @@ function sample<T>(source: readonly T[], count: number): T[] {
 }
 
 export function buildRotation(
-  things: readonly { id: string; title: string }[],
+  things: readonly { id: string; inlineName?: string }[],
   people: readonly Subject[],
   places: readonly Subject[],
   limit: number,
@@ -32,8 +32,10 @@ export function buildRotation(
   const count = Math.min(things.length || limit, limit);
   const profiles = (route: '/people' | '/places', subjects: readonly Subject[]): Headline[] =>
     sample(subjects, count).map(({ id, name }) => ({ route, id, title: name, color: colorFor(id) }));
-  const topics = sample(things, count).map(({ id, title }): Headline =>
-    ({ route: '/on', id, title, color: colorFor(id) }));
+  // The link completes "Data on …". Legacy topics already have sentence
+  // labels in the catalog, while new topics supply their own spelling.
+  const topics = sample(things, count).map(({ id, inlineName }): Headline =>
+    ({ route: '/on', id, title: topicTitle(id, inlineName), color: colorFor(id) }));
 
   // Pick a random starting order, then give every available archive one turn
   // per round. The largest collection shouldn't crowd the others out.

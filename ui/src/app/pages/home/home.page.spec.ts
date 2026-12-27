@@ -22,6 +22,24 @@ describe('Homepage rotation', () => {
     expect(people.map(item => item.name)).toEqual(['Marie Curie', 'George Washington']);
   });
 
+  it('uses mid-sentence labels without changing card titles, names or acronyms', () => {
+    const cards = [
+      { id: 'opera', title: 'Opera' },
+      { id: 'children-s-welfare', title: 'Children’s welfare' },
+      { id: 'us-politics', title: 'US politics' },
+      { id: 'british-monarchy', title: 'British monarchy' },
+      { id: 'history-of-rome', title: 'History of Rome', inlineName: 'history of Rome' },
+      { id: 'cannes-film-festival', title: 'Cannes Film Festival', inlineName: 'Cannes Film Festival' },
+      { id: 'iphone-sales', title: 'iPhone sales', inlineName: 'iPhone sales' },
+    ];
+    const rotation = buildRotation(cards, people, places, 12);
+    expect(rotation.map(item => item.title).sort()).toEqual([
+      'opera', 'children’s welfare', 'US politics', 'British monarchy', 'history of Rome',
+      'Cannes Film Festival', 'iPhone sales', 'Marie Curie', 'George Washington', 'Kyoto', 'Paris',
+    ].sort());
+    expect(cards[0].title).toBe('Opera');
+  });
+
   it('can rotate other sections when a source is empty', () => {
     expect(buildRotation([], people, places, 1).map(item => item.route).sort()).toEqual(['/people', '/places']);
     expect(buildRotation(things, [], [], 12).map(item => item.title).sort()).toEqual(['AI', 'Super Bowl']);
@@ -55,7 +73,7 @@ describe('HomePage', () => {
   });
 
   it('links each label to its own section with the original ID', () => {
-    component.rotation = buildRotation([{ id: 'ai', title: 'AI' }], [{ id: '6', name: 'Marie Curie' }],
+    component.rotation = buildRotation([{ id: 'ai' }], [{ id: '6', name: 'Marie Curie' }],
       [{ id: '1857910', name: 'Kyoto' }], 12);
     const links: Record<string, string> = {};
     for (let i = 0; i < component.rotation.length; i++) {
