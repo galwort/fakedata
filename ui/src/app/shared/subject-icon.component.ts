@@ -66,7 +66,7 @@ export class SubjectIconComponent implements OnChanges {
     const svg = iconSvg(this.svg);
     // Only use SVGs in an image context. Never bind markup to the document.
     const next = svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(themedIcon(svg, this.kind))
-      : this.subjectId ? `assets/icons/${this.kind}/${encodeURIComponent(this.subjectId)}.svg?v=dusk1` : '';
+      : this.subjectId ? `assets/icons/${this.kind}/${encodeURIComponent(this.subjectId)}.svg?v=dusk2` : '';
     if (next !== this.src) this.current?.classList.remove('ready');
     this.src = next;
   }

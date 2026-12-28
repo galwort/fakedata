@@ -9,7 +9,7 @@ describe('Subject icons', () => {
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const image = host.querySelector('img')!;
-    expect(image.getAttribute('src')).toBe('assets/icons/things/A%26B%20%231%3F.svg?v=dusk1');
+    expect(image.getAttribute('src')).toBe('assets/icons/things/A%26B%20%231%3F.svg?v=dusk2');
     expect(image.loading).toBe('lazy');
     expect(image.alt).toBe('');
     image.dispatchEvent(new Event('error'));
@@ -19,7 +19,7 @@ describe('Subject icons', () => {
     fixture.componentRef.setInput('kind', 'people');
     fixture.componentRef.setInput('subjectId', 'Q11571');
     fixture.detectChanges();
-    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/people/Q11571.svg?v=dusk1');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/people/Q11571.svg?v=dusk2');
   });
 
   it('keeps Firestore SVG in an image URL without adding its elements to the document', () => {
@@ -34,10 +34,10 @@ describe('Subject icons', () => {
     expect(host.querySelector('img')?.getAttribute('src')).toBe('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
     fixture.componentRef.setInput('svg', '<svg>\ud800</svg>');
     fixture.detectChanges();
-    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg?v=dusk1');
-    fixture.componentRef.setInput('svg', 'https://example.org/icon.svg?v=dusk1');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg?v=dusk2');
+    fixture.componentRef.setInput('svg', 'https://example.org/icon.svg?v=dusk2');
     fixture.detectChanges();
-    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg?v=dusk1');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg?v=dusk2');
   });
 
   function render(priority = false) {
