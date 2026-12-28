@@ -41,9 +41,12 @@ Publishing new entries requires no frontend deployment.
 
 ## Things archive
 
-For each thing, a model estimates its relevance for every year from 1980
-through 2020 on a scale of 0 to 1. The site shows when each series was last
-scored and compares it with other series using Pearson correlation.
+For each new Thing, Astra and Fable each estimate annual relevance three
+times from 1980 through 2020. The daily job requests integer percentages
+and stores the resulting series on a scale of 0 to 1. Only pending topics
+without existing runs are eligible. A single Firestore batch creates all
+six records, updates the topic count and saves the mean series. A failed
+write leaves the topic pending. The historical GPT-4o records are retained.
 
 Browse the Things archive at `/things`. Existing links to `/topics` redirect
 there. Display names are separate from the Firestore IDs used for links
@@ -53,8 +56,8 @@ homepage phrase “Data on …”. Only the initial letter may change case. The
 shared label helpers handle earlier ID-only records.
 The editorial withdrawal list in `shared/palette.ts` removes a publication from
 the archive, home page, related cards and detail routes while keeping its
-scores and duplicate protection. When filtering by model, the table uses the first
-available score from the selected runs for each year.
+scores and duplicate protection. For each year we average the runs within
+each model, then weight the selected models equally.
 
 ## People archive
 
@@ -182,9 +185,8 @@ not block scoring, and these checks make no additional model requests.
 
 For Things we reuse the embedding neighbors from admission, compare up to
 five related subjects and look for a sustained reversal or a large change in
-the gap between their relevance scores. The first complete score run also
-saves `homeSeries` in the topic document to avoid fetching all relevance runs
-on each homepage visit.
+the gap between their relevance scores. The score batch saves the six-run
+mean in `homeSeries` to avoid fetching all relevance runs on each homepage visit.
 
 For People we compare public occupations from the descriptions. For Places
 we compare entries in the same country. We look for three similar scores
@@ -205,7 +207,7 @@ It includes the deployed revision, timestamps, whether the timer was late,
 section counts and events for individual proposals. Rejections include reasons
 such as duplicates or insufficient knowledge. Skips cover limits, races and
 work blocked by another failure. A Things publication records creation of the
-topic. Each subsequent `scored` event confirms a saved relevance run.
+topic. A subsequent `scored` event confirms the six-run batch was saved.
 
 | State | Meaning |
 | --- | --- |

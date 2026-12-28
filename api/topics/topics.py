@@ -118,7 +118,10 @@ def embed_texts(texts):
 
 @lru_cache(maxsize=1)
 def fable_key():
-    return anthropic_scoring.key(secret_client)
+    key = anthropic_scoring.key(secret_client)
+    if not key:
+        raise ValueError("Missing scoring provider")
+    return key
 
 
 def send(request):
@@ -139,6 +142,8 @@ def draw_topic(topic, display_name):
 def grow_archives():
     # Scheduled only. A request to the public Things route cannot start this work.
     from growth import daily
+    # Avoid spending on discovery when the complete scorecard cannot be produced.
+    fable_key()
     try:
         headlines = news_for_run()
     except (AzureError, RequestException, ValueError) as error:
@@ -403,6 +408,8 @@ def judge_topic_neighbors(model, batch):
 
 
 def main():
+    # A missing provider must not leave unscorable Things in the public archive.
+    fable_key()
     known = tuple(doc.id for doc in db.collection("topics").stream())
     catalog = gen_topics_from_topics(TOPIC_MODEL, known)
     try:
