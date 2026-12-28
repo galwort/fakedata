@@ -110,8 +110,16 @@ export class ArchiveComponent implements AfterViewInit, OnDestroy {
     if (!track) return;
     const results = this.results.nativeElement;
     this.zone.runOutsideAngular(() => {
-      results.onscroll = () => { track.scrollTop = results.scrollTop; };
-      track.onscroll = () => { results.scrollTop = track.scrollTop; };
+      // Don't echo a programmatic update back to its source. Doing so would
+      // interrupt native momentum scrolling and animated Home/End key jumps.
+      let position = results.scrollTop;
+      const sync = (from: HTMLElement, to: HTMLElement) => {
+        if (from.scrollTop === position) return;
+        position = from.scrollTop;
+        to.scrollTop = position;
+      };
+      results.onscroll = () => sync(results, track);
+      track.onscroll = () => sync(track, results);
     });
   }
 

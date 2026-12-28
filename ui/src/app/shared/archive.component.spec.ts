@@ -17,6 +17,30 @@ import { ArchiveComponent } from './archive.component';
 class TestArchive {}
 
 describe('Archive scrollbar', () => {
+  it('does not feed a delayed scrollbar event back into a keyboard or wheel scroll', () => {
+    const supports = CSS.supports.bind(CSS);
+    spyOn(CSS, 'supports').and.callFake((...args: string[]) =>
+      args[0] === 'selector(::-webkit-scrollbar-track:vertical)' ? false :
+        args.length === 1 ? supports(args[0]) : supports(args[0], args[1]));
+    const fixture = TestBed.createComponent(TestArchive);
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const results = host.querySelector<HTMLElement>('.results')!;
+    const track = host.querySelector<HTMLElement>('.track')!;
+    for (const element of [results, track]) {
+      Object.defineProperty(element, 'scrollTop', { value: 0, writable: true });
+    }
+    results.scrollTop = 40;
+    results.dispatchEvent(new Event('scroll'));
+    expect(track.scrollTop).toBe(40);
+    results.scrollTop = 65;
+    track.dispatchEvent(new Event('scroll'));
+    expect(results.scrollTop).toBe(65);
+    track.scrollTop = 120;
+    track.dispatchEvent(new Event('scroll'));
+    expect(results.scrollTop).toBe(120);
+  });
+
   it('keeps the start of the scroll track aligned with the measured header as it changes size', async () => {
     const fixture = TestBed.createComponent(TestArchive);
     fixture.detectChanges();
