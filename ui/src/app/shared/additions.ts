@@ -1,7 +1,9 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { collection, getDocs, getFirestore } from 'firebase/firestore';
 import { environment } from 'src/environments/environment';
+import backfill from '../../assets/profile-frontier.json';
 import { iconSvg } from './icons';
+import { withTimeout } from './with-timeout';
 
 type Archive = 'people' | 'places';
 export interface AdditionDocument { id: string; data: Record<string, unknown>; }
@@ -15,14 +17,23 @@ export interface Addition {
 
 const primary = 'gpt-6.2-astra';
 const secondary = 'claude-fable-5-2';
+const missingCards: Record<Archive, Record<string, { name: string; keys: string[]; values: number[] }>> = backfill;
 const pending = new Map<Archive, Promise<AdditionDocument[]>>();
 
 // Share one collection read across list, route title and profiles. The bundled
 // archives render independently, even if Firestore is slow or unavailable.
 export function loadAdditions(kind: Archive): Promise<AdditionDocument[]> {
+  // Optional additions must never hide an already usable local archive.
+  return additions(kind).catch(() => []);
+}
+
+function additions(kind: Archive): Promise<AdditionDocument[]> {
   const cached = pending.get(kind);
   if (cached) return cached;
-  const request = readCollection(kind).catch(() => []);
+  const request = withTimeout(readCollection(kind)).catch(error => {
+    pending.delete(kind);
+    throw error;
+  });
   pending.set(kind, request);
   return request;
 }
@@ -30,24 +41,18 @@ export function loadAdditions(kind: Archive): Promise<AdditionDocument[]> {
 async function readCollection(kind: Archive): Promise<AdditionDocument[]> {
   const app = getApps().length ? getApp() : initializeApp(environment.firebase);
   const snapshot = await getDocs(collection(getFirestore(app), kind));
+  if (snapshot.metadata.fromCache && snapshot.empty) throw new Error('Daily archive unavailable');
   return snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }));
 }
 
-// A link to an unpublished ID should still finish resolving offline.
+// Only a successful lookup can establish that a profile does not exist.
 export async function findAddition(kind: Archive, id: string): Promise<AdditionDocument | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const docs = await Promise.race([
-      loadAdditions(kind),
-      new Promise<AdditionDocument[]>(resolve => { timer = setTimeout(() => resolve([]), 4000); }),
-    ]);
-    return docs.find(doc => doc.id === id);
-  } finally {
-    clearTimeout(timer);
-  }
+  return (await additions(kind)).find(doc => doc.id === id);
 }
 
-export function parseAddition(kind: Archive, doc: AdditionDocument, width: number): Addition | undefined {
+export function parseAddition(
+  kind: Archive, doc: AdditionDocument, width: number, keys?: readonly string[]
+): Addition | undefined {
   const { id, data } = doc;
   if (typeof id !== 'string' || !data || typeof data !== 'object') return undefined;
   const source = kind === 'people' ? 'https://www.wikidata.org/wiki/' + id : 'https://www.geonames.org/' + id;
@@ -62,7 +67,13 @@ export function parseAddition(kind: Archive, doc: AdditionDocument, width: numbe
     || !raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
 
   const scores: Addition['scores'] = {};
-  for (const [model, values] of Object.entries(raw)) {
+  // The first ten daily documents predate dual scoring. Match the immutable
+  // source ID, name and rubric width. A complete live record takes priority.
+  const supplement = missingCards[kind][id];
+  const matches = supplement?.name === name && keys?.length === width && supplement.keys.length === width
+    && keys.every((key, index) => supplement.keys[index] === key);
+  const cards = matches && !(secondary in raw) ? { ...raw, [secondary]: supplement.values } : raw;
+  for (const [model, values] of Object.entries(cards)) {
     if ((model !== primary && model !== secondary) || !Array.isArray(values) || values.length !== 3 * width) return undefined;
     for (const value of values) {
       if (!Number.isInteger(value) || value < 1 || value > 100) return undefined;

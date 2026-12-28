@@ -1,4 +1,5 @@
 import { AdditionDocument, findAddition, parseAddition } from '../../shared/additions';
+import { withTimeout } from '../../shared/with-timeout';
 
 export interface Place {
   id: string;
@@ -115,7 +116,7 @@ export function extendPlaces(base: PlacesArchive, docs: AdditionDocument[]): Pla
   const models = base.models.map(model => ({ ...model, scores: { ...model.scores } }));
   for (const doc of docs) {
     if (ids.has(doc.id)) continue;
-    const addition = parseAddition('places', doc, questionKeys.length);
+    const addition = parseAddition('places', doc, questionKeys.length, questionKeys);
     if (!addition) continue;
     const { country, admin, continent } = doc.data;
     if (!hasText(country) || !hasText(continent) || typeof admin !== 'string') continue;
@@ -149,10 +150,10 @@ let pending: Promise<PlacesArchive> | undefined;
 
 export function loadPlaces(): Promise<PlacesArchive> {
   if (!pending) {
-    pending = fetch('assets/places/scores.json').then(async response => {
+    pending = withTimeout(fetch('assets/places/scores.json').then(async response => {
       if (!response.ok) throw new Error('Places fetch failed');
       return parsePlaces(await response.json());
-    }).catch(error => {
+    })).catch(error => {
       pending = undefined;
       throw error;
     });

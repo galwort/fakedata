@@ -22,6 +22,28 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
+  it('retains a retry option until the first route succeeds', async () => {
+    const loading = document.createElement('div');
+    loading.id = 'app-loading';
+    document.body.append(loading);
+    try {
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        { path: 'places', loadComponent: () => Promise.reject(new Error('Offline')) },
+        { path: 'people', children: [] },
+      ]);
+      const fixture = TestBed.createComponent(AppComponent);
+      fixture.detectChanges();
+      expect(loading.isConnected).toBeTrue();
+      await expectAsync(TestBed.inject(NgZone).run(() => router.navigateByUrl('/places'))).toBeRejected();
+      expect(loading.classList.contains('failed')).toBeTrue();
+      await TestBed.inject(NgZone).run(() => router.navigateByUrl('/people'));
+      expect(loading.isConnected).toBeFalse();
+    } finally {
+      loading.remove();
+    }
+  });
+
   it('keeps the current archive highlighted on detail pages', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();

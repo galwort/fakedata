@@ -32,6 +32,18 @@ describe('Daily archive additions', () => {
     }
   });
 
+  it('matches a backfill only to its named legacy keys and preserves live cards', () => {
+    const washington = person('Q23');
+    washington.data['name'] = 'George Washington';
+    const keys = PUBLIC_WORK_RUBRICS.map(([key]) => key).sort();
+    const profile = parsePersonAddition(washington)!;
+    expect(profile.scores[claude].map(card => card.length)).toEqual([55, 55, 55]);
+    expect(parseAddition('people', washington, 55, [...keys].reverse())!.scores[claude]).toBeUndefined();
+    expect(person('Q23').data['scores']).toEqual(washington.data['scores']);
+    washington.data['scores'] = { [astra]: Array(165).fill(1), [claude]: Array(165).fill(2) };
+    expect(parsePersonAddition(washington)!.scores[claude][0]).toEqual(Array(55).fill(2));
+  });
+
   it('keeps the original people and decodes new scores by sorted skill, model and run', () => {
     const published = parseAddition('people', person('Q42'), 55)!;
     published.name = 'Published name';

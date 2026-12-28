@@ -9,4 +9,7 @@ if (environment.production) {
 }
 
 platformBrowserDynamic().bootstrapModule(AppModule)
-  .catch(err => console.log(err));
+  .catch(err => {
+    document.getElementById('app-loading')?.classList.add('failed');
+    console.error(err);
+  });

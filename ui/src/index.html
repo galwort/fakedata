@@ -5,7 +5,27 @@
     <title>data</title>
 
     <meta name="color-scheme" content="light dark" />
-    <style>html[data-theme=dark]{background:#141619}html[data-theme=light]{background:white}</style>
+    <style>
+      html[data-theme=dark]{background:#141619}
+      html[data-theme=light]{background:white}
+      /* Ionic normally hides the entire document before JavaScript loads. */
+      html:not(.hydrated) body{display:block!important}
+      /* The inlined critical stylesheet only contains the light palette. */
+      html[data-theme=dark] body:has(#app-loading){
+        background:inherit;color:#f4f3f0;--fd-skeleton:#30353b;--fd-masthead:#0e0f11
+      }
+      #app-loading{position:fixed;inset:0;pointer-events:none}
+      #app-loading .fd-strip{border-top:60px solid var(--fd-masthead);box-sizing:content-box}
+      app-root:not(:empty) + #app-loading .fd-strip{visibility:hidden}
+      #app-loading .fd-page{padding-top:clamp(2rem,5vw,3.5rem)}
+      #app-loading i{display:block;height:.8rem;width:8rem;background:var(--fd-skeleton);border-radius:2px;animation:show-start 0s .15s backwards}
+      #app-loading i+i{margin-top:1rem;width:min(90%,32rem);height:clamp(2rem,5vw,3rem)}
+      #app-loading i+i+i{width:min(60%,21rem);height:1rem}
+      @keyframes show-start{from{visibility:hidden}to{visibility:visible}}
+      #app-loading p,#app-loading.failed [role=status]{display:none}
+      #app-loading.failed p{display:block}
+      #app-loading button{color:inherit;font:inherit;background:none;text-decoration:underline;pointer-events:auto;min-height:44px}
+    </style>
     <meta name="theme-color" content="#1a1a1a" />
     <script>
       // Apply the device setting before first paint, including on slow connections.
@@ -47,5 +67,31 @@
 
   <body>
     <app-root></app-root>
+    <div id="app-loading">
+      <div class="fd-strip"></div>
+      <div class="fd-page">
+        <div role="status" aria-label="Loading page"><i></i><i></i><i></i></div>
+        <p role="alert">Couldn’t load the page. <button type="button">Try again</button></p>
+      </div>
+    </div>
+    <script>
+      // Cover failed or stalled bundles, including main.js itself.
+      (function () {
+        // Angular can reset the address to / when the initial route fails.
+        var requestedPage = location.href;
+        document.querySelector('#app-loading button').onclick = function () {
+          if (location.href === requestedPage) location.reload();
+          else location.replace(requestedPage);
+        };
+        function startupFailed() {
+          var loading = document.getElementById('app-loading');
+          if (loading) loading.classList.add('failed');
+        }
+        document.body.addEventListener('error', function (event) {
+          if (event.target instanceof HTMLScriptElement) startupFailed();
+        }, { capture: true, once: true });
+        setTimeout(startupFailed, 20000);
+      }());
+    </script>
   </body>
 </html>

@@ -39,4 +39,41 @@ describe('Subject icons', () => {
     fixture.detectChanges();
     expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg');
   });
+
+  function render(priority = false) {
+    const fixture = TestBed.createComponent(SubjectIconComponent);
+    fixture.componentRef.setInput('kind', 'people');
+    fixture.componentRef.setInput('subjectId', 'test-icon-pending');
+    fixture.componentRef.setInput('priority', priority);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('reserves a placeholder until each new source has loaded', () => {
+    const fixture = render();
+    const root: HTMLElement = fixture.nativeElement;
+    const image = root.querySelector('img')!;
+    expect(image.loading).toBe('lazy');
+    expect(root.querySelector('i')!.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(image).opacity).toBe('0');
+    image.dispatchEvent(new Event('load'));
+    expect(getComputedStyle(image).opacity).toBe('1');
+    expect(getComputedStyle(root.querySelector('i')!).display).toBe('none');
+    fixture.componentRef.setInput('subjectId', 'test-icon-replaced');
+    fixture.detectChanges();
+    expect(getComputedStyle(image).opacity).toBe('0');
+    expect(getComputedStyle(root.querySelector('i')!).display).not.toBe('none');
+  });
+
+  it('loads title images eagerly and replaces a failed image with a sparkle', () => {
+    const fixture = render(true);
+    const root: HTMLElement = fixture.nativeElement;
+    const image = root.querySelector('img')!;
+    expect(image.loading).toBe('eager');
+    expect(image.getAttribute('fetchpriority')).toBe('high');
+    image.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(root.querySelector('img, i')).toBeNull();
+    expect(root.querySelector('fd-sparkle')).not.toBeNull();
+  });
 });

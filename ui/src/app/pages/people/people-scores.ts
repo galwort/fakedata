@@ -1,4 +1,5 @@
 import { mean } from '../../shared/models';
+import { withTimeout } from '../../shared/with-timeout';
 import { Addition, AdditionDocument } from '../../shared/additions';
 import {
   EVERYDAY_RUBRICS, EVERYDAY_VERSION, LEGACY_RUBRIC_VERSION, Person, PUBLIC_WORK_RUBRICS,
@@ -272,14 +273,14 @@ export function extendPeople(people: Person[], scores: ScoreArchive, docs: Addit
 
 export function loadScores(): Promise<ScoreArchive> {
   if (!pending) {
-    pending = Promise.all([
+    pending = withTimeout(Promise.all([
       loadRegistry(), fetch(peopleAsset('scores')), fetch(peopleAsset('everyday')),
     ]).then(async ([registry, response, everyday]) => {
       if (!response.ok || !everyday.ok) throw new Error('Scores fetch failed');
       const [original, supplement] = await Promise.all([response.json(), everyday.json()]);
       const base = parseScores(original, registry.people.map(person => person.id));
       return addEverydayScores(base, supplement);
-    }).catch(error => {
+    })).catch(error => {
       pending = undefined;
       throw error;
     });

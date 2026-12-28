@@ -1,4 +1,5 @@
 import { Addition, AdditionDocument, findAddition, parseAddition } from '../../shared/additions';
+import { withTimeout } from '../../shared/with-timeout';
 
 export interface Person {
   id: string;
@@ -112,10 +113,10 @@ let pendingRegistry: Promise<Registry> | undefined;
 
 export function loadRegistry(): Promise<Registry> {
   if (!pendingRegistry) {
-    pendingRegistry = fetch(peopleAsset('registry')).then(async (response) => {
+    pendingRegistry = withTimeout(fetch(peopleAsset('registry')).then(async (response) => {
       if (!response.ok) throw new Error('Registry fetch failed');
       return await response.json() as Registry;
-    }).catch((error) => {
+    })).catch((error) => {
       pendingRegistry = undefined;
       throw error;
     });
@@ -123,9 +124,12 @@ export function loadRegistry(): Promise<Registry> {
   return pendingRegistry;
 }
 
+const currentKeys = RUBRICS.map(([key]) => key).sort();
+const legacyKeys = PUBLIC_WORK_RUBRICS.map(([key]) => key).sort();
+
 export function parsePersonAddition(doc: AdditionDocument): (Person & Addition) | undefined {
-  const person = parseAddition('people', doc, RUBRICS.length)
-    ?? parseAddition('people', doc, PUBLIC_WORK_RUBRICS.length);
+  const person = parseAddition('people', doc, currentKeys.length, currentKeys)
+    ?? parseAddition('people', doc, legacyKeys.length, legacyKeys);
   if (!person) return undefined;
   const description = doc.data['description'];
   return typeof description === 'string' && description.trim()
