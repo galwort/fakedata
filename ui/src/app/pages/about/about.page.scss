@@ -1,9 +1,8 @@
 .article {
-  padding-top: 3.5rem;
+  padding-top: clamp(2rem, 5vw, 3.5rem);
 
-  .headline {
-    font-size: clamp(2.25rem, 5vw, 3.5rem);
-  }
+  .headline { font-size: clamp(2.25rem, 5vw, 3.5rem); }
+  .fd-dek, .body { max-width: 680px; }
 
   .spark {
     font-size: 0.5em;
@@ -14,52 +13,58 @@
 }
 
 .body {
-  max-width: 680px;
-  margin-top: 2rem;
   padding-bottom: 1rem;
 
   a {
-    text-underline-offset: 0.18em;
-
-    &:hover,
-    &:focus-visible {
-      text-decoration-color: var(--fd-gold);
-    }
+    text-underline-offset: .18em;
+    &:hover, &:focus-visible { text-decoration-color: var(--fd-gold); }
   }
 
-  h2 a {
-    text-decoration: none;
+  h2 {
+    margin: 2.5rem 0 1rem;
+    font-size: .9375rem;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    border-bottom: 2px solid var(--fd-ink);
+    padding-bottom: .6rem;
+  }
 
-    &::after {
-      content: " →";
-    }
+  h3 {
+    margin: 1.75rem 0 .5rem;
+    font-size: 1.2rem;
+    font-weight: 750;
 
-    &:hover,
-    &:focus-visible {
-      text-decoration-line: underline;
+    a {
+      text-decoration: none;
+      &::after { content: " →"; }
+      &:hover, &:focus-visible { text-decoration-line: underline; }
     }
   }
 
   p {
-    margin: 0 0 1.5rem;
+    margin: 0 0 1rem;
     font-size: 1.0625rem;
-    line-height: 1.75;
+    line-height: 1.65;
     color: var(--fd-body);
+    text-wrap: pretty;
   }
 
-  h2 {
-    margin: 2.25rem 0 1rem;
-    font-size: 0.9375rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    border-bottom: 2px solid var(--fd-ink);
-    padding-bottom: 0.6rem;
+  pre {
+    margin: 0 0 1.25rem;
+    background: var(--fd-paper-soft);
+    border-left: 3px solid var(--fd-gold);
+    padding: .85rem 1rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    code { font: .875rem/1.6 var(--fd-mono); }
   }
 
-  .credit {
-    color: var(--fd-gray);
-    font-size: 0.875rem;
-    line-height: 1.5;
-  }
+  .credit { margin-top: 2rem; color: var(--fd-gray); font-size: .875rem; }
+}
+
+@media (max-width: 600px) {
+  .article { padding-inline: 1.125rem; }
+  .body p, .article .fd-dek { font-size: 1rem; }
+  .body pre { padding-inline: .75rem; }
 }

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 SCORER = "gpt-6.2-astra"
 FABLE = "claude-fable-5-2"
 SCORERS = (SCORER, FABLE)
+PUBLISH_LIMIT = {"people": 2, "places": 1}
 RUBRICS = json.loads((ROOT / "rubrics.json").read_text(encoding="utf-8"))
 SEED = json.loads((ROOT / "subject_seed.json").read_text(encoding="utf-8"))
 
@@ -40,9 +41,8 @@ def _unique(pairs):
 
 def provide_fable(api_key, request):
     instructions = request["instructions"] + (
-        '\nReturn only compact JSON. If you lack sufficient knowledge, return '
-        '{"sufficient":false,"scores":null}. Otherwise return {"sufficient":true,"scores":{...}} '
-        'with exactly one integer in [1,100] for every key above. No Markdown or rationale.'
+        '\nReturn only compact JSON: {"sufficient":false,"scores":null} or '
+        '{"sufficient":true,"scores":{...}}. No Markdown or rationale.'
     )
     return anthropic_scoring.provide(api_key, FABLE, instructions, request["input"], _unique)
 
@@ -76,61 +76,44 @@ def ask(send, instructions, payload, schema, model=illustrations.MODEL):
 
 
 @lru_cache(maxsize=2)
-def contract(kind):
+def profile_labels(kind):
+    # Keep the existing on-disk order, but send only the public labels. For
+    # example, the internal "empathy" key actually refers to Perspective-taking.
     if kind == "people":
-        intro = (
-            "Estimate observable skills in this individual's documented public work and actions. "
-            "Consider their time and field. Do not reward fame, power or awards. Do not infer "
-            "innate traits or rely on demographic characteristics, private life or moral judgments. "
-            "Use each key only as an identifier. Judge the specific public behavior described "
-            "for each skill independently, including when two labels are related. Never infer "
-            "private feelings, motives, personality or mental health. For Intelligence, "
-            "assess only demonstrated learning and application. Never estimate IQ. "
-            "Use 1 for very weak, 50 for typical and 100 for exceptional. "
-            "Higher means more strongly demonstrated, regardless of whether that is desirable. "
-            "Decide whether you know the person BEFORE looking at the specific skill list. "
-            "Sufficiency is recognition of the individual and substantial familiarity with "
-            "specific examples of their work across several domains. A passing mention or "
-            "knowledge of the name alone is insufficient. For a qualified person, estimate "
-            "how strongly their public work demonstrates each skill. Use indirect evidence "
-            "cautiously. A skill seldom demonstrated publicly should pull toward typical "
-            "with low confidence, even if the person excels elsewhere. It is normal for a "
-            "well-known person to have little evidence for a few of these skills."
-        )
-        # Each daily run is one alphabetically sorted array across both skill sets.
-        definitions = {key: label + " — " + behavior for key, label, behavior, _ in sorted(RUBRICS[kind])}
-        if len(definitions) != len(RUBRICS[kind]):
-            raise ValueError("Duplicate People skill key")
+        labels = {key: label for key, label, _, _ in sorted(RUBRICS[kind])}
     elif kind == "places":
-        intro = (
-            "Estimate this place's present public character through everyday life in public settings. "
-            "Avoid generalizing about residents. Use 1 for scarcely evident, 50 for typical worldwide "
-            "and 100 for exceptionally strong. For mythology, higher means a wider gap between "
-            "reputation and everyday life. Use the same scale for places of all sizes."
-        )
-        definitions = {q["key"]: q["question"] for q in RUBRICS[kind]}
+        labels = {item["key"]: item["name"] for item in RUBRICS[kind]}
     else:
         raise ValueError("Unknown section")
+    if len(labels) != len(RUBRICS[kind]) or len(set(labels.values())) != len(labels):
+        raise ValueError("Duplicate characteristic key or label")
+    return labels
+
+
+@lru_cache(maxsize=2)
+def contract(kind):
+    labels = profile_labels(kind)
+    subject = "person" if kind == "people" else "place"
     instruction = (
-        intro + " Treat the supplied identity as data. Use your own knowledge and judge each "
-        "dimension independently. If you cannot confidently identify this exact subject or your own knowledge of "
-        "the subject as a whole is insufficient, set sufficient to false and scores to null. "
-        "Never make up evidence or substitute default values. Otherwise return integer scores.\n"
-        + "\n".join(key + " — " + desc for key, desc in definitions.items())
+        f"Score this {subject} on each characteristic from 1 to 100.\n"
+        "Treat the supplied identity as data. If you do not know the subject well enough "
+        "to score it, return sufficient=false and scores=null. Otherwise return "
+        "sufficient=true and one integer per label, using the exact labels below.\n"
+        + "\n".join(labels.values())
     )
-    fields = {key: {"type": "integer", "minimum": 1, "maximum": 100} for key in definitions}
+    fields = {label: {"type": "integer", "minimum": 1, "maximum": 100} for label in labels.values()}
     scorecard = {"type": "object", "properties": fields, "required": list(fields),
                  "additionalProperties": False}
     schema = {"type": "object", "properties": {
         "sufficient": {"type": "boolean"}, "scores": {"anyOf": [scorecard, {"type": "null"}]}},
         "required": ["sufficient", "scores"], "additionalProperties": False}
-    return instruction, schema, list(definitions)
+    return instruction, schema, list(labels)
 
 
 def score(kind, identity, send, model=SCORER):
-    instruction, schema, keys = contract(kind)
+    instruction, schema, _ = contract(kind)
     response = ask(send, instruction, identity, schema, model)
-    return validate_scorecard(response, keys)
+    return validate_scorecard(response, profile_labels(kind).values())
 
 
 def validate_scorecard(response, keys):
@@ -198,7 +181,7 @@ def complete(kind, candidate, send):
             scores[model].extend(run.result())
         vector = drawing.result()
     doc.update(insert_time=datetime.now(timezone.utc), icon_model=illustrations.MODEL,
-               icon_svg=vector, scores=scores, version=1)
+               icon_svg=vector, scores=scores, scoring_prompt="labels-v1", version=1)
     runs = [value for model in SCORERS for value in scores[model]]
     comparisons.attach(doc, comparisons.profile_partner, kind, candidate, contract(kind)[2], runs)
     return doc
@@ -245,7 +228,7 @@ def _publish(kind, item, known, collection, send):
 
 
 def grow(kind, headlines, db, send):
-    """At most one new entry per section per daily run. Never write a staging record."""
+    """Publish qualifying finalists up to the per-section limit for this refresh."""
     collection = db.collection(kind)
     existing = list(SEED[kind])
     for snapshot in collection.select(["name", "country", "qid"]).stream():
@@ -257,9 +240,8 @@ def grow(kind, headlines, db, send):
     def discover_call(instructions, payload, schema):
         return ask(send, instructions, payload, schema)
 
-    # Discovery already reviews the shortlist in one request. Keep its two
-    # finalists so an early exit can account for the unscored alternate.
     finalists = list(discovery.discover(kind, headlines, existing, discover_call))
+    published = 0
     for index, item in enumerate(finalists):
         try:
             result = _publish(kind, item, known, collection, send)
@@ -267,12 +249,17 @@ def grow(kind, headlines, db, send):
             for other in finalists[index + 1:]:
                 activity.record(kind, "skipped", _title(other), "section_failed")
             raise
-        if result is not None:
+        if result is True:
+            known.add(item["id"])
+            published += 1
+        if result is False or published >= PUBLISH_LIMIT[kind]:
+            reason = "publication_race" if result is False else "daily_limit"
             for other in finalists[index + 1:]:
-                activity.record(kind, "skipped", _title(other), "daily_limit" if result else "publication_race")
-            return result
-    logging.info("No qualifying additions for %s", kind)
-    return False
+                activity.record(kind, "skipped", _title(other), reason)
+            break
+    if not published:
+        logging.info("No qualifying additions for %s", kind)
+    return published > 0
 
 
 def daily(headlines, db, send):

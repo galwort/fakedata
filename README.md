@@ -156,24 +156,32 @@ browse the snapshot.
 
 ## Daily updates and icons
 
-The scheduled Azure refresh runs People and Places discovery alongside Things.
-The manual Things endpoint does not start discovery. Up to one new person
-and one new city can be admitted per daily refresh. Empty days are expected.
+The Azure timer is scheduled for 02:00 UTC every day. It runs People and
+Places discovery alongside Things. The manual Things endpoint does not start
+profile discovery. A refresh can publish both qualifying People finalists
+and one city. Either section may have no qualifying additions.
 
-- Suggestions come from gaps in the archive and U.S. headlines. We check
-  canonical IDs and normalized names against the original roster and all
-  previous additions. A Wikidata match needs an English Wikipedia article,
-  at least 25 Wikimedia sitelinks, an image and an unambiguous identity.
+- GPT-6.1 Terra gets the current names and up to 5,000 characters of U.S.
+  headlines from NewsAPI. It proposes up to five English Wikipedia article
+  titles per section. The program checks IDs and normalized names against
+  the original roster and all previous additions. A Wikidata match needs
+  an English Wikipedia article, at least 25 Wikimedia sitelinks, an image
+  and an unambiguous identity.
   People need a birth year and occupation. Cities must also match a populated
   place by name, country and coordinates in the adapted GeoNames index
   (population at least 50,000, CC BY 4.0, source details in `api/discovery-cities.tsv`).
 - A separate Terra request sees only article titles. It must recall the birth
   year or country, specific evidence of familiarity and identifying visual features.
-  GPT-6.2 Astra and Claude Fable 5.2 each make three independent scorecards
-  using the dimensions in `api/rubrics.json`. Any decline, provider failure
-  or invalid result blocks publication. For Claude, configure the Function App
-  setting `ANTHROPIC_API_KEY` or the managed identity's Key Vault secret
-  `AnthropicKey`. GET /api/scores reports archive scoring configuration in
+  GPT-6.2 Astra and Claude Fable 5.2 each score a profile three times.
+  New requests send the public labels from `api/rubrics.json` with the
+  identity and a 1–100 scale. Historical definitions and place questions
+  stay out of both the prompt and the response schema. The program maps
+  exact labels back to the original field order. New profile records carry
+  `scoring_prompt: "labels-v1"`. This does not change earlier scores.
+  Any decline, provider failure or invalid result blocks that profile.
+  For Claude, configure the Function App setting `ANTHROPIC_API_KEY` or
+  the managed identity's Key Vault secret `AnthropicKey`. GET /api/scores
+  reports archive scoring configuration in
   `X-Archive-Scoring` without making a paid request.
   These checks can still miss confident errors.
 - The timer creates a single immutable Firestore document per addition in

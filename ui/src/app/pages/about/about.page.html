@@ -6,175 +6,125 @@
         The fake data<fd-sparkle class="spark"></fd-sparkle> project
       </h1>
       <p class="fd-dek">
-        We ask AI to put numbers on things that are hard to measure.
-        Then we ask again.
+        The Fake Data Project uses AI to estimate things that are hard to
+        measure, like a person’s sense of humor, a city’s cultural influence
+        or how relevant a topic was in a particular year.
       </p>
-      <hr class="fd-rule" />
     </header>
 
     <div class="body">
+      <h2>How new subjects are added</h2>
       <p>
-        We call the data “fake” because the scores come from AI estimates.
-        We define what to score and give the model a scale.
-        We call one set of answers for one subject a <strong>run</strong>.
-        We check for missing scores and values outside the scale. Comparing
-        runs shows how consistent the answers are. Even a consistent
-        estimate can be wrong.
+        An Azure Function runs daily at <strong>02:00 UTC</strong>. It requests
+        the top U.S. headlines from NewsAPI, extracts the article titles and
+        removes the publisher names.
+      </p>
+      <pre><code>GET https://newsapi.org/v2/top-headlines?country=us</code></pre>
+
+      <h3>People and places</h3>
+      <p>
+        GPT-6.1 Terra receives the names already on the site and the first
+        5,000 characters of headlines. In separate requests, it suggests up
+        to five people and five cities by their English Wikipedia article titles.
+      </p>
+      <p>
+        The program removes duplicates and looks up each title in Wikidata.
+        A match needs an image and links to at least 25 Wikimedia sites.
+        For cities, the program also checks the name, country and coordinates
+        against GeoNames.
+      </p>
+      <p>
+        A separate request asks Terra to identify the subjects from the
+        verified titles alone.
+      </p>
+      <pre><code>Assess each article title independently from your own knowledge.</code></pre>
+      <p>
+        Terra must recall a person’s birth year or a city’s country code
+        and supply two or three facts and two or three visual features.
+        The program checks the year or country code against Wikidata.
+        Each refresh can add up to two people and one city.
       </p>
 
-      <h2>How we add subjects</h2>
+      <h3>Things</h3>
       <p>
-        Each day, we look for gaps in the archive and take suggestions from
-        U.S. headlines. For a new person or place, we check the name against
-        Wikidata and look for a public image and coverage across at least
-        25 Wikimedia sites. We also match cities to GeoNames by name,
-        country and location.
+        GPT-4o proposes 12 topics based on the existing list. A separate
+        request asks for 12 more based on the headlines.
       </p>
+      <pre><code>Extract the underlying subject, not the article headline.</code></pre>
       <p>
-        We then give AI just the name. It has to recall the person’s birth year
-        or the city’s country, give specific facts and describe details it could
-        draw. We then ask two models to score the subject. Either can decline
-        if it doesn’t know enough. We add up to one person and one place
-        a day, each with three complete runs from each model. These checks favor subjects with a large public record.
-      </p>
-      <p>
-        AI draws each icon as a set of shapes. We check the paths, apply
-        the colors and shading, and fit the drawing to the same small square.
-        A new subject needs a usable drawing before it can appear here.
+        The program uses text-embedding-3-small to find similar names.
+        GPT-4o reviews them for duplicates and rejects topics tied to a
+        single story. Up to three topics from each list go on to scoring.
       </p>
 
-      <h2><a routerLink="/people">People</a></h2>
+      <h2>How scoring works</h2>
       <p>
-        We kept our original 1,000
-        <a href="https://www.nobelprize.org/prizes/lists/all-nobel-prizes/">Nobel laureates</a>
-        and looked for people known beyond the prize categories. To estimate
-        recognition, we counted repeat appearances among the most read
-        biographies in 93 language editions of Wikipedia. We checked eight
-        months spread over three years.
+        GPT-6.2 Astra and Claude Fable 5.2 each score a new subject three
+        times. The site averages each model’s scores first, then averages
+        those results across models.
       </p>
       <p>
-        We gave bigger editions more influence, but an edition with eight
-        times the traffic got just twice the weight. Those readings counted
-        for two thirds of our estimate. The remaining third came from
-        worldwide readership across three releases of
-        <a href="https://qrank.toolforge.org/">QRank</a>.
-      </p>
-      <p>
-        We compared 1,024 possible lists of 1,000 names from 90,976 people.
-        Widely read biographies had a better chance of selection. We kept
-        the list that most closely matched the readership pattern by
-        occupation, birthplace, era and number of languages with regular
-        readers. Matching <a href="https://www.wikidata.org/">Wikidata</a> IDs
-        revealed 19 people already in the archive, so we added 981.
-      </p>
-      <p>
-        Nobel laureates made up about half of those first 1,981 profiles.
-        The selection also favors people with extensive Wikipedia coverage.
-      </p>
-      <p>
-        We describe each skill through actions we can observe in public work.
-        For teaching, we asked whether the person used examples or a sequence
-        of steps to make an unfamiliar idea clear to a newcomer.
-      </p>
-      <p>
-        For this initial archive, two models each scored all 55 skills three times per person on a
-        scale of 1 to 100. For the 981 additions, one model received one
-        person at a time. The other received groups of up to ten, reshuffled
-        for each run. The other names in a group can influence a score.
-        We required a score for each skill even when the public record
-        offered few clues.
-      </p>
-      <p>
-        We later added 17 characteristics, bringing the list to 72.
-        We kept the original scores and asked both models to rate the
-        new characteristics three times each for all 1,983 people in the
-        archive at the time. For intelligence, we asked how readily someone
-        grasped an unfamiliar idea and applied it in a new situation.
-        For extroversion, we looked at how often someone chose to start a
-        social interaction.
-      </p>
-      <p>
-        Higher scores mean the models saw more of a characteristic in
-        public examples. Where evidence was thin, we asked them to stay
-        close to 50. Public appearances can be a poor guide to how someone
-        acts in private.
-      </p>
-      <p class="credit">
-        We selected and adapted biography records from
-        <a href="https://pantheon.world/en/data/permissions">Pantheon by Datawheel</a>
-        (<a href="https://doi.org/10.1038/sdata.2015.75">Yu et al.</a>).
-        We share the adapted list under
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+        Either model can decline a person or place if it lacks enough
+        information. A profile is published only after all six responses
+        contain a valid score for every characteristic and the icon is ready.
       </p>
 
-      <h2><a routerLink="/places">Places</a></h2>
       <p>
-        We started with 1,000 cities, towns and smaller settlements across 243
-        countries and territories. We gave the models each place’s name and
-        location along with ten questions about everyday life. For visible
-        history, we asked how clearly someone running errands could see
-        different eras side by side.
-      </p>
-      <p>
-        We used the same scale everywhere. A 1 meant the quality was barely
-        evident, 50 meant typical worldwide and 100 meant exceptionally strong.
-        We asked both models to judge each place independently. One received
-        a single place at a time. The other received groups of ten that we
-        reshuffled for each of three runs.
-      </p>
-      <p>
-        The People and Places tables and charts show the average of each selected
-        model’s three runs. With <strong>All</strong> selected, each available
-        model carries equal weight.
-      </p>
-      <p>
-        For each skill or quality, the chart marks the median score across
-        the archive using the models you selected.
-      </p>
-      <p>
-        To find <strong>Similar people</strong> and <strong>Similar places</strong>,
-        we use Pearson’s <em>r</em> to compare the pattern of high and low scores
-        across all 72 skills or all 10 place qualities. The closer <em>r</em> is
-        to 1, the more the patterns line up, even if one profile scores higher
-        overall. We show up to three matches with an <em>r</em> of at least 0.5.
-        Changing the model recalculates the matches. Choosing which scores to
-        display changes only the charts.
-      </p>
-      <p class="credit">
-        We adapted place names and locations from
-        <a href="https://www.geonames.org/">GeoNames</a> under
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        Earlier prompts for people and places included a description of
+        each characteristic. New prompts use just the characteristic names.
       </p>
 
-      <h2><a routerLink="/things">Things</a></h2>
+      <h3><a routerLink="/people">People</a></h3>
       <p>
-        Each day we ask AI to suggest new topics based on the archive and
-        current U.S. headlines. We screen out duplicates, including alternate
-        names for the same subject. For scoring, we pass along just the topic
-        name and ask for an estimate of its relevance in each year from 1980
-        through 2020.
+        Each model receives the person’s name, Wikidata ID and a list of
+        72 characteristics, including creativity, intelligence and extroversion.
+      </p>
+      <pre><code>Score this person on each characteristic from 1 to 100.</code></pre>
+
+      <h3><a routerLink="/places">Places</a></h3>
+      <p>
+        Each model receives the city’s name, region, country and GeoNames
+        ID, plus ten characteristics, including sociability, visible history
+        and futurism.
+      </p>
+      <pre><code>Score this place on each characteristic from 1 to 100.</code></pre>
+
+      <h3><a routerLink="/things">Things</a></h3>
+      <p>
+        Each model receives the topic name and returns 41 annual scores.
+        Earlier GPT-4o scores also contribute to the yearly averages where
+        available.
+      </p>
+      <pre><code>Score the worldwide relevance of each topic from 0 to 100 for each year from 1980 through 2020.</code></pre>
+
+      <h2>Similarity</h2>
+      <p>
+        The site uses Pearson’s correlation coefficient (<em>r</em>) to
+        compare patterns across all 72 characteristics for people, all ten
+        for places or all 41 years for things. Two topics can have a high
+        correlation if their scores rise and fall together, even if one
+        consistently scores higher.
       </p>
       <p>
-        Two models each score every topic three times. When we rescored
-        the original 373 topics, one model saw one topic at a time. The
-        other saw groups of up to five, reshuffled for each run. We kept
-        the earlier model’s scores, which you can select in the model menu.
+        Each page shows up to three matches from the same section, ranked
+        by <em>r</em>. The minimum correlation is 0.5.
       </p>
+
+      <h2>How icons are drawn</h2>
       <p>
-        For each year we average the runs from each selected model,
-        then give those models equal weight. The archive’s <strong>Avg</strong>
-        column averages the 41 yearly scores. A score of 75% means the
-        model rated the topic’s relevance at 75 out of 100. We didn’t
-        survey people to find out how many followed the topic.
+        GPT-6.1 Terra receives the subject’s name, an accent color and four
+        reference icons. For people and places, it also gets the visual
+        details from the earlier check.
       </p>
+      <pre><code>Before writing paths, decide on the most diagnostic silhouette and two identifying details.</code></pre>
       <p>
-        To find <strong>Similar things</strong>, we compare the chart with
-        the other topics in the original archive and recent additions. We use Pearson correlation to
-        measure how closely their scores rise and fall together. We show
-        up to three matches with a correlation of at least 0.5.
+        Terra returns a series of shapes on a 48 × 48 grid. Each layer
+        specifies a path and a paint name. The program validates the paths,
+        applies the colors, outlines and shading, and centers the drawing
+        in a 64 × 64 SVG.
       </p>
+      <p class="credit"><a href="/assets/data-credits.html">Data credits and licenses</a></p>
     </div>
   </article>
-
   <fd-footer></fd-footer>
 </ion-content>

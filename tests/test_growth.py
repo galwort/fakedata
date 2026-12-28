@@ -24,7 +24,7 @@ DECLINE = {'sufficient': False, 'scores': None}
 
 def card(kind, start=1):
     # Wire order must not affect the order of scores in the archive.
-    keys = growth.contract(kind)[2]
+    keys = list(growth.profile_labels(kind).values())
     values = list(range(start, start + len(keys) - 1)) + [100]
     return {'sufficient': True, 'scores': dict(reversed(list(zip(keys, values))))}
 
@@ -63,7 +63,7 @@ class GrowthTest(unittest.TestCase):
         self.ref.delete.assert_not_called()
 
     def check_publish(self, kind, item):
-        self.discover.return_value = [item, dict(item, id='unused')]
+        self.discover.return_value = [item]
         starts = {'gpt-6.2-astra': (1, 2, 3), 'claude-fable-5-2': (11, 12, 13)}
         replies = {model: iter(offsets) for model, offsets in starts.items()}
         self.send.side_effect = lambda request: card(kind, next(replies[request['model']]))
@@ -79,7 +79,8 @@ class GrowthTest(unittest.TestCase):
         self.assertIsNotNone(doc['insert_time'].utcoffset())
         self.assertEqual(doc['icon_svg'], SVG)
         self.assertEqual(doc['icon_model'], growth.illustrations.MODEL)
-        keys = growth.contract(kind)[2]
+        keys = list(growth.profile_labels(kind).values())
+        self.assertEqual(doc['scoring_prompt'], 'labels-v1')
         self.assertEqual(set(doc['scores']), set(starts))
         self.assertCountEqual([c.args[0]['model'] for c in self.send.call_args_list], list(starts) * 3)
         for model, offsets in starts.items():
@@ -107,6 +108,33 @@ class GrowthTest(unittest.TestCase):
         self.check_publish('people', PERSON)
         doc = self.ref.create.call_args.args[0]
         self.assertEqual(len(doc['scores'][growth.SCORER]), 3 * 72)
+
+    @patch.object(growth.activity, 'record')
+    def test_two_people_can_publish_with_six_runs_and_one_drawing_each(self, record):
+        second = dict(PERSON, id='Q7259', qid='Q7259', name='Ada Lovelace')
+        third = dict(PERSON, id='Q1', qid='Q1', name='Third candidate')
+        self.discover.return_value = [PERSON, second, third]
+        self.assertTrue(self.grow())
+        self.assertEqual(self.collection.document.call_args_list, [call('Q3335'), call('Q7259')])
+        self.assertEqual(self.render.call_count, 2)
+        self.assertEqual(self.send.call_count, 12)
+        self.assertEqual(self.ref.create.call_count, 2)
+        for event, person in zip(self.ref.create.call_args_list, [PERSON, second]):
+            doc = event.args[0]
+            self.assertEqual(doc['id'], person['id'])
+            self.assertEqual({m: len(s) for m, s in doc['scores'].items()},
+                             {m: 3 * 72 for m in growth.SCORERS})
+            record.assert_any_call('people', 'published', person['name'])
+        record.assert_called_with('people', 'skipped', third['name'], 'daily_limit')
+
+    def test_second_decline_does_not_undo_first_publication(self):
+        self.discover.return_value = [PERSON, dict(PERSON, id='Q7259', name='Ada Lovelace')]
+        self.send.side_effect = lambda req: (
+            DECLINE if json.loads(req['input'])['id'] == 'Q7259' else card('people'))
+        self.assertTrue(self.grow())
+        self.ref.create.assert_called_once()
+        self.render.assert_called_once()
+        self.assertEqual(self.ref.create.call_args.args[0]['id'], PERSON['id'])
 
     def test_create_one_complete_place(self):
         self.check_publish('places', CITY)
@@ -215,7 +243,7 @@ class GrowthTest(unittest.TestCase):
         self.render.assert_not_called()
 
     def test_new_people_cannot_be_published_with_only_the_original_skills(self):
-        old = asset('people/scores.json')['traits']
+        old = [growth.profile_labels('people')[k] for k in asset('people/scores.json')['traits']]
         values = card('people')['scores']
         self.send.return_value = dict(sufficient=True, scores={key: values[key] for key in old})
         with self.assertRaises(ValueError):
@@ -332,10 +360,13 @@ class ArchiveCompatibilityTest(unittest.TestCase):
         self.assertEqual(len(set(keys)), 72)
         self.assertEqual(keys, sorted(original + everyday))
         scorecard = schema['properties']['scores']['anyOf'][0]
-        self.assertEqual(scorecard['required'], keys)
+        public_labels = [row[1] for row in sorted(tuples)]
+        self.assertEqual(scorecard['required'], public_labels)
+        self.assertEqual(instruction.splitlines()[2:], public_labels)
+        self.assertNotIn('typical', instruction)
         for key, label, behavior, _ in tuples:
-            self.assertIn(f'{key} — {label} — {behavior}', instruction)
-            self.assertEqual(scorecard['properties'][key], {'type': 'integer', 'minimum': 1, 'maximum': 100})
+            self.assertNotIn(behavior, instruction)
+            self.assertEqual(scorecard['properties'][label], {'type': 'integer', 'minimum': 1, 'maximum': 100})
         labels = {key: label for key, label, _, _ in tuples}
         self.assertEqual([labels[k] for k in ('empathy', 'empathy_response', 'curiosity', 'curiosity_interest')],
                          ['Perspective-taking', 'Empathy', 'Inquiry', 'Curiosity'])
@@ -346,7 +377,26 @@ class ArchiveCompatibilityTest(unittest.TestCase):
         self.assertCountEqual(growth.SEED['places'],
                               [{k: p[k] for k in fields} for p in scores['places']])
         self.assertEqual(growth.RUBRICS['places'], scores['questions'])
-        self.assertEqual(growth.contract('places')[2], [q['key'] for q in scores['questions']])
+        instruction, schema, keys = growth.contract('places')
+        self.assertEqual(keys, [q['key'] for q in scores['questions']])
+        labels = [q['name'] for q in scores['questions']]
+        self.assertEqual(instruction.splitlines()[2:], labels)
+        self.assertEqual(schema['properties']['scores']['anyOf'][0]['required'], labels)
+        for item in scores['questions']:
+            self.assertNotIn(item['question'], instruction)
+
+    def test_scoring_uses_public_labels_and_preserves_distinct_storage_keys(self):
+        expected = {'empathy': 25, 'empathy_response': 82, 'curiosity': 71, 'curiosity_interest': 13}
+        def respond(request):
+            scores = card('people')
+            scores['scores'].update({'Perspective-taking': 25, 'Empathy': 82, 'Inquiry': 71, 'Curiosity': 13})
+            self.assertNotIn('empathy_response', json.dumps(request))
+            self.assertNotIn('curiosity_interest', json.dumps(request))
+            return scores
+        for model in growth.SCORERS:
+            values = growth.score('people', {'name': 'Example'}, respond, model)
+            ordered = dict(zip(growth.contract('people')[2], values))
+            self.assertEqual({key: ordered[key] for key in expected}, expected)
 
 
 class ProviderTest(unittest.TestCase):
