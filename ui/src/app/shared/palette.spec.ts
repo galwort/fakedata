@@ -1,6 +1,17 @@
-import { topicTitle, topicHeading } from './palette';
+import { thingTabTitle, topicTitle, topicHeading } from './palette';
 
 describe('Thing labels', () => {
+  it('uses sentence spelling in the tab while keeping the standalone heading', () => {
+    expect(thingTabTitle('opera')).toBe('data on opera');
+    expect(thingTabTitle('black-holes', 'black holes')).toBe('data on black holes');
+    expect(topicHeading('black-holes', 'Black holes')).toBe('Black holes');
+    expect(thingTabTitle('microsoft')).toBe('data on Microsoft');
+    expect(thingTabTitle('nfl')).toBe('data on NFL');
+    expect(thingTabTitle('children-s-welfare')).toBe('data on children’s welfare');
+    expect(thingTabTitle('history-of-rome', 'history of Rome')).toBe('data on history of Rome');
+    expect(thingTabTitle('history-of-rome')).toBe('data on history of Rome');
+  });
+
   it('uses saved labels verbatim and repairs historical slugs', () => {
     expect(topicHeading('children-s-welfare')).toBe('Children’s welfare');
     expect(topicHeading('women-s-soccer')).toBe('Women’s soccer');

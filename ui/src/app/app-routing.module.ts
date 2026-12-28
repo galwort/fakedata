@@ -2,7 +2,7 @@ import { inject, Injectable, NgModule } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRouteSnapshot, Router, PreloadAllModules, RouterModule, RouterStateSnapshot, Routes, TitleStrategy } from '@angular/router';
 import { legacyProfileId } from './shared/profile-slugs';
-import { topicTitle, withdrawnTopics } from './shared/palette';
+import { thingTabTitle, withdrawnTopics } from './shared/palette';
 
 // Route resolvers block the page, including its loading placeholder. Set the
 // section title immediately and let the profile name arrive with the data.
@@ -65,7 +65,7 @@ const routes: Routes = [
     path: 'on/:topic',
     canActivate: [(route: ActivatedRouteSnapshot) => withdrawnTopics.has(route.params['topic'])
       ? inject(Router).parseUrl('/things') : true],
-    title: route => `data on ${topicTitle(route.params['topic'])}`,
+    title: route => thingTabTitle(route.params['topic']),
     loadChildren: () =>
       import('./pages/on/on.module').then((m) => m.OnPageModule),
   },

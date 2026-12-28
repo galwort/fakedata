@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import { environment } from 'src/environments/environment';
 import { Chart, registerables } from 'chart.js';
-import { colorFor, topicHeading, topicTitle, withdrawnTopics } from 'src/app/shared/palette';
+import { colorFor, thingTabTitle, topicHeading, withdrawnTopics } from 'src/app/shared/palette';
 import { withTimeout } from '../../shared/with-timeout';
 import { ProfileFilters } from 'src/app/shared/profile-filters';
 import { topicIcon } from 'src/app/shared/icons';
@@ -155,9 +155,10 @@ export class OnPage implements OnInit, OnDestroy {
     if (!data || request !== this.request) return;
     this.icon = topicIcon(requested, data['icon_svg']);
     this.heading = topicHeading(requested, data['displayName']);
+    const tabTitle = thingTabTitle(requested, data['inlineName']);
     // Ionic retains earlier views. Only the active detail can update the tab.
     if (this.router.isActive(this.router.createUrlTree(['/on', requested]), false)) {
-      this.title.setTitle('data on ' + topicTitle(requested, data['displayName']));
+      this.title.setTitle(tabTitle);
     }
   }
 

@@ -35,6 +35,7 @@ const labels = new Map([
   ['meta', 'Meta'],
   ['mexico', 'Mexico'],
   ['microsoft', 'Microsoft'],
+  ['nfl', 'NFL'],
   ['nigeria', 'Nigeria'],
   ['pakistan', 'Pakistan'],
   ['republican', 'Republican'],
@@ -44,6 +45,7 @@ const labels = new Map([
   ['super-bowl', 'Super Bowl'],
   ['tv', 'TV'],
   ['us-china-relations', 'US–China relations'],
+  ['us-cuba-relations', 'US-Cuba relations'],
   ['us-politics', 'US politics'],
   ['women-s-soccer', 'women’s soccer'],
   ['walmart', 'Walmart'],
@@ -58,6 +60,14 @@ export function topicTitle(id: string, displayName?: unknown): string {
   if (typeof displayName === 'string' && displayName.trim()) return displayName.trim();
   const slug = id.replace(/[-_\s]+/g, '-');
   return labels.get(slug) ?? slug.replace(/-/g, ' ');
+}
+
+// A tab completes the same sentence as the home banner. Remember the inline
+// spelling for back navigation, when Ionic can reuse a page without fetching it.
+const inlineNames = new Map<string, string>();
+export function thingTabTitle(id: string, inlineName?: unknown): string {
+  if (typeof inlineName === 'string' && inlineName.trim()) inlineNames.set(id, inlineName.trim());
+  return 'data on ' + topicTitle(id, inlineNames.get(id));
 }
 
 // Only infer sentence case for legacy IDs. The saved display name may start
