@@ -17,28 +17,12 @@
     </div>
   </section>
 
-  <section class="latest" *ngIf="cards.length">
-    <div class="fd-page">
-      <div class="section-head">
-        <h2>The Latest</h2>
-        <a routerLink="/things">See all things →</a>
-      </div>
-      <div class="grid">
-        <fd-topic-card
-          *ngFor="let t of cards"
-          [style.--c]="t.color"
-          [title]="t.title"
-          [topicId]="t.id"
-          [icon]="t.icon"
-          [points]="t.points"
-          [endX]="t.endX"
-          [endY]="t.endY"
-          [meta]="t.meta"
-          (click)="open(t.id)"
-        ></fd-topic-card>
-      </div>
-    </div>
-  </section>
+  <main class="fd-page layout" *ngIf="loaded || cards.length">
+    <fd-comparison *ngIf="pairs.length" [pairs]="pairs"></fd-comparison>
+    <fd-ranking *ngIf="ranked.length" [archives]="ranked"></fd-ranking>
+    <fd-latest *ngIf="cards.length" class="latest" [cards]="cards"></fd-latest>
+    <p *ngIf="!ranked.length && !cards.length" role="status">Couldn’t load the homepage. Please try again.</p>
+  </main>
 
-  <fd-footer *ngIf="loaded"></fd-footer>
+  <fd-footer *ngIf="loaded" [compact]="true"></fd-footer>
 </ion-content>

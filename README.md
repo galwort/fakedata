@@ -19,6 +19,26 @@ constant profiles when ranking. The characteristic filter controls which
 axes appear on the chart and its previews. The defaults live in
 `people-traits.ts` and `places-traits.ts`.
 
+## Homepage
+
+Each page load draws a feature from the reviewed pairs in
+`ui/src/app/pages/home/comparisons.json` and any published daily pairs.
+The file uses stable IDs. For Things the third value selects a year to
+highlight on the relevance chart. People and Places compare their six
+default axes. The charts and captions use the archive scores.
+
+Best and Worst draw a profile archive, direction and trait independently.
+Each ranking uses all models and profiles available for that trait.
+Ties share a rank. The Latest starts with the two newest entries from each
+archive. Single-section filters show up to six entries. Only timestamped
+profile additions count as recent, and Things use their last scoring time.
+The desktop grid becomes a list below the charts at 820px and narrower.
+
+`python tools/home_snapshot.py` refreshes the public Things snapshot in
+`ui/src/assets/home-things.json`. The homepage merges newer Firestore entries
+on every load. Periodically refresh the snapshot to keep those reads small.
+Publishing new entries requires no frontend deployment.
+
 ## Things archive
 
 For each thing, a model estimates its relevance for every year from 1980

@@ -1,43 +1,7 @@
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import {
-  getFirestore,
-  collection,
-  getDocs,
-  query,
-  where,
-  orderBy,
-  limit,
-} from 'firebase/firestore';
-import { environment } from 'src/environments/environment';
-import { Router } from '@angular/router';
-import { colorFor, topicHeading, withdrawnTopics } from 'src/app/shared/palette';
-import { seriesFor, sparkline } from 'src/app/shared/trends';
-import { topicIcon } from 'src/app/shared/icons';
-import { loadAdditions } from '../../shared/additions';
-import { loadRegistry, parsePersonAddition } from '../people/people-data';
-import { extendPlaces, loadPlaces } from '../places/places-data';
 import { buildRotation, Headline } from './home-rotation';
-
-const app = getApps().length ? getApp() : initializeApp(environment.firebase);
-const db = getFirestore(app);
-
-// How many recently-updated topics make the front page. Keep at or below 30,
-// the limit for a Firestore 'in' query.
-const LATEST_COUNT = 12;
-
-interface TopicCard {
-  id: string;
-  title: string;
-  inlineName?: string;
-  icon?: string;
-  color: string;
-  meta: string;
-  points: string;
-  endX: number;
-  endY: number;
-  modifiedMs: number;
-}
+import { HomeArchive, HomeCard, RankedArchive, homePeople, homePlaces, homeThings } from './home-data';
+import { comparisons, Pair } from './home-charts';
 
 @Component({
   selector: 'app-home',
@@ -45,7 +9,9 @@ interface TopicCard {
   styleUrls: ['home.page.scss'],
 })
 export class HomePage implements OnInit, OnDestroy {
-  cards: TopicCard[] = [];
+  cards: HomeCard[] = [];
+  ranked: RankedArchive[] = [];
+  pairs: Pair[] = [];
   loaded = false;
   private entries: Headline[] = [];
   measureText = '';
@@ -54,8 +20,6 @@ export class HomePage implements OnInit, OnDestroy {
   private entered = false;
   private destroyed = false;
   private stopFitting?: () => void;
-
-  constructor(private router: Router) {}
 
   get rotation() { return this.entries; }
 
@@ -115,81 +79,24 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   async fetchData() {
-    // Keep the remaining sections usable if an archive is unavailable.
-    const [cards, people, places] = await Promise.all([
-      this.latestCards().catch(() => []),
-      this.peopleForBanner().catch(() => []),
-      this.placesForBanner().catch(() => []),
-    ]);
+    const archives = await Promise.all([homeThings(), homePeople(), homePlaces()].map(
+      request => request.catch(() => undefined)
+    ));
     if (this.destroyed) return;
-    this.cards = cards;
-    this.rotation = buildRotation(cards, people, places, LATEST_COUNT);
+    const available = archives.filter((a): a is HomeArchive => !!a?.cards.length);
+    this.ranked = available.filter((a): a is RankedArchive => a.kind !== 'things');
+    this.pairs = comparisons(available);
+
+    // Only daily profiles have a publication time. Use the whole archive for
+    // rankings and the banner, without presenting the original roster as new.
+    this.cards = available.reduce<HomeCard[]>((cards, a) =>
+      cards.concat(a.cards.filter(c => c.modifiedMs > 0)), []
+    ).sort((a, b) => b.modifiedMs - a.modifiedMs);
+    const subjects = (archive?: HomeArchive) =>
+      archive?.cards.map(card => ({ id: card.id, name: card.title })) ?? [];
+    this.rotation = buildRotation(this.cards.filter(c => c.kind === 'things').slice(0, 12),
+      subjects(archives[1]), subjects(archives[2]), 12);
     this.loaded = true;
-  }
-
-  private async peopleForBanner() {
-    // Only the registry is needed here. Leave the full skill scores for the profiles.
-    const [registry, additions] = await Promise.all([loadRegistry(), loadAdditions('people')]);
-    if (!additions.length) return registry.people;
-    const people = new Map(registry.people.map(person => [person.id, person]));
-    for (const doc of additions) {
-      const person = parsePersonAddition(doc);
-      if (person && !people.has(person.id)) people.set(person.id, person);
-    }
-    return Array.from(people.values());
-  }
-
-  private async placesForBanner() {
-    const [archive, additions] = await Promise.all([loadPlaces(), loadAdditions('places')]);
-    return extendPlaces(archive, additions).places;
-  }
-
-  private async latestCards(): Promise<TopicCard[]> {
-    const topicsSnap = await getDocs(
-      query(
-        collection(db, 'topics'),
-        orderBy('modified_time', 'desc'),
-        limit(LATEST_COUNT + withdrawnTopics.size)
-      )
-    );
-    const latest = topicsSnap.docs.filter(d => !withdrawnTopics.has(d.id)).slice(0, LATEST_COUNT);
-    const ids = latest.map((d) => d.id);
-
-    const recordsByTopic: Record<string, any[]> = {};
-    if (ids.length) {
-      const relevanceSnap = await getDocs(
-        query(collection(db, 'relevance'), where('topic', 'in', ids))
-      );
-      for (const d of relevanceSnap.docs) {
-        const data = d.data() as any;
-        if (!data['topic']) continue;
-        (recordsByTopic[data['topic']] ||= []).push(data);
-      }
-    }
-
-    return latest.map((doc) => {
-      const data = doc.data() as any;
-      const modified = data['modified_time']?.toDate?.();
-      const updated = modified
-        ? `${
-            modified.getMonth() + 1
-          }/${modified.getDate()}/${modified.getFullYear()}`
-        : '';
-      const runs = data['runs'] ?? 0;
-      const spark = sparkline(seriesFor(recordsByTopic[doc.id] ?? []));
-      return {
-        id: doc.id,
-        title: topicHeading(doc.id, data['displayName']),
-        inlineName: data['inlineName'] ?? data['displayName'],
-        icon: topicIcon(doc.id, data['icon_svg']),
-        color: colorFor(doc.id),
-        meta: [updated && `Updated ${updated}`, `${runs} run${runs === 1 ? '' : 's'}`]
-          .filter(Boolean)
-          .join(' · '),
-        modifiedMs: modified ? modified.getTime() : 0,
-        ...spark,
-      };
-    });
   }
 
   @HostListener('document:visibilitychange')
@@ -200,9 +107,5 @@ export class HomePage implements OnInit, OnDestroy {
     this.timer = setInterval(() => {
       this.rotationIndex = (this.rotationIndex + 1) % this.rotation.length;
     }, 5000);
-  }
-
-  open(topicId: string) {
-    this.router.navigate(['/on/', topicId]);
   }
 }

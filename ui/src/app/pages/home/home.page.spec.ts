@@ -146,7 +146,7 @@ describe('HomePage', () => {
     const longest = 'Princess Margaret, Countess of Snowdon';
     const icon = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>';
     component.cards = ['AI'].map(title => ({
-      title, id: title, icon, color: '', meta: '', points: '', endX: 0, endY: 0, modifiedMs: 0,
+      title, id: title, icon, color: '', meta: '', kind: 'things', values: Array(41).fill(.5), modifiedMs: 0,
     }));
     component.rotation = [
       { route: '/on', id: 'ai', title: 'AI', color: 'blue' },
@@ -155,7 +155,7 @@ describe('HomePage', () => {
     ];
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('fd-topic-card img')?.getAttribute('src')).toContain(encodeURIComponent(icon));
+    expect(host.querySelector('fd-latest img')?.getAttribute('src')).toContain(encodeURIComponent(icon));
     await customElements.whenDefined('ion-content');
     await host.querySelector('ion-content')!.componentOnReady();
     const heading = host.querySelector('h1')!;

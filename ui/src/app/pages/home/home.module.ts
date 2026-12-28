@@ -8,7 +8,9 @@ import { HomePageRoutingModule } from './home-routing.module';
 import { SparkleComponent } from 'src/app/shared/sparkle.component';
 import { PagePlaceholderComponent } from 'src/app/shared/page-placeholder.component';
 import { FooterComponent } from 'src/app/shared/footer.component';
-import { TopicCardComponent } from 'src/app/shared/topic-card.component';
+import { LatestComponent } from './latest.component';
+import { RankingComponent } from './ranking.component';
+import { ComparisonComponent } from './comparison.component';
 
 @NgModule({
   imports: [
@@ -19,7 +21,9 @@ import { TopicCardComponent } from 'src/app/shared/topic-card.component';
     SparkleComponent,
     FooterComponent,
     PagePlaceholderComponent,
-    TopicCardComponent,
+    LatestComponent,
+    RankingComponent,
+    ComparisonComponent,
   ],
   declarations: [HomePage],
 })

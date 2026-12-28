@@ -1,0 +1,53 @@
+<fd-section-header heading="The Latest">
+  <div role="group" aria-label="Filter the latest">
+    @for (filter of filters; track filter) {
+      <button type="button" [attr.aria-pressed]="filter === selected" [disabled]="!available.has(filter)"
+        (click)="show(filter)">{{ filter | titlecase }}</button>
+    }
+  </div>
+</fd-section-header>
+<div class="cards" aria-live="polite">
+  @for (item of visible; track item.card.kind + '/' + item.card.id) {
+    <a [routerLink]="[item.card.kind === 'things' ? '/on' : '/' + item.card.kind, item.card.id]"
+      [style.--accent]="item.card.color">
+      <fd-subject-icon [kind]="item.card.kind" [subjectId]="item.card.id" [svg]="item.card.icon"></fd-subject-icon>
+      <div class="label">
+        <h3>{{ item.card.title }}</h3>
+        <small>{{ item.card.meta }}</small>
+      </div>
+      @if (item.trend; as line) {
+        <svg viewBox="0 0 120 36" aria-hidden="true">
+          <polyline [attr.points]="line.points" stroke="currentColor" stroke-width="2.5"
+            stroke-linejoin="round" stroke-linecap="round" fill="none" />
+          <circle [attr.cx]="line.endX" [attr.cy]="line.endY" r="4" fill="currentColor" />
+        </svg>
+      } @else if (item.radar) {
+        <svg viewBox="-200 -114 400 228" aria-hidden="true">
+          <g stroke="#d5d5d5" stroke-width="4" fill="none">
+            <polygon [attr.points]="item.radar.grid" />
+            <polygon [attr.points]="item.radar.grid" transform="scale(.5)" stroke-width="8" />
+            @for (end of item.radar.ends; track $index) {
+              <line [attr.x2]="end[0]" [attr.y2]="end[1]" />
+            }
+          </g>
+          <polygon [attr.points]="item.radar.polygon" stroke="currentColor" stroke-width="7" fill="currentColor" fill-opacity=".18"/>
+          @for (dot of item.radar.dots; track $index) {
+            <circle [attr.cx]="dot[0]" [attr.cy]="dot[1]" r="8" fill="currentColor" />
+          }
+        </svg>
+      } @else {
+        <svg viewBox="-2 -2 104 60" aria-hidden="true">
+          @for (value of item.card.values; track i; let i = $index) {
+            <g [attr.transform]="'translate(0 ' + (i * 9 + 3) + ')'">
+              <rect width="100" height="5" fill="#ebebeb" />
+              <rect [attr.width]="value" height="5" fill="currentColor" />
+              @if (item.card.medians; as medians) {
+                <rect [attr.x]="medians[i] - .65" y="-1" width="1.3" height="7" fill="var(--fd-ink)" />
+              }
+            </g>
+          }
+        </svg>
+      }
+    </a>
+  }
+</div>
