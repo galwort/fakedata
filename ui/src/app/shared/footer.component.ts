@@ -30,7 +30,7 @@ import { SparkleComponent } from './sparkle.component';
     `
       .site-footer {
         margin-top: 5rem;
-        background: #1a1a1a;
+        background: var(--fd-masthead);
         color: #fff;
       }
 

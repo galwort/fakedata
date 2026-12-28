@@ -59,8 +59,7 @@ export class OnPage implements OnInit, OnDestroy {
   // Bind to this view's canvas only after Angular swaps out the placeholder.
   @ViewChild('relevanceChart')
   set canvas(ref: ElementRef<HTMLCanvasElement> | undefined) {
-    this.chart?.destroy();
-    this.chart = undefined;
+    this.releaseChart();
     if (ref) this.initializeChart(ref.nativeElement);
   }
 
@@ -72,7 +71,8 @@ export class OnPage implements OnInit, OnDestroy {
   topic_title = '';
   heading = '';
   records: any[] = [];
-  chart: any;
+  chart?: Chart<'line', number[], string>;
+  private themeObserver?: MutationObserver;
   color = '#1a1a1a';
   updated = '';
   hasData = false;
@@ -119,7 +119,13 @@ export class OnPage implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.request++;
+    this.releaseChart();
+  }
+
+  private releaseChart() {
+    this.themeObserver?.disconnect();
     this.chart?.destroy();
+    this.chart = undefined;
   }
 
   async fetchTopicMeta() {
@@ -154,7 +160,21 @@ export class OnPage implements OnInit, OnDestroy {
 
   initializeChart(canvas: HTMLCanvasElement) {
     const scores = this.currentSeries;
-    this.chart = new Chart(canvas, {
+    // Canvas pixels don't inherit CSS. Resolve the same theme tokens as the
+    // surrounding page once per palette change, then redraw without animation.
+    const colors = () => {
+      const css = getComputedStyle(canvas);
+      const token = (name: string) => css.getPropertyValue('--fd-' + name).trim();
+      return {
+        accent: css.color,
+        panel: token('panel') || token('paper'),
+        ink: token('ink'),
+        gray: token('gray'),
+        rule: token('rule'),
+      };
+    };
+    let paint = colors();
+    const chart = this.chart = new Chart<'line', number[], string>(canvas, {
       type: 'line',
       data: {
         labels: YEARS,
@@ -162,18 +182,18 @@ export class OnPage implements OnInit, OnDestroy {
           {
             label: 'Relevance',
             data: scores,
-            borderColor: this.color,
+            borderColor: () => paint.accent,
             borderWidth: 3,
             tension: 0,
             fill: false,
             pointRadius: scores.map((_, i) =>
               i === scores.length - 1 ? 4 : 0
             ),
-            pointBackgroundColor: this.color,
-            pointBorderColor: this.color,
+            pointBackgroundColor: () => paint.accent,
+            pointBorderColor: () => paint.accent,
             pointHoverRadius: 5,
-            pointHoverBackgroundColor: this.color,
-            pointHoverBorderColor: '#ffffff',
+            pointHoverBackgroundColor: () => paint.accent,
+            pointHoverBorderColor: () => paint.panel,
             pointHoverBorderWidth: 2,
           },
         ],
@@ -186,9 +206,9 @@ export class OnPage implements OnInit, OnDestroy {
         scales: {
           x: {
             grid: { display: false },
-            border: { color: '#1a1a1a', width: 2 },
+            border: { color: paint.ink, width: 2 },
             ticks: {
-              color: '#888888',
+              color: () => paint.gray,
               maxTicksLimit: 9,
               maxRotation: 0,
               font: { family: MONO, size: 12 },
@@ -198,9 +218,9 @@ export class OnPage implements OnInit, OnDestroy {
             min: 0,
             max: 1,
             border: { display: false },
-            grid: { color: '#e2e2e2', drawTicks: false },
+            grid: { color: () => paint.rule, drawTicks: false },
             ticks: {
-              color: '#888888',
+              color: () => paint.gray,
               stepSize: 0.25,
               padding: 8,
               callback: (value) => `${Math.round((value as number) * 100)}%`,
@@ -212,7 +232,8 @@ export class OnPage implements OnInit, OnDestroy {
           legend: { display: false },
           tooltip: {
             displayColors: false,
-            backgroundColor: '#1a1a1a',
+            backgroundColor: () => paint.ink,
+            bodyColor: () => paint.panel,
             padding: 12,
             cornerRadius: 0,
             caretSize: 0,
@@ -230,6 +251,12 @@ export class OnPage implements OnInit, OnDestroy {
         },
       },
     });
+    this.themeObserver = new MutationObserver(() => {
+      paint = colors();
+      chart.options.scales!['x']!.border!.color = paint.ink;
+      chart.update('none');
+    });
+    this.themeObserver.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   }
 
   // Correlate this topic's curve against a sample of other topics and keep

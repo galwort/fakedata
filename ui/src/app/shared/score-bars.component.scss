@@ -9,7 +9,7 @@
 .ticks {
   height: 2.75rem;
   font: 600 .6875rem var(--fd-mono);
-  color: #606060;
+  color: var(--fd-gray);
   text-transform: uppercase;
   letter-spacing: .05em;
 }
@@ -27,7 +27,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   text-align: right;
   font: .9375rem var(--fd-mono);
-  color: #606060;
+  color: var(--fd-gray);
   gap: .875rem;
 }
 strong { color: var(--score-ink); }

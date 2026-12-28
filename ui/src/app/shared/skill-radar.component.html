@@ -7,16 +7,16 @@
     </radialGradient>
   </defs>
   <polygon *ngFor="let points of grid; let i = index" class="grid" [attr.points]="points"
-           fill="none" [attr.stroke]="i === 3 ? '#b3b1b4' : '#d7d5d8'"
+           fill="none" [attr.stroke]="i === 3 ? 'var(--fd-rule-dark)' : 'var(--fd-rule)'"
            [attr.stroke-dasharray]="i % 2 ? null : '2 3'" />
-  <line *ngFor="let v of vertices" x1="0" y1="0" [attr.x2]="v.end[0]" [attr.y2]="v.end[1]" stroke="#d3d1d4" />
+  <line *ngFor="let v of vertices" x1="0" y1="0" [attr.x2]="v.end[0]" [attr.y2]="v.end[1]" stroke="var(--fd-rule)" />
   <polygon class="scores" [attr.points]="scores" [attr.fill]="'url(#' + gradientId + ')'"
            [attr.stroke]="color" stroke-width="2.25" stroke-linejoin="round" />
-  <polygon class="median" [attr.points]="medians" fill="none" stroke="#52535b"
+  <polygon class="median" [attr.points]="medians" fill="none" stroke="var(--fd-gray)"
            stroke-width="1.85" stroke-dasharray="5 4" stroke-linejoin="round" />
-  <circle cx="0" cy="0" r="2" fill="#848084" />
+  <circle cx="0" cy="0" r="2" fill="var(--fd-gray-light)" />
   <circle *ngFor="let v of vertices" class="dot" [attr.cx]="v.dot[0]" [attr.cy]="v.dot[1]"
-          [attr.r]="dotSize" [attr.fill]="color" stroke="#fff" [attr.stroke-width]="numbered ? 1 : 1.6" />
+          [attr.r]="dotSize" [attr.fill]="color" stroke="var(--fd-paper)" [attr.stroke-width]="numbered ? 1 : 1.6" />
   <g *ngFor="let v of vertices; let i = index" [attr.transform]="'translate(' + v.label + ')'">
     <text *ngIf="numbered" class="index" y="4.5">{{ i + 1 }}</text>
     <ng-container *ngIf="!numbered">

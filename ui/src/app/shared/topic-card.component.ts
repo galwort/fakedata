@@ -23,7 +23,7 @@ import { SubjectIconComponent } from './subject-icon.component';
     `
       :host {
         display: block;
-        background: var(--fd-paper);
+        background: var(--fd-panel, var(--fd-paper));
         border: 1px solid var(--fd-rule);
         border-top: 4px solid var(--c, var(--fd-ink));
         padding: 1.1rem 1.2rem 1.15rem;
@@ -90,6 +90,7 @@ import { SubjectIconComponent } from './subject-icon.component';
 
       @media (max-width: 820px) {
         :host(.compact-on-mobile) {
+          background: transparent;
           display: flex;
           align-items: center;
           gap: .65rem;

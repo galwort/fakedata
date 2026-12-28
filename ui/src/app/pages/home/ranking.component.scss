@@ -52,7 +52,7 @@ strong {
 small { color: var(--fd-gray); font-size: 1em; }
 b { text-align: right; font-weight: 600; }
 fd-subject-icon { --icon-size: 2.9rem; }
-.track { background: #ededed; height: 8px; }
+.track { background: var(--fd-track); height: 8px; }
 i { display: block; height: 100%; }
 
 @media (max-width: 960px) {

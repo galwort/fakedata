@@ -4,6 +4,7 @@ import { RouteReuseStrategy } from '@angular/router';
 
 import { IonicModule, IonicRouteStrategy } from '@ionic/angular';
 
+import { AppearanceComponent } from './appearance.component';
 import { AppComponent } from './app.component';
 import { AppRoutingModule } from './app-routing.module';
 import { SparkleComponent } from './shared/sparkle.component';
@@ -15,6 +16,7 @@ import { SparkleComponent } from './shared/sparkle.component';
     IonicModule.forRoot(),
     AppRoutingModule,
     SparkleComponent,
+    AppearanceComponent,
   ],
   providers: [{ provide: RouteReuseStrategy, useClass: IonicRouteStrategy }],
   bootstrap: [AppComponent],

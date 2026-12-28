@@ -23,7 +23,7 @@
         </svg>
       } @else if (item.radar) {
         <svg viewBox="-200 -114 400 228" aria-hidden="true">
-          <g stroke="#d5d5d5" stroke-width="4" fill="none">
+          <g stroke="var(--fd-graph-grid)" stroke-width="4" fill="none">
             <polygon [attr.points]="item.radar.grid" />
             <polygon [attr.points]="item.radar.grid" transform="scale(.5)" stroke-width="8" />
             @for (end of item.radar.ends; track $index) {
@@ -39,7 +39,7 @@
         <svg viewBox="-2 -2 104 60" aria-hidden="true">
           @for (value of item.card.values; track i; let i = $index) {
             <g [attr.transform]="'translate(0 ' + (i * 9 + 3) + ')'">
-              <rect width="100" height="5" fill="#ebebeb" />
+              <rect width="100" height="5" fill="var(--fd-track)" />
               <rect [attr.width]="value" height="5" fill="currentColor" />
               @if (item.card.medians; as medians) {
                 <rect [attr.x]="medians[i] - .65" y="-1" width="1.3" height="7" fill="var(--fd-ink)" />

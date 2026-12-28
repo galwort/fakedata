@@ -50,7 +50,7 @@ let nextId = 0;
   styleUrls: ['./skill-radar.component.scss'],
 })
 export class SkillRadarComponent {
-  @Input() color = '#810f7c';
+  @Input() color = 'var(--fd-purple)';
   @Input() compact = false;
   readonly gradientId = 'skill-radar-' + nextId++;
   vertices: Vertex[] = [];

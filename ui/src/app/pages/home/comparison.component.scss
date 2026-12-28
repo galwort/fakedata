@@ -8,7 +8,7 @@ h3 {
   align-items: baseline;
   font: 750 clamp(1.16rem, 2vw, 1.46rem)/1.18 var(--fd-sans);
   letter-spacing: -.035em;
-  span { color: #747474; font-size: .8em; font-weight: 500; }
+  span { color: var(--fd-gray); font-size: .8em; font-weight: 500; }
 }
 
 a {
@@ -29,7 +29,7 @@ a {
 
 .graph { position: relative; }
 svg { display: block; width: 100%; overflow: visible; }
-text { font: 500 8.6px var(--fd-mono); fill: #666; }
+text { font: 500 8.6px var(--fd-mono); fill: var(--fd-axis); }
 polyline { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 input {
   position: absolute;
@@ -42,7 +42,7 @@ input {
   touch-action: pan-y;
 }
 .graph:focus-within { outline: 2px solid var(--fd-blue); outline-offset: 2px; }
-p { margin: .9rem 0 0; color: #626262; font-size: .875rem; line-height: 1.45; }
+p { margin: .9rem 0 0; color: var(--fd-axis); font-size: .875rem; line-height: 1.45; }
 .profiles {
   display: grid;
   grid-template-columns: auto 1fr 5ch 5ch;
@@ -51,13 +51,13 @@ p { margin: .9rem 0 0; color: #626262; font-size: .875rem; line-height: 1.45; }
   font: 600 .8rem var(--fd-mono);
   & > div { display: contents; }
   span { font: 550 .89rem/2.45 var(--fd-sans); }
-  b { text-align: right; color: #006da5; }
-  b + b { color: #906000; }
+  b { text-align: right; color: var(--fd-text-blue); }
+  b + b { color: var(--fd-text-gold); }
 }
 .bars {
   display: grid;
   gap: 3px;
-  background: linear-gradient(to bottom, #eee 6px, transparent 6px 9px, #eee 9px);
+  background: linear-gradient(to bottom, var(--fd-track) 6px, transparent 6px 9px, var(--fd-track) 9px);
   i { height: 6px; background: var(--fd-blue); }
   i + i { background: var(--fd-gold); }
 }

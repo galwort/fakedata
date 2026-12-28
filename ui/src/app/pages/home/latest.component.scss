@@ -9,7 +9,7 @@ button {
   padding: 0;
   margin: -.5rem 0;
   font: 500 .875rem/2.5rem var(--fd-sans);
-  color: #686868;
+  color: var(--fd-axis);
 
   &:disabled { opacity: .5; cursor: default; }
   &:enabled:hover, &[aria-pressed=true] { color: var(--fd-ink); }
@@ -41,11 +41,12 @@ a {
   padding: .75rem clamp(.75rem, 1.75vw, 1.2rem) 1rem;
   border: 1px solid var(--fd-rule);
   border-top: 4px solid var(--accent);
+  background: var(--fd-panel);
   text-decoration: none;
   &:hover { background: var(--fd-paper-soft); }
 }
 
-a:focus-visible, button:focus-visible {
+:focus-visible {
   outline: 2px solid var(--fd-blue);
   outline-offset: 2px;
 }
@@ -71,7 +72,7 @@ small {
   font: 500 .6875rem/1.2 var(--fd-mono);
   text-transform: uppercase;
   letter-spacing: .07em;
-  color: #686868;
+  color: var(--fd-axis);
 }
 
 svg {
@@ -93,8 +94,8 @@ svg {
     gap: .625rem;
     min-height: 3.94rem;
     padding: .375rem 0;
-    border: 0;
-    border-bottom: 1px solid var(--fd-rule);
+    background: none;
+    border-width: 0 0 1px;
   }
 
   fd-subject-icon { --icon-size: 2.875rem; margin-left: -.1875rem; }

@@ -62,7 +62,7 @@ app-archive .results {
   td {
     padding: .85rem .7rem;
     font: .8125rem var(--fd-mono);
-    color: #565656;
+    color: color-mix(in srgb, var(--fd-gray) 70%, var(--fd-ink));
   }
   td.sorted { color: var(--fd-ink); font-weight: 600; }
   .name {

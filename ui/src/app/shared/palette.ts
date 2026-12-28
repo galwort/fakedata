@@ -1,10 +1,10 @@
 // The classic FiveThirtyEight chart palette.
 export const PALETTE = [
-  '#008fd5', // blue
-  '#fc4f30', // red
-  '#e5ae38', // gold
-  '#6d904f', // green
-  '#810f7c', // purple
+  'var(--fd-blue)', // blue
+  'var(--fd-red)', // red
+  'var(--fd-gold)', // gold
+  'var(--fd-green)', // green
+  'var(--fd-purple)', // purple
 ];
 
 // Keep Firestore IDs stable for links, score history and colors. These labels

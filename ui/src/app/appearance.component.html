@@ -1,0 +1,32 @@
+<button #trigger class="switch" type="button" (click)="open = !open" [attr.aria-expanded]="open"
+        aria-controls="fd-appearance" [attr.aria-label]="'Appearance, ' + mode" title="Appearance">
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    @if (dark) {
+      <path d="M20.8 14.5A9.3 9.3 0 0 1 9.5 3.2a9.3 9.3 0 1 0 11.3 11.3Z"/>
+      <path d="M17 1.45c.56 3.34 1.41 4.27 4.55 4.88C18.41 7 17.56 8 17 11.1 16.3 8 15.52 7 12.4 6.33c3.12-.61 3.9-1.54 4.6-4.88Z" fill="currentColor" stroke="none"/>
+    } @else {
+      <circle cx="12" cy="12" r="4.7"/>
+      <path d="M12 1v2.1M12 20.9V23M1 12h2.1M20.9 12H23M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5M4.2 19.8l1.5-1.5m12.6-12.6 1.5-1.5"/>
+    }
+  </svg>
+</button>
+<div id="fd-appearance" class="panel" role="group" aria-label="Appearance" [hidden]="!open">
+  <h2>Appearance</h2>
+  @for (item of modes; track item.id) {
+    <button type="button" [attr.aria-pressed]="mode === item.id" (click)="choose(item.id)">
+      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+        @switch (item.id) {
+          @case ('system') { <rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/> }
+          @case ('light') { <circle cx="12" cy="12" r="4.6"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5M4.2 19.8l1.5-1.5m12.6-12.6 1.5-1.5"/> }
+          @case ('dark') { <path d="M21.1 14.1A9.4 9.4 0 0 1 9.9 2.9a9.4 9.4 0 1 0 11.2 11.2Z"/> }
+        }
+      </svg>
+      {{ item.name }}
+      @if (item.id === mode) {
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" class="check">
+          <path d="M3.5 10.5 8 15l8.5-10"/>
+        </svg>
+      }
+    </button>
+  }
+</div>

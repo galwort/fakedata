@@ -10,7 +10,7 @@
     <div class="graph">
       <svg viewBox="0 0 340 148" aria-hidden="true">
         @for (v of ticks; track v) {
-          <line x1="32" x2="332" [attr.y1]="125-v*1.2" [attr.y2]="125-v*1.2" stroke="#dedede" stroke-width=".7"/>
+          <line x1="32" x2="332" [attr.y1]="125-v*1.2" [attr.y2]="125-v*1.2" stroke="var(--fd-rule)" stroke-width=".7"/>
           <text x="26" [attr.y]="128-v*1.2" text-anchor="end">{{ v }}%</text>
         }
         @for (year of years; track year) {
@@ -19,12 +19,12 @@
         <polyline [attr.points]="t.lineA" stroke="var(--fd-blue)" />
         <polyline [attr.points]="t.lineB" stroke="var(--fd-gold)" />
         <g [attr.transform]="'translate(' + (32 + index * step) + ',0)'">
-          <line y1="5" y2="125" stroke="#555" stroke-dasharray="2 2" stroke-width=".85" />
+          <line y1="5" y2="125" stroke="var(--fd-axis)" stroke-dasharray="2 2" stroke-width=".85" />
           @if (t.a[index] === t.b[index]) {
-            <circle [attr.cy]="125-t.a[index]*1.2" r="3.8" fill="white" stroke="var(--fd-ink)" stroke-width="1.8" />
+            <circle [attr.cy]="125-t.a[index]*1.2" r="3.8" fill="var(--fd-paper)" stroke="var(--fd-ink)" stroke-width="1.8" />
           } @else {
-            <circle [attr.cy]="125-t.a[index]*1.2" r="3.6" fill="var(--fd-blue)" stroke="white" />
-            <circle [attr.cy]="125-t.b[index]*1.2" r="3.6" fill="var(--fd-gold)" stroke="white" />
+            <circle [attr.cy]="125-t.a[index]*1.2" r="3.6" fill="var(--fd-blue)" stroke="var(--fd-paper)" />
+            <circle [attr.cy]="125-t.b[index]*1.2" r="3.6" fill="var(--fd-gold)" stroke="var(--fd-paper)" />
           }
         </g>
       </svg>

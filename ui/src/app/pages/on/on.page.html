@@ -38,7 +38,7 @@
       <h2 class="chart-title">Relevance of {{ topic_title }} over time</h2>
       <p class="chart-sub">Annual AI estimates, 1980–2020</p>
       <div class="chart-wrap">
-        <canvas #relevanceChart id="relevanceChart"></canvas>
+        <canvas #relevanceChart [style.color]="color" id="relevanceChart"></canvas>
       </div>
     </section>
 

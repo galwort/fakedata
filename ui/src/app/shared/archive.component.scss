@@ -22,7 +22,7 @@ input {
   min-width: 0;
   height: 42px;
   padding: 0 .8rem;
-  border: 2px solid;
+  border: 2px solid var(--fd-control, currentColor);
   border-radius: 0;
   color: var(--fd-ink);
   background: var(--fd-paper);
@@ -44,13 +44,13 @@ input:focus, .results:focus-visible { outline: 3px solid var(--fd-gold); }
 .results::-webkit-scrollbar { width: 10px; height: 10px; }
 .results::-webkit-scrollbar-track { background: var(--fd-paper-soft); }
 .results::-webkit-scrollbar-thumb {
-  background: #aaa;
+  background: var(--fd-gray-light);
   border: 2px solid var(--fd-paper-soft);
   border-radius: 8px;
 }
 .results::-webkit-scrollbar-thumb:hover { background: var(--fd-gray); }
 @supports not selector(::-webkit-scrollbar) {
-  .results { scrollbar-width: thin; scrollbar-color: #aaa var(--fd-paper-soft); }
+  .results { scrollbar-width: thin; scrollbar-color: var(--fd-gray-light) var(--fd-paper-soft); }
 }
 .empty {
   color: var(--fd-gray);

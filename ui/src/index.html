@@ -4,9 +4,26 @@
     <meta charset="utf-8" />
     <title>data</title>
 
+    <meta name="color-scheme" content="light dark" />
+    <style>html[data-theme=dark]{background:#141619}html[data-theme=light]{background:white}</style>
+    <meta name="theme-color" content="#1a1a1a" />
+    <script>
+      // Apply the device setting before first paint, including on slow connections.
+      (function () {
+        var root = document.documentElement;
+        var mode;
+        try { mode = localStorage.getItem('fd.appearance'); } catch (_) {}
+        if (mode !== 'dark' && mode !== 'light') mode = 'system';
+        var dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        root.dataset.appearance = mode;
+        root.dataset.theme = dark ? 'dark' : 'light';
+        root.style.colorScheme = root.dataset.theme;
+        document.querySelector('meta[name=theme-color]').content = dark ? '#0e0f11' : '#1a1a1a';
+      }());
+    </script>
+
     <base href="/" />
 
-    <meta name="color-scheme" content="light" />
     <meta
       name="viewport"
       content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
