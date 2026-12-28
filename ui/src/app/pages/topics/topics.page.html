@@ -19,7 +19,7 @@
         @for (topic of view; track topic.id) {
           <tr (click)="navigateToTopic(topic.id)">
             <th scope="row" class="name">
-              <a [routerLink]="['/on', topic.id]" (click)="$event.stopPropagation()">
+              <a [routerLink]="['/things', topic.id]" (click)="$event.stopPropagation()">
                 <fd-subject-icon kind="things" [subjectId]="topic.id" [svg]="topic.icon"></fd-subject-icon>
                 {{ topic.title }}
               </a>

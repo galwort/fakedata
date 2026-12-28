@@ -244,6 +244,6 @@ export class TopicsPage implements OnInit {
   }
 
   navigateToTopic(topicId: string) {
-    this.router.navigate(['/on', topicId]);
+    this.router.navigate(['/things', topicId]);
   }
 }

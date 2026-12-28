@@ -8,7 +8,7 @@ interface Subject {
 }
 
 export interface Headline {
-  route: '/people' | '/places' | '/on';
+  route: '/people' | '/places' | '/things';
   slug: string;
   title: string;
   color: string;
@@ -39,7 +39,7 @@ export function buildRotation(
   // The link completes "Data on …". Legacy topics already have sentence
   // labels in the catalog, while new topics supply their own spelling.
   const topics = sample(things, count).map(({ id, inlineName }): Headline =>
-    ({ route: '/on', slug: id, title: topicTitle(id, inlineName), color: colorFor(id) }));
+    ({ route: '/things', slug: id, title: topicTitle(id, inlineName), color: colorFor(id) }));
 
   // Pick a random starting order, then give every available archive one turn
   // per round. The largest collection shouldn't crowd the others out.

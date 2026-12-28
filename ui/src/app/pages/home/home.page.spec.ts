@@ -16,7 +16,7 @@ describe('Homepage rotation', () => {
     const entries = buildRotation(things, people, places, 12);
     expect(entries.length).toBe(6);
     for (let i = 0; i < entries.length; i += 3) {
-      expect(entries.slice(i, i + 3).map(item => item.route).sort()).toEqual(['/on', '/people', '/places']);
+      expect(entries.slice(i, i + 3).map(item => item.route).sort()).toEqual(['/people', '/places', '/things']);
     }
     expect(new Set(entries.map(item => item.route + '/' + item.slug)).size).toBe(6);
     expect(things.map(item => item.id)).toEqual(['ai', 'super-bowl']);
@@ -54,7 +54,7 @@ describe('HomePage', () => {
   const entries: Headline[] = [
     { route: '/people', slug: 'george-washington', title: 'George Washington', color: 'red' },
     { route: '/places', slug: 'hamburg', title: 'Hamburg', color: 'green' },
-    { route: '/on', slug: 'ai', title: 'AI', color: 'blue' },
+    { route: '/things', slug: 'ai', title: 'AI', color: 'blue' },
   ];
 
   beforeEach(async () => {
@@ -132,7 +132,7 @@ describe('HomePage', () => {
       const a = fixture.nativeElement.querySelector('a.topic') as HTMLAnchorElement;
       links[a.textContent!.trim()] = a.getAttribute('href')!;
     }
-    expect(links).toEqual({ AI: '/on/ai', 'Marie Curie': '/people/marie-curie', Kyoto: '/places/kyoto' });
+    expect(links).toEqual({ AI: '/things/ai', 'Marie Curie': '/people/marie-curie', Kyoto: '/places/kyoto' });
   });
 
   it('reuses one opaque headline, link and sparkle through long-to-short changes without a blank frame', fakeAsync(() => {
@@ -199,7 +199,7 @@ describe('HomePage', () => {
       title, id: title, icon, color: '', meta: '', kind: 'things', values: Array(41).fill(.5), modifiedMs: 0,
     }));
     component.rotation = [
-      { route: '/on', slug: 'ai', title: 'AI', color: 'blue' },
+      { route: '/things', slug: 'ai', title: 'AI', color: 'blue' },
       { route: '/people', slug: 'princess-margaret-countess-of-snowdon', title: longest, color: 'red' },
       { route: '/places', slug: 'kyoto', title: 'Kyoto', color: 'green' },
     ];

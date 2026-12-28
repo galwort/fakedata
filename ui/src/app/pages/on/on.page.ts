@@ -157,7 +157,7 @@ export class OnPage implements OnInit, OnDestroy {
     this.heading = topicHeading(requested, data['displayName']);
     const tabTitle = thingTabTitle(requested, data['inlineName']);
     // Ionic retains earlier views. Only the active detail can update the tab.
-    if (this.router.isActive(this.router.createUrlTree(['/on', requested]), false)) {
+    if (this.router.isActive(this.router.createUrlTree(['/things', requested]), false)) {
       this.title.setTitle(tabTitle);
     }
   }

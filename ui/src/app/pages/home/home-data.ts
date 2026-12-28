@@ -41,7 +41,7 @@ export interface RankedArchive {
 }
 
 export function routeFor(card: HomeCard) {
-  if (card.kind === 'things') return ['/on', card.id];
+  if (card.kind === 'things') return ['/things', card.id];
   return ['/' + card.kind, card.slug ?? profileSlug({ id: card.id, name: card.title })];
 }
 

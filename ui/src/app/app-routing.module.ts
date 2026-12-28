@@ -62,7 +62,16 @@ const routes: Routes = [
     pathMatch: 'full',
   },
   {
+    // Keep query parameters and fragments when opening an old bookmark.
     path: 'on/:topic',
+    pathMatch: 'full',
+    children: [],
+    canActivate: [(route: ActivatedRouteSnapshot) => inject(Router).createUrlTree(['/things', route.params['topic']], {
+      queryParams: route.queryParams, fragment: route.fragment ?? undefined,
+    })],
+  },
+  {
+    path: 'things/:topic',
     canActivate: [(route: ActivatedRouteSnapshot) => withdrawnTopics.has(route.params['topic'])
       ? inject(Router).parseUrl('/things') : true],
     title: route => thingTabTitle(route.params['topic']),

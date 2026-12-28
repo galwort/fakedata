@@ -40,7 +40,7 @@
             <div class="waiting" aria-hidden="true"><i></i><i></i><i></i></div>
           }
         }
-        <a *ngFor="let s of similar" [routerLink]="['/on', s.id]" [style.--accent]="s.color" [attr.data-r]="s.r">
+        <a *ngFor="let s of similar" [routerLink]="['/things', s.id]" [style.--accent]="s.color" [attr.data-r]="s.r">
           <fd-subject-icon kind="things" [subjectId]="s.bundledId || ''" [svg]="s.icon"></fd-subject-icon>
           <span class="name">{{ s.title }}</span>
           <span class="correlation" title="Pearson correlation across years">r = {{ s.r.toFixed(3) }}</span>

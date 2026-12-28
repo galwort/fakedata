@@ -48,9 +48,13 @@ without existing runs are eligible. A single Firestore batch creates all
 six records, updates the topic count and saves the mean series. A failed
 write leaves the topic pending. The historical GPT-4o records are retained.
 
-Browse the Things archive at `/things`. Existing links to `/topics` redirect
-there. Display names are separate from the Firestore IDs used for links
-and scoring history. New topics retain the proposed spelling and punctuation
+Browse the Things archive at `/things`. Individual histories use paths such as
+`/things/black-holes`. Old `/on/:topic` bookmarks redirect to `/things/:topic`
+with their query strings and fragments. The old `/topics` archive link still
+redirects to `/things`.
+
+Display names are separate from the Firestore IDs used for links and scoring
+history. New topics retain the proposed spelling and punctuation
 in `displayName`. The same generation request supplies `inlineName` for the
 homepage phrase “Data on …”. Only the initial letter may change case. The
 shared label helpers handle earlier ID-only records.

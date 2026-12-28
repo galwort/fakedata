@@ -56,7 +56,7 @@ describe('Things archive', () => {
     page.setTopics([topic('sports'), topic('food')], true);
     fixture.detectChanges();
     const link = host.querySelector('.name a');
-    expect(link?.getAttribute('href')).toBe('/on/sports');
+    expect(link?.getAttribute('href')).toBe('/things/sports');
     expect(host.querySelectorAll('.pending-value').length).toBe(4);
     expect(host.querySelector('tbody[fd-archive-rows]')).toBeNull();
     expect(host.querySelector('td.num')?.textContent?.trim()).toBe('');
@@ -96,7 +96,7 @@ describe('Things archive', () => {
       fixture.detectChanges();
       expect(page.view.map(row => row.id)).toEqual(['sportsrivalries']);
       expect(fixture.nativeElement.querySelector('.name').textContent.trim()).toBe('sports rivalries');
-      expect(fixture.nativeElement.querySelector('.name a').getAttribute('href')).toBe('/on/sportsrivalries');
+      expect(fixture.nativeElement.querySelector('.name a').getAttribute('href')).toBe('/things/sportsrivalries');
     }
     page.searchQuery = 'self driving';
     page.updateView();

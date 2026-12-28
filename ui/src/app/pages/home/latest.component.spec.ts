@@ -30,8 +30,8 @@ describe('Latest homepage cards', () => {
 
   it('interleaves the two newest of each kind, preserving distinct IDs and previews', () => {
     expect(host.querySelector('[aria-pressed=true]')!.textContent).toBe('All');
-    expect(links()).toEqual(['/on/item-0', '/people/george-washington', '/places/birmingham-united-kingdom',
-      '/on/item-1', '/people/marie-curie', '/places/paris']);
+    expect(links()).toEqual(['/things/item-0', '/people/george-washington', '/places/birmingham-united-kingdom',
+      '/things/item-1', '/people/marie-curie', '/places/paris']);
     const line = host.querySelector('polyline')!.getAttribute('points')!;
     expect(line.split(' ').length).toBe(41);
     expect(line).not.toContain('NaN');
@@ -43,7 +43,7 @@ describe('Latest homepage cards', () => {
     const buttons = host.querySelectorAll('button');
     buttons[3].click();
     fixture.detectChanges();
-    expect(links()).toEqual(things.slice(0, 6).map(t => '/on/' + t.id));
+    expect(links()).toEqual(things.slice(0, 6).map(t => '/things/' + t.id));
     buttons[1].click();
     fixture.detectChanges();
     expect(links()).toEqual(['/people/george-washington', '/people/marie-curie']);
@@ -54,7 +54,7 @@ describe('Latest homepage cards', () => {
     fixture.detectChanges();
     expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
     expect(buttons[2].disabled).toBeTrue();
-    expect(links()).toEqual(['/on/item-0', '/people/george-washington', '/on/item-1',
-      '/on/item-2', '/on/item-3', '/on/item-4']);
+    expect(links()).toEqual(['/things/item-0', '/people/george-washington', '/things/item-1',
+      '/things/item-2', '/things/item-3', '/things/item-4']);
   });
 });

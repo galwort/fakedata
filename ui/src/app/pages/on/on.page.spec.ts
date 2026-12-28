@@ -104,7 +104,7 @@ describe('Thing detail', () => {
 
     expect(host.querySelector('.similar h2')!.textContent).toBe('Similar things');
     const link = host.querySelector('.similar a')!;
-    expect(link.getAttribute('href')).toBe('/on/sports');
+    expect(link.getAttribute('href')).toBe('/things/sports');
     expect(link.querySelector('fd-subject-icon')).not.toBeNull();
     expect(link.querySelector('.name')!.textContent).toBe('sports');
     expect(link.querySelector('.correlation')!.textContent).toBe('r = 0.935');

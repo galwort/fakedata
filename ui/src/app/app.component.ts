@@ -10,7 +10,7 @@ import { takeWhile } from 'rxjs';
   styleUrls: ['app.component.scss'],
 })
 export class AppComponent {
-  constructor(private router: Router, @Inject(DOCUMENT) doc: Document) {
+  constructor(router: Router, @Inject(DOCUMENT) doc: Document) {
     // Keep the static placeholder while the first route's code is in flight.
     const loading = doc.getElementById('app-loading');
     if (!loading) return;
@@ -21,10 +21,5 @@ export class AppComponent {
       if (event instanceof NavigationError) loading.classList.add('failed');
       if (event instanceof NavigationEnd) loading.remove();
     });
-  }
-
-  // Thing detail pages use /on/:topic, outside the /things archive.
-  get inThings(): boolean {
-    return this.router.isActive('/things', false) || this.router.isActive('/on', false);
   }
 }

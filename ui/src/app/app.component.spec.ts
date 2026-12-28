@@ -54,7 +54,7 @@ describe('AppComponent', () => {
       ['/people/Q11571', 'People'],
       ['/places?search=Rome', 'Places'],
       ['/places/3169070?run=2#scores', 'Places'],
-      ['/on/coffee', 'Things'],
+      ['/things/coffee', 'Things'],
     ]) {
       await TestBed.inject(NgZone).run(() => TestBed.inject(Router).navigateByUrl(url));
       await fixture.whenStable();
