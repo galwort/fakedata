@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import Path
 import re
-from statistics import median
+from statistics import mean, median
 
 
 # Require a field of public work in common. Don't match on nationality, birth
@@ -44,14 +44,14 @@ def profiles():
 
 
 def profile_partner(kind, candidate, keys, runs):
-    """Compare the six displayed axes, using the mean of all three daily runs."""
+    """Compare the six displayed axes using all three runs from each model."""
     group = (candidate['country'] if kind == 'places'
              else occupation(candidate.get('description', '')) or occupation(candidate.get('hint', '')))
     if not group:
         return None
     archive = profiles()[kind]
     width = len(keys)
-    values = [sum(runs[keys.index(axis)::width]) / 3 for axis in archive['axes']]
+    values = [mean(runs[keys.index(axis)::width]) for axis in archive['axes']]
     best, partner = 0, None
     for other_id, scores in archive['groups'].get(group, {}).items():
         if candidate['id'] == other_id:

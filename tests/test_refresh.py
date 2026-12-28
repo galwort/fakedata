@@ -33,6 +33,7 @@ class PackagedRefreshTests(TestCase):
                 "from client import source\n"
                 "from pathlib import Path\n"
                 "def grow_archives(): pass\n"
+                "def archive_ready(): return True\n"
                 "def main():\n"
                 "    with (Path(__file__).parents[1] / 'calls').open('a') as f:\n"
                 f"        f.write('{module}:' + source + '\\n')\n"
@@ -49,7 +50,7 @@ class PackagedRefreshTests(TestCase):
         self.assertIn(" empty ", "".join(logs.output))
 
     def test_readiness_and_manual_stages(self):
-        self.job.run("ready")
+        self.assertTrue(self.job.run("ready"))
         self.assertFalse(self.calls.exists())
         self.job.run("generate")
         self.assertEqual(self.calls.read_text(), "topics:packaged\n")

@@ -89,8 +89,8 @@ The 17 additional characteristics in `everyday.json` cover the 1,981
 bundled people plus two daily profiles. The two models each scored them three
 times. Each provider block holds three runs of 17 bytes sorted by skill
 key. Join it to the original scores by person ID and provider. Older daily
-documents keep their three 55-key runs. A model without an older score only
-contributes to the 17 new characteristics. New daily documents contain three
+documents keep their three 55-key runs. The two original daily profiles join their
+55-key Claude backfill to the existing 17-key records. New daily documents contain three
 runs of all 72 keys in alphabetical key order. Empathy and Curiosity have
 distinct keys from the earlier Perspective-taking and Inquiry skills.
 
@@ -135,11 +135,15 @@ and one new city can be admitted per daily refresh. Empty days are expected.
   (population at least 50,000, CC BY 4.0, source details in `api/discovery-cities.tsv`).
 - A separate Terra request sees only article titles. It must recall the birth
   year or country, specific evidence of familiarity and identifying visual features.
-  GPT-6.2 Astra then makes three independent scorecards using the original
-  dimensions in `api/rubrics.json`. Any decline or invalid result blocks publication.
+  GPT-6.2 Astra and Claude Fable 5.2 each make three independent scorecards
+  using the dimensions in `api/rubrics.json`. Any decline, provider failure
+  or invalid result blocks publication. For Claude, configure the Function App
+  setting `ANTHROPIC_API_KEY` or the managed identity's Key Vault secret
+  `AnthropicKey`. GET /api/scores reports archive scoring configuration in
+  `X-Archive-Scoring` without making a paid request.
   These checks can still miss confident errors.
 - The timer creates a single immutable Firestore document per addition in
-  `people` or `places` with its ID, source, metadata, three complete score arrays
+  `people` or `places` with its ID, source, metadata, three complete score arrays per model
   flattened in run order, and a Terra SVG. The UI merges these with the bundled
   archives by ID. It averages only available models and preserves both original
   providers. A failed live read leaves the base archives available.

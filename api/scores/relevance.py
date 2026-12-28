@@ -8,9 +8,10 @@ import firebase_admin
 
 if __package__ == "scores":
     import activity
+    import anthropic_scoring
     import comparisons
 else:
-    from api import activity, comparisons
+    from api import activity, anthropic_scoring, comparisons
 
 vault_url = "https://kv-galwort.vault.azure.net/"
 credential = DefaultAzureCredential()
@@ -47,6 +48,14 @@ SCORE_FORMAT = {
         },
     },
 }
+
+
+def archive_ready():
+    # Only check availability. No generations, writes or credential details.
+    try:
+        return bool(anthropic_scoring.key(secret_client))
+    except Exception:
+        return False
 
 
 def gen_relevance_scores(topic, model):

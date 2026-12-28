@@ -45,6 +45,21 @@ class ProfileChecks(unittest.TestCase):
             self.assertEqual(match('Spain'), '2')
             self.assertIsNone(match('Portugal'))
 
+    def test_comparison_uses_the_mean_of_both_models(self):
+        seed = {'places': {'axes': list('abcdef'), 'groups': {
+            'Spain': {'2': [20, 80, 50, 54, 52, 50]},
+        }}}
+        with patch.object(comparisons, 'profiles', return_value=seed):
+            def match(runs):
+                return comparisons.profile_partner(
+                    'places', {'id': '1', 'country': 'Spain'}, list('abcdef'), runs)
+            # Neither provider alone has enough close axes. The six-run mean is 50.
+            astra = [30] * 18
+            fable = [70] * 18
+            self.assertIsNone(match(astra))
+            self.assertIsNone(match(fable))
+            self.assertEqual(match(astra + fable), '2')
+
 
 class TrendChecks(unittest.TestCase):
     def test_sustained_crossover_and_opening_or_closing_gaps(self):

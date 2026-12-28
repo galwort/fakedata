@@ -8,11 +8,11 @@ from refresh import RefreshFailed, run
 def main(req: func.HttpRequest) -> func.HttpResponse:
     try:
         if req.method == "GET":
-            run("ready")
+            ready = run("ready")
             revision = Path(__file__).resolve().parents[1] / 'revision.txt'
             return func.HttpResponse(
                 revision.read_text().strip() if revision.exists() else "local",
-                headers={"Cache-Control": "no-store"},
+                headers={"Cache-Control": "no-store", "X-Archive-Scoring": "ready" if ready else "pending"},
             )
         run("score")
         return func.HttpResponse("Function executed successfully.", status_code=200)

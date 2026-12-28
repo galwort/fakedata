@@ -64,7 +64,9 @@ class GrowthTest(unittest.TestCase):
 
     def check_publish(self, kind, item):
         self.discover.return_value = [item, dict(item, id='unused')]
-        self.send.side_effect = [card(kind), card(kind, 10), card(kind, 10)]
+        starts = {'gpt-6.2-astra': (1, 2, 3), 'claude-fable-5-2': (11, 12, 13)}
+        replies = {model: iter(offsets) for model, offsets in starts.items()}
+        self.send.side_effect = lambda request: card(kind, next(replies[request['model']]))
         self.assertTrue(self.grow(kind))
         self.db.collection.assert_called_once_with(kind)
         self.collection.document.assert_called_once_with(item['id'])
@@ -78,13 +80,19 @@ class GrowthTest(unittest.TestCase):
         self.assertEqual(doc['icon_svg'], SVG)
         self.assertEqual(doc['icon_model'], growth.illustrations.MODEL)
         keys = growth.contract(kind)[2]
-        runs = [card(kind, start)['scores'] for start in (1, 10, 10)]
-        self.assertEqual(doc['scores'], {growth.SCORER: [r[k] for r in runs for k in keys]})
-        self.assertEqual(self.send.call_count, 3)
+        self.assertEqual(set(doc['scores']), set(starts))
+        self.assertCountEqual([c.args[0]['model'] for c in self.send.call_args_list], list(starts) * 3)
+        for model, offsets in starts.items():
+            values = doc['scores'][model]
+            runs = [values[i:i + len(keys)] for i in range(0, len(values), len(keys))]
+            expected = [[card(kind, start)['scores'][k] for k in keys] for start in offsets]
+            self.assertEqual(runs[0], expected[0])
+            self.assertCountEqual(runs, expected)
         for call in self.send.call_args_list:
             request = call.args[0]
-            self.assertEqual(request['model'], growth.SCORER)
             self.assertFalse(request['store'])
+            self.assertEqual(request['instructions'], growth.contract(kind)[0])
+            self.assertEqual(request['text']['format']['schema'], growth.contract(kind)[1])
             self.assertTrue(request['text']['format']['strict'])
             identity = {k: item[k] for k in ('id', 'name', 'country', 'admin') if k in item}
             self.assertEqual(json.loads(request['input']), identity)
@@ -109,11 +117,11 @@ class GrowthTest(unittest.TestCase):
                 growth.comparisons, 'profile_partner', return_value='100'
             ) as partner:
                 self.discover.return_value = [subject]
-                self.send.return_value = card(kind)
+                self.send.side_effect = lambda req: card(kind, 1 if req['model'] == growth.SCORER else 10)
                 self.assertTrue(self.grow(kind))
                 doc = self.ref.create.call_args.args[0]
-                partner.assert_called_once_with(kind, subject, growth.contract(kind)[2],
-                                                doc['scores'][growth.SCORER])
+                all_runs = doc['scores'][growth.SCORER] + doc['scores'][growth.FABLE]
+                partner.assert_called_once_with(kind, subject, growth.contract(kind)[2], all_runs)
                 self.assertEqual(doc['comparisonId'], '100')
 
     @patch.object(growth.activity, 'record')
@@ -126,7 +134,7 @@ class GrowthTest(unittest.TestCase):
             call('places', 'skipped', 'Other city', 'daily_limit'),
         ])
         self.assertNotIn('title', self.ref.create.call_args.args[0])
-        self.assertEqual(self.send.call_count, 3)
+        self.assertEqual(self.send.call_count, 6)
 
     @patch.object(growth.activity, 'record')
     def test_logs_model_decline_separately_from_bad_scorecard_or_icon_failure(self, record):
@@ -144,20 +152,38 @@ class GrowthTest(unittest.TestCase):
         self.ref.create.assert_not_called()
 
     def test_decline_before_drawing_or_publication(self):
-        self.send.return_value = DECLINE
-        self.assertFalse(self.grow())
-        self.send.assert_called_once()
+        for provider in growth.SCORERS:
+            with self.subTest(provider=provider):
+                self.send.reset_mock()
+                self.send.side_effect = lambda req: DECLINE if req['model'] == provider else card('people')
+                self.assertFalse(self.grow())
+                self.assertCountEqual([c.args[0]['model'] for c in self.send.call_args_list], growth.SCORERS)
         self.render.assert_not_called()
         self.ref.create.assert_not_called()
 
     def test_decline_on_later_pass_discards_the_whole_entry(self):
-        self.send.side_effect = [card('people'), card('people'), DECLINE]
-        self.assertFalse(self.grow())
+        for provider in growth.SCORERS:
+            with self.subTest(provider=provider):
+                responses = iter([card('people'), card('people'), DECLINE])
+                self.send.side_effect = lambda req: next(responses) if req['model'] == provider else card('people')
+                self.assertFalse(self.grow())
+        self.ref.create.assert_not_called()
+
+    def test_fable_partial_or_unavailable_never_publishes_astra_only(self):
+        for failure, expected in [(dict(sufficient=True, scores={'charisma': 50}), ValueError),
+                                  (TimeoutError(), TimeoutError)]:
+            with self.subTest(failure=failure):
+                replies = Mock(side_effect=[card('people'), card('people'), failure])
+                self.send.side_effect = lambda req: replies() if req['model'] == growth.FABLE else card('people')
+                with self.assertRaises(expected):
+                    self.grow()
+                self.assertEqual(replies.call_count, 3)
         self.ref.create.assert_not_called()
 
     def test_decline_allows_a_second_candidate(self):
         self.discover.return_value = [dict(PERSON, id='Q1'), PERSON]
-        self.send.side_effect = [DECLINE] + [card('people')] * 3
+        self.send.side_effect = lambda request: (
+            DECLINE if json.loads(request['input'])['id'] == 'Q1' else card('people'))
         self.assertTrue(self.grow())
         self.ref.create.assert_called_once()
         self.assertEqual(self.ref.create.call_args.args[0]['id'], PERSON['id'])
@@ -167,7 +193,7 @@ class GrowthTest(unittest.TestCase):
         flat = dict.fromkeys(valid['scores'], 50)
         for result in (dict(valid, scores=flat), {}, dict(valid, scores=None),
                        dict(valid, scores=[1, 2]), dict(valid, sufficient=False),
-                       dict(valid, sufficient=1)):
+                       dict(valid, sufficient=1), dict(valid, unexpected=12)):
             with self.subTest(result=result):
                 self.send.return_value = result
                 self.assertFalse(self.grow())

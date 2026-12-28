@@ -43,6 +43,9 @@ def execute(stage, past_due=False):
         from scores.relevance import main
         if stage == "score":
             main()
+        else:
+            from scores.relevance import archive_ready
+            return archive_ready()
     elif stage == "daily":
         if __package__:
             from . import activity
@@ -92,6 +95,8 @@ def run(stage, past_due=False):
     if result.returncode:
         kind = result.stdout.strip()
         raise RefreshFailed(kind if re.fullmatch(r"[A-Za-z_]\w{0,63}", kind) else "WorkerError")
+    if stage == "ready":
+        return result.stdout.strip() == "ready"
 
 
 if __name__ == "__main__":
@@ -104,7 +109,9 @@ if __name__ == "__main__":
     status = sys.stdout
     sys.stdout = sys.stderr
     try:
-        execute(sys.argv[1], "--past-due" in sys.argv[2:])
+        ready = execute(sys.argv[1], "--past-due" in sys.argv[2:])
+        if sys.argv[1] == "ready" and ready:
+            print("ready", file=status)
     except Exception as error:
         # Keep provider responses, request headers and credentials out of logs.
         traceback.print_tb(error.__traceback__)

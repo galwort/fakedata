@@ -7,15 +7,18 @@ import logging
 from pathlib import Path
 
 if __package__:
-    from . import activity, comparisons, discovery, illustrations
+    from . import activity, anthropic_scoring, comparisons, discovery, illustrations
 else:  # Azure runs refresh.py directly from the function package.
     import activity
+    import anthropic_scoring
     import comparisons
     import discovery
     import illustrations
 
 ROOT = Path(__file__).resolve().parent
 SCORER = "gpt-6.2-astra"
+FABLE = "claude-fable-5-2"
+SCORERS = (SCORER, FABLE)
 RUBRICS = json.loads((ROOT / "rubrics.json").read_text(encoding="utf-8"))
 SEED = json.loads((ROOT / "subject_seed.json").read_text(encoding="utf-8"))
 
@@ -33,6 +36,15 @@ def _unique(pairs):
     if len(data) != len(pairs):
         raise ValueError("Duplicate response field")
     return data
+
+
+def provide_fable(api_key, request):
+    instructions = request["instructions"] + (
+        '\nReturn only compact JSON. If you lack sufficient knowledge, return '
+        '{"sufficient":false,"scores":null}. Otherwise return {"sufficient":true,"scores":{...}} '
+        'with exactly one integer in [1,100] for every key above. No Markdown or rationale.'
+    )
+    return anthropic_scoring.provide(api_key, FABLE, instructions, request["input"], _unique)
 
 
 def provide(api_key, request):
@@ -115,11 +127,17 @@ def contract(kind):
     return instruction, schema, list(definitions)
 
 
-def score(kind, identity, send):
+def score(kind, identity, send, model=SCORER):
     instruction, schema, keys = contract(kind)
-    response = ask(send, instruction, identity, schema, SCORER)
+    response = ask(send, instruction, identity, schema, model)
+    return validate_scorecard(response, keys)
+
+
+def validate_scorecard(response, keys):
     if not isinstance(response, dict):
         raise ValueError("Malformed reply")
+    if set(response) != {"sufficient", "scores"}:
+        raise Declined("Malformed scorecard", "invalid_scorecard")
     values = response.get("scores")
     if response.get("sufficient") is not True or not isinstance(values, dict):
         if response.get("sufficient") is False and values is None:
@@ -133,7 +151,7 @@ def score(kind, identity, send):
 
 
 def complete(kind, candidate, send):
-    """Separate discovery, model recall, three independent scores and a valid drawing."""
+    """Require three validated scorecards per model and a valid drawing before creation."""
     # A later score can fail while the icon is being drawn. Record failures
     # in the worker that observed them even if another future raises first.
     def checked(reason, task, *args):
@@ -153,7 +171,10 @@ def complete(kind, candidate, send):
         doc["description"] = candidate["description"]
     # Scoring receives no headlines, suggestions, or proposed answers.
     identity = {k: doc[k] for k in ("id", "name", "country", "admin") if k in doc}
-    first = checked("scoring_failed", score, kind, identity, send)
+
+    def score_once(model):
+        return checked("scoring_failed", score, kind, identity, send, model)
+
     subject = dict(identity, kind=kind)
     subject.pop("admin", None)
     # Visual evidence was elicited from the icon model in a blind, separate request.
@@ -166,13 +187,19 @@ def complete(kind, candidate, send):
             raise ValueError("Invalid icon size")
         return vector
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    # Keep two network rounds within the daily deadline. Each provider must
+    # recognize the subject before we commission the icon and remaining passes.
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        first = {model: pool.submit(score_once, model) for model in SCORERS}
+        scores = {model: run.result() for model, run in first.items()}
         drawing = pool.submit(checked, "icon_failed", draw)
-        more = [pool.submit(checked, "scoring_failed", score, kind, identity, send) for _ in range(2)]
-        runs = first + more[0].result() + more[1].result()
+        more = [(model, pool.submit(score_once, model)) for _ in range(2) for model in SCORERS]
+        for model, run in more:
+            scores[model].extend(run.result())
         vector = drawing.result()
     doc.update(insert_time=datetime.now(timezone.utc), icon_model=illustrations.MODEL,
-               icon_svg=vector, scores={SCORER: runs}, version=1)
+               icon_svg=vector, scores=scores, version=1)
+    runs = [value for model in SCORERS for value in scores[model]]
     comparisons.attach(doc, comparisons.profile_partner, kind, candidate, contract(kind)[2], runs)
     return doc
 

@@ -16,8 +16,9 @@ import firebase_admin
 
 if __package__ == "topics":
     import activity
+    import anthropic_scoring
 else:
-    from api import activity
+    from api import activity, anthropic_scoring
 
 vault_url = "https://kv-galwort.vault.azure.net/"
 credential = DefaultAzureCredential()
@@ -115,9 +116,19 @@ def embed_texts(texts):
     return vectors
 
 
+@lru_cache(maxsize=1)
+def fable_key():
+    return anthropic_scoring.key(secret_client)
+
+
 def send(request):
-    from growth import provide
-    return provide(client.api_key, request)
+    if __package__ == "topics":
+        import growth
+    else:
+        from api import growth
+    if request["model"] == growth.FABLE:
+        return growth.provide_fable(fable_key(), request)
+    return growth.provide(client.api_key, request)
 
 
 def draw_topic(topic, display_name):
