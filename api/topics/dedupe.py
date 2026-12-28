@@ -118,7 +118,7 @@ def shortlist(topic, refs, unit):
         acronyms.extend(expansions[:3])
     return list(dict.fromkeys(acronyms + ranked[:NEIGHBORS] + lexical[:2]))
 
-def review_topics(pools, existing, embed, judge, limit=3):
+def review_topics(pools, existing, embed, judge, limit=3, *, comparison_peers=None):
     """Review both sources in order; exact catalog hits never reach the judge."""
     base = list(dict.fromkeys(existing))
     catalog = {surface(slug) for slug in base}
@@ -140,7 +140,7 @@ def review_topics(pools, existing, embed, judge, limit=3):
     if not candidates:
         return accepted
     try:
-        verdicts = _review_candidates(base, candidates, embed, judge)
+        verdicts, norms, jobs = _review_candidates(base, candidates, embed, judge)
     except Exception:
         # A malformed batch invalidates the entire review, including earlier batches.
         for source, topic in candidates:
@@ -153,6 +153,18 @@ def review_topics(pools, existing, embed, judge, limit=3):
             activity.record("things", "skipped", topic, "source_limit", source=sources.get(source, ""))
         else:
             accepted[source].append(topic)
+            if comparison_peers is not None:
+                # Reuse the admission vectors. Lexical or acronym neighbors
+                # alone don't qualify, and pending proposals aren't partners.
+                similarities = [
+                    (sum(x*y for x, y in zip(norms[topic], norms[key])), key)
+                    for key in jobs[idx]['neighbors']
+                    if key in base and key != 'ai-in-news-media'
+                ]
+                comparison_peers[topic] = [
+                    key for similarity, key in sorted(similarities, reverse=True)
+                    if similarity >= 0.4
+                ][:NEIGHBORS]
     return accepted
 
 
@@ -185,4 +197,4 @@ def _review_candidates(base, candidates, embed, judge):
             elif result not in ("distinct", "unsuitable", "uncertain") or match is not None:
                 raise ValueError("Invalid topic review decision")
             verdicts[idx] = result
-    return verdicts
+    return verdicts, norms, jobs

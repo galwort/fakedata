@@ -7,9 +7,10 @@ import logging
 from pathlib import Path
 
 if __package__:
-    from . import activity, discovery, illustrations
+    from . import activity, comparisons, discovery, illustrations
 else:  # Azure runs refresh.py directly from the function package.
     import activity
+    import comparisons
     import discovery
     import illustrations
 
@@ -170,9 +171,10 @@ def complete(kind, candidate, send):
         more = [pool.submit(checked, "scoring_failed", score, kind, identity, send) for _ in range(2)]
         runs = first + more[0].result() + more[1].result()
         vector = drawing.result()
-    return {**doc, "insert_time": datetime.now(timezone.utc),
-            "icon_model": illustrations.MODEL, "icon_svg": vector,
-            "scores": {SCORER: runs}, "version": 1}
+    doc.update(insert_time=datetime.now(timezone.utc), icon_model=illustrations.MODEL,
+               icon_svg=vector, scores={SCORER: runs}, version=1)
+    comparisons.attach(doc, comparisons.profile_partner, kind, candidate, contract(kind)[2], runs)
+    return doc
 
 
 def _title(item):

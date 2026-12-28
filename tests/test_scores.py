@@ -117,3 +117,32 @@ class ScoreChecks(unittest.TestCase):
             self.scores.process_topics('gpt-4o')
         relevance.document.return_value.set.assert_called_once()
         record.assert_called_once_with('things', 'error', 'coffee', 'score_update_failed', error=failure)
+
+    def test_first_score_saves_ordered_home_series_and_a_matching_partner(self):
+        db = self.scores.db
+        topic = db.collection.return_value.document.return_value
+        topic.get.return_value.to_dict.return_value = {'runs': 0, 'comparisonCandidates': ['tea']}
+        neighbor = Mock(id='tea_1')
+        neighbor.to_dict.return_value = dict(self.values, topic='tea')
+        db.get_all.return_value = [neighbor]
+        # Provider key order must not affect the line or the chosen partner.
+        values = {str(year): (year - 1980) / 40 for year in range(2020, 1979, -1)}
+        self.scores.update_firestore('coffee', values, 'gpt-4o')
+        saved = topic.update.call_args.args[0]
+        self.assertEqual(saved['runs'], 1)
+        self.assertEqual(saved['homeSeries'], [i / 40 for i in range(41)])
+        self.assertEqual(saved['comparisonId'], 'tea')
+        self.assertIs(saved['comparisonCandidates'], self.firebase.firestore.DELETE_FIELD)
+        db.get_all.assert_called_once()
+
+    def test_failed_neighbor_read_cannot_block_scoring(self):
+        db = self.scores.db
+        topic = db.collection.return_value.document.return_value
+        topic.get.return_value.to_dict.return_value = {'runs': 0, 'comparisonCandidates': ['tea']}
+        db.get_all.side_effect = TimeoutError('private details')
+        with self.assertLogs(level='WARNING') as logs:
+            self.scores.update_firestore('coffee', self.values, 'gpt-4o')
+        self.assertNotIn('private details', str(logs.output))
+        saved = topic.update.call_args.args[0]
+        self.assertEqual(saved['homeSeries'], [0.5] * 41)
+        self.assertNotIn('comparisonId', saved)

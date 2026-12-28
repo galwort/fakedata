@@ -103,6 +103,19 @@ class GrowthTest(unittest.TestCase):
     def test_create_one_complete_place(self):
         self.check_publish('places', CITY)
 
+    def test_profile_comparison_is_part_of_the_single_create(self):
+        for kind, subject in [('places', CITY), ('people', PERSON)]:
+            with self.subTest(kind=kind), patch.object(
+                growth.comparisons, 'profile_partner', return_value='100'
+            ) as partner:
+                self.discover.return_value = [subject]
+                self.send.return_value = card(kind)
+                self.assertTrue(self.grow(kind))
+                doc = self.ref.create.call_args.args[0]
+                partner.assert_called_once_with(kind, subject, growth.contract(kind)[2],
+                                                doc['scores'][growth.SCORER])
+                self.assertEqual(doc['comparisonId'], '100')
+
     @patch.object(growth.activity, 'record')
     def test_logs_accepted_title_and_unused_alternate_without_publishing_internal_details(self, record):
         self.discover.return_value = [dict(CITY, title='Málaga, Spain'), dict(CITY, name='Other city')]

@@ -149,6 +149,25 @@ archives from a roster keyed by section-ID and matching model output files.
 Update `api/subject_seed.json` when changing the base People or Places roster.
 Never store credentials or full provider responses in the repository.
 
+## Comparing new entries
+
+The scheduled pull can attach a `comparisonId` to a newly scored subject.
+A match always points to another published subject in the same archive.
+An entry can be published without a match. A failed comparison check does
+not block scoring, and these checks make no additional model requests.
+
+For Things we reuse the embedding neighbors from admission, compare up to
+five related subjects and look for a sustained reversal or a large change in
+the gap between their relevance scores. The first complete score run also
+saves `homeSeries` in the topic document to avoid fetching all relevance runs
+on each homepage visit.
+
+For People we compare public occupations from the descriptions. For Places
+we compare entries in the same country. We look for three similar scores
+and a clear advantage for each subject on different traits. Regenerate the
+comparison index with `python tools/comparison_seed.py` when the six default
+traits, static scores or occupation descriptions change.
+
 ## Checking a daily refresh
 
 The Azure timer runs at 02:00 UTC daily. Each scheduled invocation writes a

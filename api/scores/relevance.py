@@ -8,8 +8,9 @@ import firebase_admin
 
 if __package__ == "scores":
     import activity
+    import comparisons
 else:
-    from api import activity
+    from api import activity, comparisons
 
 vault_url = "https://kv-galwort.vault.azure.net/"
 credential = DefaultAzureCredential()
@@ -103,7 +104,17 @@ def update_firestore(topic, relevance_scores, model):
 
     relevance_ref.set(relevance_data)
 
-    topic_ref.update({"runs": new_run, "modified_time": current_time})
+    updates = {"runs": new_run, "modified_time": current_time}
+    if new_run == 1:
+        # The detail page uses the first available score for each year.
+        # Only the first run should populate the home cards and comparison.
+        series = [relevance_scores[year] for year in SCORE_YEARS]
+        updates["homeSeries"] = series
+        peers = topic_data.get("comparisonCandidates")
+        if peers:
+            comparisons.attach(updates, comparisons.thing_partner, db, topic, series, peers)
+            updates["comparisonCandidates"] = firestore.DELETE_FIELD
+    topic_ref.update(updates)
     activity.record("things", "scored", topic, f"run_{new_run}")
 
 

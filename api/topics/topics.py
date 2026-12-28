@@ -273,7 +273,7 @@ def gen_topics_from_news(model, num_topics=3):
     return normalize_generated_topics(json_response.get("new_topics"), num_candidates, "news")
 
 
-def update_firestore(name: TopicName):
+def update_firestore(name: TopicName, peers=()):
     display_name = name.heading
     topic = candidate_slug(display_name)
     if not topic:
@@ -305,6 +305,9 @@ def update_firestore(name: TopicName):
         "modified_time": current_time,
         "runs": 0,
     }
+    if peers:
+        # Generation and scoring may run in separate Function invocations.
+        topic_data["comparisonCandidates"] = peers
 
     # Another invocation may have created and scored this topic during icon lookup.
     try:
@@ -397,13 +400,15 @@ def main():
         for topic in catalog:
             activity.record("things", "skipped", topic, "news_generation_failed", source="catalog")
         raise
+    peers = {}
     accepted = review_topics(candidates, known, embed_texts,
-                             lambda batch: judge_topic_neighbors(TOPIC_MODEL, batch))
+                             lambda batch: judge_topic_neighbors(TOPIC_MODEL, batch),
+                             comparison_peers=peers)
     # Review uses IDs. Recover the spelling from the source that won admission.
-    names = (source[topic] for source, group in zip(candidates, accepted) for topic in group)
+    names = ((source[topic], peers[topic]) for source, group in zip(candidates, accepted) for topic in group)
     # The Functions host has a ten-minute execution limit.
     with ThreadPoolExecutor(max_workers=3) as pool:
-        created = sum(pool.map(update_firestore, names))
+        created = sum(pool.map(lambda args: update_firestore(*args), names))
     logging.info("Daily generation proposed %d from catalog and %d from news, created %d",
                  len(candidates[0]), len(candidates[1]), created)
     if not created:

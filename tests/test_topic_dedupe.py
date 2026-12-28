@@ -56,6 +56,19 @@ class Checks(unittest.TestCase):
         self.assertEqual(review_topics(pools,['ai'],lambda x:[[1,2] for _ in x],judge,limit=2),[['two','three'],[]])
 
 class EmbeddingChecks(unittest.TestCase):
+    def test_comparisons_reuse_only_known_semantic_neighbors(self):
+        vectors = {'tea': [3, 1], 'cocoa': [1, 1], 'ai in news media': [1, 0],
+                   'coffer': [0, 1], 'coffee': [1, 0], 'latte': [1, 0]}
+        embed = Mock(side_effect=lambda labels: [vectors[label] for label in labels])
+        peers = {}
+        accepted = review_topics(
+            (['coffee'], ['latte']), ['tea', 'cocoa', 'coffer', 'ai-in-news-media'], embed,
+            lambda batch: [dict(index=job['index'], verdict='distinct', match=None) for job in batch],
+            comparison_peers=peers)
+        self.assertEqual(accepted, [['coffee'], ['latte']])
+        self.assertEqual(peers, {'coffee': ['tea', 'cocoa'], 'latte': ['tea', 'cocoa']})
+        embed.assert_called_once()
+
     def test_provider_order_does_not_change_input_association(self):
         items = [SimpleNamespace(index=1, embedding=[0, 1]),
                  SimpleNamespace(index=0, embedding=[1, 0])]
@@ -446,6 +459,7 @@ class PublicationChecks(unittest.TestCase):
         self.assertEqual(self.ref.create.call_count, 2)
         for write in self.ref.create.call_args_list:
             self.assertEqual(write.args[0]['runs'], 0)
+            self.assertEqual(write.args[0]['comparisonCandidates'], ['ai'])
             self.assertEqual(write.args[0]['icon_svg'], '<svg/>')
             self.assertEqual(write.args[0]['icon_model'], 'gpt-6.1-terra')
         self.ref.set.assert_not_called()
