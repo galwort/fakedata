@@ -25,21 +25,44 @@ def documents(collection):
                 yield doc['name'].split('/')[-1], fields
 
 
+def series_for(runs):
+    # The browser overlays the static backfill by ID. Daily scores already
+    # in Firestore use equal model weights, even with extra legacy runs.
+    grouped = defaultdict(list)
+    for run in runs:
+        grouped[run.get('model', '').strip()].append(run)
+    if not {'gpt-6.2-astra', 'claude-fable-5-2'}.intersection(grouped):
+        scores = {}
+        for run in runs:
+            for key, value in run.items():
+                if key.isdigit():
+                    scores.setdefault(key, float(value))
+        if '2011' not in scores and '20111' in scores:
+            scores['2011'] = scores['20111']
+        return [scores[str(year)] for year in range(1980, 2021)]
+
+    values = []
+    for year in range(1980, 2021):
+        models = []
+        for group in grouped.values():
+            scores = [run.get(str(year), run.get('20111') if year == 2011 else None) for run in group]
+            scores = [float(value) for value in scores if value is not None]
+            if scores:
+                models.append(sum(scores) / len(scores))
+        if not models:
+            raise ValueError(f'Incomplete relevance history in {year}')
+        values.append(round(sum(models) / len(models), 12))
+    return values
+
+
 def snapshot(topics, relevance, bundled):
-    # Match seriesFor: first available estimate in document-ID order per year.
-    series = defaultdict(dict)
+    series = defaultdict(list)
     for _, run in sorted(relevance):
-        scores = series[run['topic']]
-        for key, value in run.items():
-            if key.isdigit():
-                scores.setdefault(key, float(value))
+        series[run['topic']].append(run)
     for key, topic in sorted(topics):
         if not int(topic.get('runs', 0)) or key == 'ai-in-news-media':
             continue
-        scores = series[key]
-        if '2011' not in scores and '20111' in scores:
-            scores['2011'] = scores['20111']
-        values = [scores[str(year)] for year in range(1980, 2021)]
+        values = series_for(series[key])
         if not all(0 <= v <= 1 for v in values):
             raise ValueError(f'Invalid scores for {key}')
         modified = datetime.fromisoformat(topic['modified_time'].replace('Z', '+00:00'))

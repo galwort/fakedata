@@ -1,10 +1,8 @@
 <ion-content>
-  @if (data) {
-    <fd-profile [data]="data"></fd-profile>
-    <fd-footer></fd-footer>
-  } @else if (error) {
+  @if (error && !data) {
     <p class="fd-page fd-status" role="status">{{ error }}</p>
   } @else {
-    <fd-page-placeholder layout="profile" label="Loading person"></fd-page-placeholder>
+    <fd-profile kind="people" [data]="data" [preview]="preview"></fd-profile>
+    @if (data) { <fd-footer></fd-footer> }
   }
 </ion-content>

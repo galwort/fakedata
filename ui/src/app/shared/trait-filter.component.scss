@@ -1,10 +1,9 @@
 .options {
   width: min(21rem, 100vw - 3rem);
   max-height: min(30rem, var(--menu-space));
-  scroll-padding-top: 2.75rem;
+  scroll-padding-top: 5.5rem;
 }
-.options:has(.skill-controls) { scroll-padding-top: 5.5rem; }
-.presets, .skill-controls {
+.skill-controls {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -12,22 +11,6 @@
   border: 0;
   border-bottom: 1px solid var(--fd-rule);
 }
-.presets {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-}
-.presets button {
-  display: block;
-  min-height: 44px;
-  padding: .5rem .25rem;
-  text-transform: uppercase;
-  font-weight: 700;
-  letter-spacing: .05em;
-  border: 0;
-}
-.presets .all[aria-pressed=true]::after { content: none; }
-.presets button:hover { background: var(--fd-paper-soft); }
-.presets button[aria-pressed=true] { color: var(--fd-paper); background: var(--fd-ink); }
 .select-all { font-weight: 700; border-top: 1px solid var(--fd-rule); }
 input[type=search] {
   display: block;
@@ -40,19 +23,9 @@ input[type=search] {
   color: var(--fd-ink);
   font: inherit;
 }
-h3 {
-  margin: 0;
-  padding: .85rem .85rem .4rem;
-  color: var(--fd-gray);
-  font: 700 .6875rem var(--fd-mono);
-  text-transform: uppercase;
-  letter-spacing: .1em;
-}
 .option { display: flex; }
 .option:hover, .option:focus-within { background: var(--fd-paper-soft); }
 label { flex: 1; line-height: 1.3; min-height: 38px; padding-right: 0; }
-.only { padding: 0 .85rem; color: var(--fd-gray); background: transparent; font-size: .75rem; }
-.only:hover, .only:focus-visible { color: var(--fd-ink); text-decoration: underline; }
 button:focus-visible, input[type=search]:focus-visible { outline-offset: -3px; }
 p { margin: 1rem .85rem; }
 @media (pointer: coarse) {

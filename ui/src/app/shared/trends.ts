@@ -3,6 +3,7 @@
 export const FIRST_YEAR = 1980;
 export const LAST_YEAR = 2020;
 export const MIN_MATCH = 0.5;
+export const FRONTIER_MODELS = ['gpt-6.2-astra', 'claude-fable-5-2'];
 
 export type Relevance = Record<string, unknown>;
 
@@ -16,9 +17,48 @@ export function selectedRuns(records: Relevance[], models: string[]): Relevance[
   return models.length ? records.filter(record => models.includes(modelId(record))) : records;
 }
 
-// Collapse a topic's relevance records into one value per year. Records may
-// each cover a subset of years; the first record with a value wins.
-export function seriesFor(records: any[]): number[] {
+// Filter after checking coverage: selecting just GPT-4o on a rescored Thing
+// must still average all its runs. Older, unrescored Things keep their history.
+export function seriesFor(records: Relevance[], models: string[] = []): number[] {
+  const runs = selectedRuns(records, models);
+  if (!records.some(record => FRONTIER_MODELS.includes(modelId(record)))) return legacySeries(runs);
+
+  // Each model gets one vote, including where GPT-4o ran more than three times.
+  const groups = new Map<string, Relevance[]>();
+  for (const run of runs) {
+    const model = modelId(run);
+    const group = groups.get(model) ?? [];
+    group.push(run);
+    groups.set(model, group);
+  }
+
+  const series: number[] = [];
+  for (let year = FIRST_YEAR; year <= LAST_YEAR; year++) {
+    let sum = 0;
+    let count = 0;
+    for (const group of groups.values()) {
+      let total = 0;
+      let n = 0;
+      for (const run of group) {
+        const value = run[year] ?? (year === 2011 ? run['20111'] : undefined);
+        if (typeof value === 'number' && Number.isFinite(value)) {
+          total += value;
+          n++;
+        }
+      }
+      if (n) {
+        sum += total / n;
+        count++;
+      }
+    }
+    // Round away floating-point noise so equal peaks keep the earliest year.
+    series.push(count ? +(sum / count).toFixed(12) : 0);
+  }
+  return series;
+}
+
+// Legacy records can each cover a subset of years. The first value wins.
+function legacySeries(records: Relevance[]): number[] {
   const series: number[] = [];
   for (let year = FIRST_YEAR; year <= LAST_YEAR; year++) {
     const record = records.find((r) => r[year] !== undefined);
@@ -27,7 +67,7 @@ export function seriesFor(records: any[]): number[] {
     const legacy = year === 2011 && !record
       ? records.find((r) => r['20111'] !== undefined)?.['20111']
       : undefined;
-    series.push(record ? record[year] : legacy ?? 0);
+    series.push(Number(record ? record[year] : legacy ?? 0));
   }
   return series;
 }

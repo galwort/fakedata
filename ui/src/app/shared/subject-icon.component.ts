@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Input, NgZone, OnChanges, ViewChild } from '@angular/core';
+import { themedIcon } from './dusk.mjs';
 import { iconSvg, SubjectKind } from './icons';
 import { SparkleComponent } from './sparkle.component';
 
@@ -64,8 +65,8 @@ export class SubjectIconComponent implements OnChanges {
   ngOnChanges() {
     const svg = iconSvg(this.svg);
     // Only use SVGs in an image context. Never bind markup to the document.
-    const next = svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
-      : this.subjectId ? `assets/icons/${this.kind}/${encodeURIComponent(this.subjectId)}.svg` : '';
+    const next = svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(themedIcon(svg, this.kind))
+      : this.subjectId ? `assets/icons/${this.kind}/${encodeURIComponent(this.subjectId)}.svg?v=dusk1` : '';
     if (next !== this.src) this.current?.classList.remove('ready');
     this.src = next;
   }

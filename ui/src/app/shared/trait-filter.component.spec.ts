@@ -13,7 +13,6 @@ describe('Characteristic filter', () => {
     filter = fixture.componentInstance;
     filter.kind = 'people';
     filter.traits = PEOPLE_TRAITS;
-    filter.defaults = PEOPLE_DEFAULTS;
     filter.selected = PEOPLE_DEFAULTS;
     filter.selectedChange.subscribe(keys => filter.selected = keys);
     fixture.detectChanges();
@@ -107,18 +106,22 @@ describe('Characteristic filter', () => {
     expect(filter.selected).toEqual(PEOPLE_DEFAULTS);
   });
 
-  it('uses quality labels for places and preserves selection on Escape and outside press', () => {
+  it('lists qualities alphabetically for places and preserves selection on Escape and outside press', () => {
     filter.kind = 'places';
     filter.traits = ['Romance', 'Ambition'].map(label => ({ label, key: label.toLowerCase(), group: 'Life' }));
-    filter.defaults = filter.selected = ['romance'];
+    filter.selected = ['romance'];
     click('.trigger');
     expect(host.querySelector('.label')?.textContent).toBe('Qualities');
-    expect(host.querySelector('h3')?.textContent).toBe('Life');
-    expect(host.querySelector('.option label')?.textContent?.trim()).toBe('Romance');
-    expect(host.querySelector('input[type=search]')).toBeNull();
-    click('.all');
+    expect(host.querySelector('h3, .options [role=group], .presets, .overview, .all, .only')).toBeNull();
+    const labels = Array.from(host.querySelectorAll('.option label'), el => el.textContent!.trim());
+    expect(labels).toEqual(['Ambition', 'Romance']);
+    expect(host.querySelector<HTMLInputElement>('input[type=search]')?.placeholder).toBe('Find a quality');
+    expect(host.querySelector<HTMLInputElement>('.select-all input')?.indeterminate).toBeTrue();
+    click('.select-all input');
     expect(filter.selected).toEqual(['romance', 'ambition']);
-    click('.overview');
+    click('.select-all input');
+    expect(filter.selected).toEqual([]);
+    click('input[value=romance]');
     expect(filter.selected).toEqual(['romance']);
     click('input[value=ambition]');
     host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

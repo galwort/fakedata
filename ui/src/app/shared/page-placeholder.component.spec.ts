@@ -1,41 +1,20 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { PagePlaceholderComponent } from './page-placeholder.component';
 
-describe('Page placeholder', () => {
-  it('immediately announces loading and delays the decorative archive rows', fakeAsync(() => {
+describe('Profile loading', () => {
+  it('reserves space immediately for each chart without showing fake scores', () => {
     const fixture = TestBed.createComponent(PagePlaceholderComponent);
     const host: HTMLElement = fixture.nativeElement;
-    fixture.componentInstance.label = 'Loading people';
-    fixture.detectChanges();
-    expect(host.querySelector('[role=status]')?.textContent).toBe('Loading people');
-    tick(159);
-    fixture.detectChanges();
-    expect(host.querySelector('.fd-page')).toBeNull();
-    tick(1);
-    fixture.detectChanges();
-    expect(host.querySelector('.archive[aria-hidden=true] .row')).not.toBeNull();
-    expect(host.querySelector('.fd-page')?.textContent?.trim()).toBe('');
-  }));
-
-  it('uses distinct profile and home placeholders without interactive controls', fakeAsync(() => {
-    const fixture = TestBed.createComponent(PagePlaceholderComponent);
-    const host: HTMLElement = fixture.nativeElement;
-    tick(160);
-    fixture.componentInstance.layout = 'profile';
-    fixture.detectChanges();
-    expect(host.querySelector('.profile .legend')).not.toBeNull();
-    fixture.componentInstance.layout = 'home';
-    fixture.detectChanges();
-    expect(host.querySelector('.home .cards')).not.toBeNull();
-    expect(host.querySelector('input, a, button')).toBeNull();
-  }));
-
-  it('cancels the delay if the page is ready immediately', fakeAsync(() => {
-    const fixture = TestBed.createComponent(PagePlaceholderComponent);
-    const component = fixture.componentInstance;
-    fixture.detectChanges();
-    fixture.destroy();
-    tick(160);
-    expect(component.visible).toBeFalse();
-  }));
+    for (const [layout, selector, count] of [
+      ['people', 'svg polygon', 4], ['places', '.bars .track', 6], ['things', '.trend .years i', 5],
+    ] as const) {
+      fixture.componentRef.setInput('layout', layout);
+      fixture.detectChanges();
+      expect(host.querySelectorAll(selector).length).toBe(count);
+      expect(host.querySelector('[role=status]')?.textContent).toContain('Loading');
+      expect(host.querySelector('[aria-hidden=true]')?.textContent?.trim()).toBe('');
+      expect(host.querySelector('.legend')).not.toBeNull();
+      expect(host.querySelector('input, a, button')).toBeNull();
+    }
+  });
 });

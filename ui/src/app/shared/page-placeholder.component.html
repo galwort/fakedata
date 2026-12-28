@@ -1,39 +1,44 @@
-<span role="status">{{ label }}</span>
-@if (visible) {
-  <div [class]="'fd-page ' + layout" aria-hidden="true">
-    @switch (layout) {
-      @case ('archive') {
-        <i class="kicker"></i>
-        <i class="heading"></i>
-        <div class="controls"><i></i><i></i><i></i></div>
-        @for (row of [0,1,2,3,4,5,6,7,8,9,10]; track row) {
-          <div class="row">
-            <i></i>
-            @for (column of [1,2,3,4,5,6]; track column) { <i></i> }
-          </div>
-        }
-      }
-      @case ('profile') {
-        <div class="header">
-          <div><i class="kicker"></i><i class="heading"></i></div>
-          <div class="controls"><i></i><i></i></div>
-        </div>
-        @for (line of [1,2,3,4,5,6]; track line) {
-          <div class="row"><i></i><i></i></div>
-        }
-        <i class="legend"></i>
-      }
-      @case ('home') {
-        <i class="kicker"></i>
-        <i class="heading"></i>
-        <i class="deck"></i>
-        <i class="kicker"></i>
-        <div class="cards">
-          @for (card of [1,2,3,4,5,6]; track card) {
-            <div><i class="heading"></i><i class="kicker"></i></div>
+<span role="status">Loading {{ layout === 'things' ? 'relevance' : 'scores' }}</span>
+<div aria-hidden="true">
+  @switch (layout) {
+    @case ('people') {
+      <div class="radar">
+        <svg viewBox="-200 -205 400 411">
+          <g fill="none" stroke="currentColor" stroke-width="2">
+            @for (size of [1, .75, .5, .25]; track size) {
+              <polygon points="0,-136 118,-68 118,68 0,136 -118,68 -118,-68" [attr.transform]="'scale(' + size + ')'"/>
+            }
+          </g>
+          @for (p of [[0,-173], [145,-107], [145,106], [0,174], [-145,106], [-145,-107]]; track $index) {
+            <g [attr.transform]="'translate(' + p + ')'" fill="currentColor">
+              <rect x="-37" y="-15" width="74" height="11" rx="2"/>
+              <rect x="-25" y="5" width="50" height="10" rx="2"/>
+            </g>
           }
-        </div>
-      }
+        </svg>
+      </div>
     }
+    @case ('places') {
+      <div class="bars">
+        <div class="ticks"><i></i></div>
+        @for (line of [1,2,3,4,5,6]; track line) {
+          <div class="row"><i></i><i class="track"></i><i></i></div>
+        }
+      </div>
+    }
+    @case ('things') {
+      <div class="trend">
+        @for (line of [1,2,3,4,5]; track line) {
+          <div><i></i></div>
+        }
+        <div class="years">
+          @for (year of [1,2,3,4,5]; track year) { <i></i> }
+        </div>
+      </div>
+    }
+  }
+  <div class="legend" [class.single]="layout === 'things'">
+    <i></i>
+    @if (layout !== 'things') { <i></i> }
   </div>
-}
+</div>

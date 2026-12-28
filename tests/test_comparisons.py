@@ -1,9 +1,10 @@
 """Offline checks for the optional daily homepage comparison step."""
+import json
 import unittest
 from unittest.mock import Mock, patch
 
 from api import comparisons
-from tools import comparison_seed
+from tools import comparison_seed, thing_comparison_seed
 
 
 class ProfileChecks(unittest.TestCase):
@@ -71,14 +72,57 @@ class TrendChecks(unittest.TestCase):
                       [1] + [0.5] * 39 + [0]):
             self.assertEqual(comparisons.trend_strength(baseline, other), 0)
 
-    def test_missing_or_incomplete_runs_are_not_zero_filled(self):
+    def test_seed_matches_the_public_archive(self):
+        data = json.loads(thing_comparison_seed.SOURCE.read_text(encoding='utf-8'))
+        self.assertEqual(thing_comparison_seed.build(data), comparisons.thing_series())
+
+    def test_seed_weights_three_models_equally_for_every_year(self):
+        archive = {
+            'firstYear': 1980, 'models': ['gpt-6.2-astra', 'claude-fable-5-2'],
+            'scores': {'coffee': [[10] * 41 + [20] * 41 + [30] * 41,
+                                  [40] * 41 + [60] * 41 + [80] * 41]},
+            'legacyMean': {'coffee': [i + .5 for i in range(41)]},
+        }
+        expected = [round((i + .5 + 20 + 60) / 300, 12) for i in range(41)]
+        self.assertEqual(thing_comparison_seed.build(archive), {'coffee': expected})
+        archive['scores']['coffee'][0].pop()
+        with self.assertRaises(ValueError):
+            thing_comparison_seed.build(archive)
+
+    @patch.object(comparisons, 'thing_series', return_value={'tea': [i / 40 for i in range(41)]})
+    def test_seeded_neighbors_use_no_firestore_reads(self, _):
         db = Mock()
-        incomplete = Mock(id='tea_1')
-        incomplete.to_dict.return_value = {'topic': 'tea', '1980': 0, '2020': 1}
-        missing = Mock(id='milk_1')
+        self.assertEqual(comparisons.thing_partner(db, 'coffee', [.5] * 41, ['tea']), 'tea')
+        db.collection.assert_not_called()
+        db.get_all.assert_not_called()
+
+    @patch.object(comparisons, 'thing_series', return_value={'tea': [i / 80 for i in range(41)]})
+    def test_new_neighbor_uses_its_published_mean_and_competes_with_seed(self, _):
+        db = Mock()
+        milk = Mock(id='milk')
+        milk.to_dict.return_value = {'homeSeries': [i / 40 for i in range(41)]}
+        db.get_all.return_value = [milk]
+        peers = ['tea', 'milk', 'milk']
+        self.assertEqual(comparisons.thing_partner(db, 'coffee', [.5] * 41, peers), 'milk')
+        db.collection.assert_called_once_with('topics')
+        db.collection.return_value.document.assert_called_once_with('milk')
+        self.assertEqual(db.get_all.call_args.kwargs,
+                         {'field_paths': ['homeSeries'], 'retry': None, 'timeout': 3})
+        db.get_all.side_effect = TimeoutError('private details')
+        with self.assertLogs(level='WARNING') as logs:
+            self.assertEqual(comparisons.thing_partner(db, 'coffee', [.5] * 41, peers), 'tea')
+        self.assertNotIn('private details', str(logs.output))
+
+    @patch.object(comparisons, 'thing_series', return_value={})
+    def test_missing_or_incomplete_runs_are_not_zero_filled(self, _):
+        db = Mock()
+        incomplete = Mock(id='tea')
+        incomplete.to_dict.return_value = {'homeSeries': [0, 1]}
+        missing = Mock(id='milk')
         missing.to_dict.return_value = None
-        db.get_all.return_value = [incomplete, missing]
-        peers = ['coffee', 'ai-in-news-media', 'missing/id', 'milk', 'tea']
+        invalid = Mock(id='soda')
+        invalid.to_dict.return_value = {'homeSeries': [True] * 41}
+        db.get_all.return_value = [incomplete, missing, invalid]
+        peers = ['coffee', 'ai-in-news-media', 'missing/id', 'milk', 'tea', 'soda']
         self.assertIsNone(comparisons.thing_partner(db, 'coffee', [0.5] * 41, peers))
-        self.assertEqual(len(db.get_all.call_args.args[0]), 2)
-        self.assertEqual(db.get_all.call_args.kwargs, {'retry': None, 'timeout': 3})
+        self.assertEqual(len(db.get_all.call_args.args[0]), 3)

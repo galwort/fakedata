@@ -16,9 +16,15 @@ function archive(kind: RankedArchive['kind']): RankedArchive {
 }
 
 describe('Homepage charts', () => {
-  it('renders every selected year from complete published series, including the 1999 tie', () => {
+  it('renders curated and daily comparisons from complete published series', () => {
     const pairs = comparisons([mergeThings(things, [])]);
-    expect(pairs.length).toBe(catalogue.things.length);
+    // Refreshing the snapshot can bring in daily pairs alongside curated ones.
+    const pairKey = (a: string, b: string) => [a, b].sort().join('/');
+    const expected = new Set(catalogue.things.map(([a, b]) => pairKey(String(a), String(b))));
+    for (const thing of things) {
+      if (thing.comparisonId) expected.add(pairKey(thing.id, thing.comparisonId));
+    }
+    expect(pairs.map(p => pairKey(p.first.id, p.second.id)).sort()).toEqual([...expected].sort());
     for (const pair of pairs) {
       const story = trendStory(pair);
       expect(story.a.length).toBe(41);
@@ -26,8 +32,13 @@ describe('Homepage charts', () => {
       expect(story.index).toBeGreaterThanOrEqual(0);
       expect(story.index).toBeLessThan(41);
     }
-    const music = trendStory(pairs.find(p => p.first.id === 'rap-music' && p.second.id === 'rock-music')!);
-    expect(music.caption).toBe('Both scored 88% for relevance in 1999.');
+    // Exercise tie copy independently of model updates to the live scores.
+    const music = pairs.find(p => p.first.id === 'rap-music' && p.second.id === 'rock-music')!;
+    const tie = trendStory({
+      ...music, first: { ...music.first, values: Array(41).fill(.88) },
+      second: { ...music.second, values: Array(41).fill(.88) },
+    });
+    expect(tie.caption).toBe('Both scored 88% for relevance in 1999.');
   });
 
   it('merges new scores and featured partners without stale, duplicate, broken or withdrawn links', () => {

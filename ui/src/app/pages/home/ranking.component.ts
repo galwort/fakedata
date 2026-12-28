@@ -16,11 +16,16 @@ import { SectionHeaderComponent } from './section-header.component';
 })
 export class RankingComponent implements OnChanges {
   @Input({ required: true }) archives: RankedArchive[] = [];
+  @Input() initialKind?: RankedArchive['kind'];
   readonly route = routeFor;
   readonly colors = PALETTE;
   current?: Ranking;
 
-  ngOnChanges() { this.shuffle(); }
+  ngOnChanges() {
+    if (this.current && this.archives.includes(this.current.archive)) return;
+    const first = this.archives.filter(archive => archive.kind === this.initialKind);
+    this.current = this.archives.length ? randomRanking(first.length ? first : this.archives) : undefined;
+  }
 
   shuffle() {
     this.current = this.archives.length ? randomRanking(this.archives, this.current) : undefined;

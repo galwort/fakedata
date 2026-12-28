@@ -1,15 +1,10 @@
 <ion-content>
-  @if (!loaded && !failed) {
-    <fd-page-placeholder layout="archive" label="Loading people"></fd-page-placeholder>
-  } @else if (!loaded) {
-    <p class="fd-page fd-status" role="status">Could not load people.</p>
-  }
-  <p *ngIf="loaded && !scores" class="fd-page fd-status" role="status">Skill scores unavailable.</p>
-  <app-archive *ngIf="loaded" kind="people" [count]="people.length" [models]="models"
-              [traits]="traits" [defaults]="defaults" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
+  <app-archive kind="people" [loading]="loading" [count]="loaded ? people.length : undefined" [models]="models"
+              [error]="failed ? 'Could not load people.' : loaded && !scores && !scoresPending ? 'Skill scores unavailable.' : ''"
+              [traits]="traits" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
               [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"
               [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
-    <table class="traits" [class.wide]="columns.length > 10" [style.--skills]="columns.length">
+    <table *ngIf="!failed" class="traits" [class.wide]="columns.length > 10" [style.--skills]="columns.length">
       <thead>
         <tr>
           <th scope="col" [attr.aria-sort]="sortField === 'name' ? sortAsc ? 'ascending' : 'descending' : null">
@@ -21,6 +16,9 @@
           </th>
         </tr>
       </thead>
+      @if (loading && !view.length) {
+        <tbody fd-archive-rows kind="people" [columns]="columns.length"></tbody>
+      }
       <tbody>
         @for (row of view; track row.person.id) {
           <tr (click)="open(row.person.id)">
@@ -35,7 +33,7 @@
               @defer (on viewport) {
                 <ng-container *ngTemplateOutlet="cells; context: { $implicit: row }"></ng-container>
               } @placeholder {
-                <td aria-hidden="true" [attr.colspan]="columns.length"></td>
+                <td class="deferred-values" aria-hidden="true" [attr.colspan]="columns.length"></td>
               }
             } @else {
               <ng-container *ngTemplateOutlet="cells; context: { $implicit: row }"></ng-container>
@@ -46,8 +44,8 @@
     </table>
     <ng-template #cells let-row>
       @for (column of columns; track column.key) {
-        <td class="num" [class.sorted]="sortField === column.key">
-          {{ row.values[column.key]?.toFixed(1) ?? '—' }}
+        <td class="num" [class.sorted]="sortField === column.key" [class.pending-value]="scoresPending">
+          {{ scoresPending ? '' : row.values[column.key]?.toFixed(1) ?? '—' }}
         </td>
       }
     </ng-template>

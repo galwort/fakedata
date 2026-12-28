@@ -4,6 +4,7 @@ import { IonicModule } from '@ionic/angular';
 
 import { HomePageModule } from './home.module';
 import { HomePage } from './home.page';
+import { HomeArchive, mergeThings } from './home-data';
 import { buildRotation, Headline } from './home-rotation';
 
 describe('Homepage rotation', () => {
@@ -70,6 +71,55 @@ describe('HomePage', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('keeps the real hero and Latest filters, filling slots as independent requests settle', fakeAsync(() => {
+    const host: HTMLElement = fixture.nativeElement;
+    const hero = host.querySelector('.hero')!;
+    const buttons = host.querySelectorAll<HTMLButtonElement>('fd-latest button');
+    expect(hero.textContent).toContain('The Fake Data Project');
+    expect(host.querySelector('fd-latest h2')!.textContent).toBe('The Latest');
+    expect(host.querySelectorAll('fd-home-skeleton').length).toBe(8);
+    expect(buttons[3].disabled).toBeTrue();
+    expect(host.textContent).not.toContain('Couldn’t load');
+    let resolvePeople!: (a: HomeArchive) => void;
+    (component.fetchData as jasmine.Spy).and.callThrough();
+    component.fetchData({
+      things: Promise.resolve(mergeThings(['rap-music','rock-music'].map(id => ({
+        id, values: Array(41).fill(.5), modifiedMs: 42,
+      })), [])),
+      people: new Promise(resolve => resolvePeople = resolve),
+      places: Promise.reject(new Error('Offline')),
+    });
+    tick();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('fd-latest a').length).toBe(2);
+    expect(host.querySelectorAll('fd-latest fd-home-skeleton').length).toBe(2);
+    expect(buttons[3].disabled).toBeFalse();
+    buttons[3].click();
+    fixture.detectChanges();
+    expect(host.querySelector('fd-latest fd-home-skeleton')).toBeNull();
+    resolvePeople({kind: 'people', measures: ['Creativity'], score: () => 44,
+      cards: [{ id: '6', kind: 'people', title: 'Marie Curie', color: '', meta: '', modifiedMs: 44, values: [44] }]});
+    tick();
+    fixture.detectChanges();
+    expect(host.querySelector('.hero')).toBe(hero);
+    expect(host.querySelector('fd-home-skeleton')).toBeNull();
+    expect(host.querySelector('fd-comparison a')).not.toBeNull();
+    expect(host.querySelector('fd-ranking a')?.getAttribute('href')).toBe('/people/6');
+    expect(buttons[3].getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('fd-latest a[href="/people/6"]')).toBeNull();
+  }));
+
+  it('clears all placeholders and shows a single status if every archive fails', async () => {
+    (component.fetchData as jasmine.Spy).and.callThrough();
+    await component.fetchData({
+      things: Promise.reject(new Error()), people: Promise.reject(new Error()), places: Promise.reject(new Error()),
+    });
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('fd-home-skeleton, .line i, fd-latest')).toBeNull();
+    expect(host.querySelector('[role=status]')?.textContent).toContain('Couldn’t load');
   });
 
   it('links each label to its own section with the original ID', () => {

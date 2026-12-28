@@ -21,3 +21,10 @@
 @media (max-width: 600px) {
   fd-skill-radar { margin: 0 -.65rem; }
 }
+
+.avatar, .pending i, .controls i { display: block; background: var(--fd-skeleton); border-radius: 2px; }
+.avatar { width: var(--icon-size); aspect-ratio: 1; flex: none; border-radius: 50%; }
+.pending { flex: 1; }
+.pending i { width: min(80%, 16rem); height: clamp(2rem, 4vw, 3rem); }
+.pending i:last-child { width: min(95%, 21rem); height: .875rem; margin: .55rem 0 .15rem; }
+.controls i { height: 42px; }

@@ -18,53 +18,28 @@ export type TraitOption = Pick<Trait, 'key' | 'label' | 'group'>;
       <span class="chevron" aria-hidden="true"></span>
     </button>
     <div *ngIf="open" class="options" role="group" [attr.aria-label]="label">
-      @if (kind === 'people') {
-        @if (skillOptions; as options) {
-          <div class="skill-controls">
-            <input type="search" aria-label="Find a skill" placeholder="Find a skill"
-                   #search [value]="query" (input)="query = search.value" />
-            @if (options.items.length) {
-              <label class="select-all">
-                <input type="checkbox" [checked]="options.checked" [indeterminate]="options.mixed"
-                       (change)="setSkills(options.items, !options.checked)" />
-                {{ query.trim() ? 'Select all matches' : 'Select all' }}
-              </label>
-            }
-          </div>
-          @for (item of options.items; track item.key) {
-            <div class="option">
-              <label>
-                <input type="checkbox" [value]="item.key" [checked]="selected.includes(item.key)"
-                       (change)="toggle(item.key)" />
-                {{ item.label }}
-              </label>
-            </div>
-          } @empty {
-            <p role="status">No matching skills.</p>
+      @if (filteredOptions; as options) {
+        <div class="skill-controls">
+          <input type="search" [attr.aria-label]="searchLabel" [placeholder]="searchLabel"
+                 #search [value]="query" (input)="query = search.value" />
+          @if (options.items.length) {
+            <label class="select-all">
+              <input type="checkbox" [checked]="options.checked" [indeterminate]="options.mixed"
+                     (change)="setOptions(options.items, !options.checked)" />
+              {{ query.trim() ? 'Select all matches' : 'Select all' }}
+            </label>
           }
-        }
-      } @else {
-        <div class="presets">
-          <button class="overview" type="button" [attr.aria-pressed]="isOverview"
-                  (click)="choose(defaults)">Overview ({{ defaults.length }})</button>
-          <button class="all" type="button" [attr.aria-pressed]="selected.length === traits.length"
-                  (click)="chooseAll()">All ({{ traits.length }})</button>
         </div>
-        @for (group of placeGroups; track group.name) {
-          <div role="group" [attr.aria-label]="group.name">
-            <h3>{{ group.name }}</h3>
-            @for (item of group.items; track item.key) {
-              <div class="option">
-                <label>
-                  <input type="checkbox" [value]="item.key" [checked]="selected.includes(item.key)"
-                         [disabled]="selected.length === 1 && selected[0] === item.key" (change)="toggle(item.key)" />
-                  {{ item.label }}
-                </label>
-                <button type="button" class="only" [attr.aria-label]="'Only ' + item.label"
-                        (click)="choose([item.key])">Only</button>
-              </div>
-            }
+        @for (item of options.items; track item.key) {
+          <div class="option">
+            <label>
+              <input type="checkbox" [value]="item.key" [checked]="selected.includes(item.key)"
+                     (change)="toggle(item.key)" />
+              {{ item.label }}
+            </label>
           </div>
+        } @empty {
+          <p role="status">No matching {{ label.toLowerCase() }}.</p>
         }
       }
     </div>
@@ -74,18 +49,15 @@ export type TraitOption = Pick<Trait, 'key' | 'label' | 'group'>;
 export class TraitFilterComponent extends FilterMenu {
   @Input({ required: true }) kind!: Section;
   @Input() traits: readonly TraitOption[] = [];
-  @Input() defaults: readonly string[] = [];
   @Input() selected: readonly string[] = [];
   @Output() selectedChange = new EventEmitter<string[]>();
   query = '';
 
   get label() { return this.kind === 'people' ? 'Skills' : 'Qualities'; }
 
-  get isOverview() {
-    return this.defaults.length === this.selected.length && this.defaults.every(key => this.selected.includes(key));
-  }
+  get searchLabel() { return this.kind === 'people' ? 'Find a skill' : 'Find a quality'; }
 
-  get skillOptions() {
+  get filteredOptions() {
     const query = this.query.trim().toLowerCase();
     const items = this.traits.filter(item => item.label.toLowerCase().includes(query))
       .sort((a, b) => a.label.localeCompare(b.label, 'en'));
@@ -94,7 +66,7 @@ export class TraitFilterComponent extends FilterMenu {
   }
 
   // A search limits the bulk action to the matching rows. Keep all other picks.
-  setSkills(items: TraitOption[], checked: boolean) {
+  setOptions(items: TraitOption[], checked: boolean) {
     const selected = new Set(this.selected);
     for (const item of items) {
       if (checked) selected.add(item.key);
@@ -103,27 +75,9 @@ export class TraitFilterComponent extends FilterMenu {
     this.emitSelection(selected);
   }
 
-  get placeGroups() {
-    const grouped = new Map<string, TraitOption[]>();
-    for (const item of this.traits) {
-      if (!grouped.has(item.group)) grouped.set(item.group, []);
-      grouped.get(item.group)!.push(item);
-    }
-    return Array.from(grouped, ([name, items]) => ({ name, items }));
-  }
-
   override toggleMenu() {
     this.query = '';
     super.toggleMenu();
-  }
-
-  choose(keys: readonly string[]) {
-    this.query = '';
-    if (keys.length) this.selectedChange.emit([...keys]);
-  }
-
-  chooseAll() {
-    this.choose(this.traits.map(item => item.key));
   }
 
   toggle(key: string) {
@@ -133,7 +87,6 @@ export class TraitFilterComponent extends FilterMenu {
   }
 
   private emitSelection(selected: Set<string>) {
-    if (!selected.size && this.kind === 'places') return;
     this.selectedChange.emit(this.traits.map(item => item.key).filter(id => selected.has(id)));
   }
 }

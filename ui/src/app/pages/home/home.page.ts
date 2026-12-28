@@ -1,7 +1,9 @@
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { buildRotation, Headline } from './home-rotation';
 import { HomeArchive, HomeCard, RankedArchive, homePeople, homePlaces, homeThings } from './home-data';
-import { comparisons, Pair } from './home-charts';
+import { comparisons, Pair, sample } from './home-charts';
+
+type Kind = HomeArchive['kind'];
 
 @Component({
   selector: 'app-home',
@@ -12,7 +14,14 @@ export class HomePage implements OnInit, OnDestroy {
   cards: HomeCard[] = [];
   ranked: RankedArchive[] = [];
   pairs: Pair[] = [];
-  loaded = false;
+  pending: Kind[] = ['things', 'people', 'places'];
+  // Draw the first section before fetching. The fastest response shouldn't
+  // always occupy the comparison or ranking, and later arrivals mustn't
+  // shuffle the chart somebody is already reading.
+  readonly comparisonKind = sample(this.pending);
+  readonly rankingKind = sample<RankedArchive['kind']>(['people', 'places']);
+  get loaded() { return !this.pending.length; }
+  get waitingForRanking() { return this.pending.some(kind => kind !== 'things'); }
   private entries: Headline[] = [];
   measureText = '';
   rotationIndex = 0;
@@ -78,25 +87,28 @@ export class HomePage implements OnInit, OnDestroy {
     this.stopFitting = () => resize.disconnect();
   }
 
-  async fetchData() {
-    const archives = await Promise.all([homeThings(), homePeople(), homePlaces()].map(
-      request => request.catch(() => undefined)
-    ));
+  async fetchData(requests: Record<Kind, Promise<HomeArchive>> = {
+    things: homeThings(), people: homePeople(), places: homePlaces(),
+  }) {
+    const archives = await Promise.all(this.pending.map(async kind => {
+      const archive = await requests[kind].catch(() => undefined);
+      if (this.destroyed) return;
+      this.pending = this.pending.filter(k => k !== kind);
+      if (!archive?.cards.length) return;
+      // Only daily profiles have a publication time. Use the original
+      // roster for rankings and the banner without marking it as new.
+      this.cards = this.cards.concat(archive.cards.filter(c => c.modifiedMs > 0))
+        .sort((a, b) => b.modifiedMs - a.modifiedMs);
+      this.pairs = this.pairs.concat(comparisons([archive]));
+      if (archive.kind !== 'things') this.ranked = this.ranked.concat(archive);
+      return archive;
+    }));
     if (this.destroyed) return;
-    const available = archives.filter((a): a is HomeArchive => !!a?.cards.length);
-    this.ranked = available.filter((a): a is RankedArchive => a.kind !== 'things');
-    this.pairs = comparisons(available);
-
-    // Only daily profiles have a publication time. Use the whole archive for
-    // rankings and the banner, without presenting the original roster as new.
-    this.cards = available.reduce<HomeCard[]>((cards, a) =>
-      cards.concat(a.cards.filter(c => c.modifiedMs > 0)), []
-    ).sort((a, b) => b.modifiedMs - a.modifiedMs);
+    // Fit one common font size once every available banner label is known.
     const subjects = (archive?: HomeArchive) =>
       archive?.cards.map(card => ({ id: card.id, name: card.title })) ?? [];
     this.rotation = buildRotation(this.cards.filter(c => c.kind === 'things').slice(0, 12),
       subjects(archives[1]), subjects(archives[2]), 12);
-    this.loaded = true;
   }
 
   @HostListener('document:visibilitychange')

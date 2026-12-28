@@ -56,6 +56,7 @@ app-archive .results {
     thead th:first-child { width: var(--names); }
     thead button { overflow-wrap: anywhere; }
   }
+  tbody[fd-archive-rows] tr { cursor: default; pointer-events: none; }
   tbody tr { cursor: pointer; background: var(--fd-paper); }
   tbody tr:hover, tbody tr:focus-within { background: var(--fd-paper-soft); }
   tbody tr:hover a { text-decoration: underline; text-underline-offset: 3px; }
@@ -74,7 +75,7 @@ app-archive .results {
     width: 24%;
     background: inherit;
   }
-  .name a {
+  .name a, .pending-name {
     display: flex;
     align-items: center;
     gap: .65rem;
@@ -87,7 +88,63 @@ app-archive .results {
   :focus-visible { outline: 3px solid var(--fd-gold); outline-offset: -3px; }
   @media (max-width: 760px) {
     .name, table.traits .name { width: 40vw; min-width: 9rem; }
-    .name a { font-size: .875rem; padding-inline: .2rem .45rem; gap: .4rem; --icon-size: 2rem; }
+    .name a, .pending-name { font-size: .875rem; padding-inline: .2rem .45rem; gap: .4rem; --icon-size: 2rem; }
     td, thead button { padding-inline: .55rem; }
+  }
+}
+
+
+// Placeholders occupy exactly the cell that is waiting, including the deferred
+// columns of wide People tables. No animation or separate scroll container.
+app-archive {
+  .pending-count, .pending-control::after, .pending-icon,
+  .pending-text::before, .pending-text.place::after, .pending-value::before {
+    content: '';
+    display: block;
+    background: var(--fd-skeleton);
+    height: .7em;
+    border-radius: .2rem;
+  }
+  .pending-count {
+    display: inline-block;
+    width: 2.6em;
+    margin-right: .2em;
+  }
+  .pending-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: 0 .85rem;
+    height: 42px;
+    border: 2px solid var(--fd-control, var(--fd-ink));
+    color: var(--fd-gray);
+    font: .8125rem var(--fd-mono);
+    text-transform: uppercase;
+    letter-spacing: .12em;
+  }
+  .pending-control::after { width: 3ch; }
+  .pending-icon {
+    flex: none;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    border-radius: 50%;
+  }
+  .pending-text { flex: 1; }
+  .pending-text::before { width: 78%; }
+  tr:nth-child(3n+2) .pending-text::before { width: 60%; }
+  tr:nth-child(3n) .pending-text::before { width: 94%; }
+  .pending-text.place::after { width: 52%; height: .55em; margin-top: .4rem; }
+  .pending-value::before { width: 4ch; margin-left: auto; }
+  .pending-value.date::before { width: 10ch; margin-left: 0; }
+  .deferred-values {
+    background: linear-gradient(to left, transparent .7rem, var(--fd-skeleton) .7rem 2.7rem, transparent 2.7rem)
+      left center / 8.5rem .625rem repeat-x;
+  }
+  @media (max-width: 600px) {
+    .pending-control { padding: 0 .6rem; font-size: .75rem; }
+  }
+  @media (max-width: 355px) {
+    .pending-control { padding: 0 .45rem; font-size: .6875rem; }
   }
 }

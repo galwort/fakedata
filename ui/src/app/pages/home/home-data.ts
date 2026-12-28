@@ -5,7 +5,9 @@ import { AdditionDocument, loadAdditions } from '../../shared/additions';
 import { SubjectKind, topicIcon } from '../../shared/icons';
 import { colorFor, topicHeading, withdrawnTopics } from '../../shared/palette';
 import { median, ProfileSubject } from '../../shared/profile-scores';
+import { archivedThingRuns } from '../../shared/thing-frontier';
 import { FIRST_YEAR, LAST_YEAR, seriesFor } from '../../shared/trends';
+import { withTimeout } from '../../shared/with-timeout';
 import { loadRegistry } from '../people/people-data';
 import { extendPeople, loadScores, skillMean } from '../people/people-scores';
 import { PEOPLE_DEFAULTS, PEOPLE_TRAITS } from '../people/people-traits';
@@ -46,15 +48,10 @@ function timestamp(value: unknown) {
 
 // Like the detail pages, fall back to the bundled roster if Firestore is offline.
 async function live<T>(request: Promise<T>, fallback: T): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([request, new Promise<T>(resolve => {
-      timer = setTimeout(() => resolve(fallback), 4000);
-    })]);
+    return await withTimeout(request, 4000);
   } catch {
     return fallback;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -142,9 +139,9 @@ async function changes(base: Thing[]): Promise<Thing[]> {
     });
   }
 
-  // Entries published before the scoring worker started caching the first
-  // series still use the existing relevance records, in Firestore's ID order.
-  const legacy = result.filter(t => !complete(t.values));
+  // Read uncached daily series in batches. The static archive already has
+  // complete model means for the backfill, including the GPT-4o history.
+  const legacy = result.filter(t => !complete(t.values) && !archivedThingRuns(t.id).length);
   for (let i = 0; i < legacy.length; i += 30) {
     const group = legacy.slice(i, i + 30);
     const runs = await getDocs(query(collection(db, 'relevance'), where('topic', 'in', group.map(t => t.id))));
@@ -162,7 +159,9 @@ async function changes(base: Thing[]): Promise<Thing[]> {
 export function mergeThings(base: Thing[], updates: Thing[]): HomeArchive {
   const cards = new Map<string, HomeCard>();
   for (const item of [...base, ...updates]) {
-    const { id, modifiedMs, values, displayName, inlineName, comparisonId } = item;
+    const { id, modifiedMs, displayName, inlineName, comparisonId } = item;
+    const archived = archivedThingRuns(id);
+    const values = archived.length ? seriesFor(archived) : item.values;
     if (withdrawnTopics.has(id) || !complete(values)) continue;
     cards.set(id, {
       kind: 'things', id, modifiedMs, values, comparisonId, color: colorFor(id),
@@ -174,7 +173,7 @@ export function mergeThings(base: Thing[], updates: Thing[]): HomeArchive {
 }
 
 export async function homeThings(): Promise<HomeArchive> {
-  const base: Thing[] = await fetch('assets/home-things.json')
-    .then(response => response.ok ? response.json() : []).catch(() => []);
+  const base: Thing[] = await withTimeout(fetch('assets/home-things.json')
+    .then(response => response.ok ? response.json() : [])).catch(() => []);
   return mergeThings(base, await live(changes(base), []));
 }

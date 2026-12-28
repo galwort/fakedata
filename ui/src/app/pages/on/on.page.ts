@@ -13,14 +13,15 @@ import {
   doc,
   limit,
   orderBy,
-  startAt,
   documentId,
 } from 'firebase/firestore';
 import { environment } from 'src/environments/environment';
 import { Chart, registerables } from 'chart.js';
 import { colorFor, topicHeading, topicTitle, withdrawnTopics } from 'src/app/shared/palette';
+import { withTimeout } from '../../shared/with-timeout';
 import { ProfileFilters } from 'src/app/shared/profile-filters';
 import { topicIcon } from 'src/app/shared/icons';
+import { archivedThingIds, archivedThingRuns, mergeThingRuns } from 'src/app/shared/thing-frontier';
 import iconManifest from 'icons/index.json';
 import {
   FIRST_YEAR,
@@ -39,10 +40,11 @@ const db = getFirestore(app);
 
 const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => String(FIRST_YEAR + i));
 const MONO = "'Roboto Mono', 'SFMono-Regular', Consolas, monospace";
-const SAMPLE_SIZE = 200;
+const RECENT_TOPICS = 30; // Firestore's 'in' query limit.
 
 interface SimilarCard {
   id: string;
+  bundledId?: string;
   icon?: string;
   title: string;
   color: string;
@@ -62,13 +64,19 @@ export class OnPage implements OnInit, OnDestroy {
   @ViewChild(IonContent) content?: IonContent;
 
   // Bind to this view's canvas only after Angular swaps out the placeholder.
+  private chartCanvas?: HTMLCanvasElement;
   @ViewChild('relevanceChart')
   set canvas(ref: ElementRef<HTMLCanvasElement> | undefined) {
+    // Changes to neighboring conditional views can refresh this query too.
+    if (this.chartCanvas === ref?.nativeElement) return;
     this.releaseChart();
-    if (ref) this.initializeChart(ref.nativeElement);
+    this.chartCanvas = ref?.nativeElement;
+    if (this.chartCanvas) this.initializeChart(this.chartCanvas);
   }
 
   state: 'loading' | 'ready' | 'failed' = 'loading';
+  metadataPending = false;
+  similarPending = false;
   private request = 0;
   topic = '';
   bundledId = '';
@@ -97,6 +105,9 @@ export class OnPage implements OnInit, OnDestroy {
       this.sample.clear();
       this.names.clear();
       this.comparison++;
+      this.metadataPending = true;
+      this.similarPending = false;
+      this.models = [];
       this.records = [];
       this.topic = params.get('topic')!;
       this.bundledId = iconManifest.things.includes(this.topic) ? this.topic : '';
@@ -105,8 +116,13 @@ export class OnPage implements OnInit, OnDestroy {
       this.color = colorFor(this.topic);
       this.similar = [];
       this.content?.scrollToTop(0);
+      // A title or icon refresh shouldn't hold up the chart. The slug and
+      // bundled artwork remain usable if the optional metadata read fails.
+      this.fetchTopicMeta().catch(() => {}).finally(() => {
+        if (request === this.request) this.metadataPending = false;
+      });
       try {
-        await Promise.all([this.fetchTopicMeta(), this.fetchRecords()]);
+        await this.fetchRecords();
       } catch {
         if (request === this.request) this.state = 'failed';
         return;
@@ -115,9 +131,7 @@ export class OnPage implements OnInit, OnDestroy {
       this.models = [...new Set(this.records.map(modelId).filter(Boolean))].sort();
       this.applyModels(this.filters.get('things', []).models);
       this.state = 'ready';
-      this.fetchSimilar().catch(() => {
-        // A failed optional comparison should not replace the loaded chart.
-      });
+      if (this.records.length) this.loadSimilar(() => this.fetchSimilar());
     });
   }
 
@@ -136,7 +150,7 @@ export class OnPage implements OnInit, OnDestroy {
   async fetchTopicMeta() {
     const request = this.request;
     const requested = this.topic;
-    const snapshot = await getDoc(doc(db, 'topics', requested));
+    const snapshot = await withTimeout(getDoc(doc(db, 'topics', requested)));
     const data = snapshot.data() as any;
     if (!data || request !== this.request) return;
     this.icon = topicIcon(requested, data['icon_svg']);
@@ -160,22 +174,23 @@ export class OnPage implements OnInit, OnDestroy {
 
   private applyModels(models: string[]) {
     this.selected = models.filter(id => this.models.includes(id));
-    this.currentSeries = seriesFor(selectedRuns(this.records, this.selected));
+    this.currentSeries = seriesFor(this.records, this.selected);
     if (this.chart) {
       this.chart.data.datasets[0].data = this.currentSeries;
       this.chart.update('none');
     }
     // A single sample keeps changes to the matches attributable to the filter.
-    if (this.sample.size) this.updateMatches();
+    if (this.sample.size) this.loadSimilar(() => this.updateMatches());
   }
 
   async fetchRecords() {
     const request = this.request;
     const relevanceCollection = collection(db, 'relevance');
     const q = query(relevanceCollection, where('topic', '==', this.topic));
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await withTimeout(getDocs(q));
     if (request !== this.request) return;
-    this.records = querySnapshot.docs.map((doc) => doc.data());
+    if (querySnapshot.metadata.fromCache && querySnapshot.empty) throw new Error('Relevance unavailable');
+    this.records = mergeThingRuns(this.topic, querySnapshot.docs.map(doc => doc.data()));
   }
 
   initializeChart(canvas: HTMLCanvasElement) {
@@ -279,60 +294,76 @@ export class OnPage implements OnInit, OnDestroy {
     this.themeObserver.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   }
 
-  // Correlate this topic's curve against a sample of other topics and keep
-  // the closest shapes. A sample keeps Firestore reads bounded — the archive
-  // holds thousands of topics.
+  // Only the newest selection can dismiss its pending state. Failures and
+  // valid empty results both remove this optional section without hiding the chart.
+  private async loadSimilar(work: () => Promise<void>) {
+    const comparison = ++this.comparison;
+    this.similarPending = true;
+    this.similar = [];
+    try {
+      await work();
+    } catch {
+      // A failed comparison must not replace the loaded chart.
+    } finally {
+      if (comparison === this.comparison) this.similarPending = false;
+    }
+  }
+
+  // Use all bundled peers, plus recently added Things. Fetch by topic so a
+  // document limit never cuts off runs and skews a peer's model averages.
   async fetchSimilar() {
     if (!this.records.length) return;
-    const requested = this.topic;
     const request = this.request;
-
-    // Relevance doc ids start with the topic name, so a plain limit() would
-    // always sample the same alphabetical head. Start at a random letter and
-    // top up from the beginning when the window lands near the end.
-    const randomStart = String.fromCharCode(
-      97 + Math.floor(Math.random() * 26)
-    );
-    const sampleSnap = await getDocs(
-      query(
-        collection(db, 'relevance'),
-        orderBy(documentId()),
-        startAt(randomStart),
-        limit(SAMPLE_SIZE)
-      )
-    );
-    let sampleDocs = sampleSnap.docs;
-    if (sampleDocs.length < SAMPLE_SIZE) {
-      const topUpSnap = await getDocs(
-        query(
-          collection(db, 'relevance'),
-          orderBy(documentId()),
-          limit(SAMPLE_SIZE - sampleDocs.length)
-        )
-      );
-      sampleDocs = sampleDocs.concat(topUpSnap.docs);
+    const peers = new Map<string, Relevance[]>();
+    for (const id of archivedThingIds) {
+      if (id === this.topic || withdrawnTopics.has(id)) continue;
+      const records = archivedThingRuns(id);
+      if (records.length) peers.set(id, records);
     }
-
+    try {
+      const recent = await withTimeout(getDocs(query(
+        collection(db, 'topics'), orderBy('modified_time', 'desc'), limit(RECENT_TOPICS)
+      )), 4000);
+      if (request !== this.request) return;
+      const ids: string[] = [];
+      for (const entry of recent.docs) {
+        const data = entry.data();
+        if (data['runs'] === 0 || entry.id === this.topic || withdrawnTopics.has(entry.id)) continue;
+        topicIcon(entry.id, data['icon_svg']);
+        this.names.set(entry.id, topicHeading(entry.id, data['displayName']));
+        if (!peers.has(entry.id)) ids.push(entry.id);
+      }
+      if (ids.length) {
+        const live = await withTimeout(getDocs(query(collection(db, 'relevance'), where('topic', 'in', ids))), 4000);
+        if (!live.metadata.fromCache) {
+          for (const doc of live.docs) {
+            const data = doc.data();
+            const id = data['topic'];
+            const runs = peers.get(id) ?? [];
+            runs.push(data);
+            peers.set(id, runs);
+          }
+          for (const id of ids) {
+            const runs = peers.get(id);
+            if (runs) peers.set(id, mergeThingRuns(id, runs));
+          }
+        }
+      }
+    } catch {
+      // A failed refresh still leaves the complete bundled comparisons.
+    }
     if (request !== this.request) return;
-    for (const d of sampleDocs) {
-      const data = d.data();
-      const id = data['topic'];
-      if (!id || id === requested || withdrawnTopics.has(id)) continue;
-      const runs = this.sample.get(id) ?? [];
-      runs.push(data);
-      this.sample.set(id, runs);
-    }
+    this.sample = peers;
     await this.updateMatches();
   }
 
   private async updateMatches() {
-    const comparison = ++this.comparison;
-    this.similar = [];
+    const comparison = this.comparison;
     const matches = [...this.sample]
       .map(([id, records]) => {
         const runs = selectedRuns(records, this.selected);
         if (!runs.length) return null;
-        const series = seriesFor(runs);
+        const series = seriesFor(records, this.selected);
         const r = pearson(this.currentSeries, series);
         return r === null ? null : { id, series, r };
       })
@@ -349,7 +380,7 @@ export class OnPage implements OnInit, OnDestroy {
       .filter(id => !iconManifest.things.includes(id) && !this.names.has(id));
     if (fresh.length) {
       try {
-        const docs = await getDocs(query(collection(db, 'topics'), where(documentId(), 'in', fresh)));
+        const docs = await withTimeout(getDocs(query(collection(db, 'topics'), where(documentId(), 'in', fresh))), 4000);
         if (comparison !== this.comparison) return;
         for (const entry of docs.docs) {
           const data = entry.data();
@@ -366,6 +397,7 @@ export class OnPage implements OnInit, OnDestroy {
 
     this.similar = matches.map((m) => ({
       id: m.id,
+      bundledId: iconManifest.things.includes(m.id) ? m.id : '',
       icon: topicIcon(m.id),
       title: this.names.get(m.id) ?? topicHeading(m.id),
       color: colorFor(m.id),

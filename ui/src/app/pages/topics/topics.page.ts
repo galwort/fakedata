@@ -6,6 +6,8 @@ import { Router } from '@angular/router';
 import { topicHeading, withdrawnTopics } from 'src/app/shared/palette';
 import { topicIcon } from 'src/app/shared/icons';
 import { ProfileFilters } from 'src/app/shared/profile-filters';
+import { withTimeout } from 'src/app/shared/with-timeout';
+import { mergeThingRuns } from 'src/app/shared/thing-frontier';
 import { FIRST_YEAR, modelId, Relevance, selectedRuns, seriesFor } from 'src/app/shared/trends';
 
 const app = getApps().length ? getApp() : initializeApp(environment.firebase);
@@ -68,6 +70,8 @@ export class TopicsPage implements OnInit {
   searchQuery = '';
   loaded = false;
   failed = false;
+  scoresPending = false;
+  scoresFailed = false;
   sortField: SortField = 'modifiedMs';
   sortAsc = false;
 
@@ -88,22 +92,11 @@ export class TopicsPage implements OnInit {
   }
 
   async fetchTopics() {
-    const [topicsSnap, relevanceSnap] = await Promise.all([
-      getDocs(collection(db, 'topics')),
-      getDocs(collection(db, 'relevance')),
-    ]);
-
-    const recordsByTopic = new Map<string, Relevance[]>();
-    for (const d of relevanceSnap.docs) {
-      const data = d.data();
-      const id = data['topic'];
-      if (typeof id !== 'string' || !id) continue;
-      const records = recordsByTopic.get(id) ?? [];
-      records.push(data);
-      recordsByTopic.set(id, records);
-    }
-
-    cachedTopics = topicsSnap.docs.map((doc) => {
+    const reviews = withTimeout(getDocs(collection(db, 'relevance'))).catch(() => undefined);
+    const topicsSnap = await withTimeout(getDocs(collection(db, 'topics')));
+    if (topicsSnap.metadata.fromCache && topicsSnap.empty) throw new Error('Things unavailable');
+    // A newly admitted topic remains in the queue until all six runs commit.
+    const topics: Topic[] = topicsSnap.docs.filter(doc => doc.data()['runs'] !== 0).map((doc) => {
       const data = doc.data();
       const insertTime = data['insert_time']?.toDate?.();
       const modifiedTime = data['modified_time']?.toDate?.();
@@ -115,13 +108,41 @@ export class TopicsPage implements OnInit {
         formattedModifiedTime: this.formatDate(modifiedTime),
         insertMs: insertTime ? insertTime.getTime() : 0,
         modifiedMs: modifiedTime ? modifiedTime.getTime() : 0,
-        records: recordsByTopic.get(doc.id) ?? [],
+        records: [],
       };
     });
+    // A cached table remains usable while it refreshes. On first visit the
+    // smaller metadata request can supply names and dates before the scores.
+    if (!this.loaded) this.setTopics(topics, true);
+    const relevanceSnap = await reviews;
+    if (!relevanceSnap || (relevanceSnap.metadata.fromCache && relevanceSnap.empty)) {
+      if (this.scoresPending) {
+        this.scoresPending = false;
+        this.scoresFailed = true;
+      }
+      return;
+    }
+
+    const recordsByTopic = new Map<string, Relevance[]>();
+    for (const d of relevanceSnap.docs) {
+      const data = d.data();
+      const id = data['topic'];
+      if (typeof id !== 'string' || !id) continue;
+      const records = recordsByTopic.get(id) ?? [];
+      records.push(data);
+      recordsByTopic.set(id, records);
+    }
+
+    for (const topic of topics) {
+      topic.records = mergeThingRuns(topic.id, recordsByTopic.get(topic.id) ?? []);
+    }
+    cachedTopics = topics;
     this.setTopics(cachedTopics);
   }
 
-  setTopics(topics: Topic[]) {
+  setTopics(topics: Topic[], scoresPending = false) {
+    this.scoresPending = scoresPending;
+    this.scoresFailed = false;
     this.topics = topics.filter(topic => !withdrawnTopics.has(topic.id));
     const models = new Set<string>();
     for (const topic of this.topics) {
@@ -147,7 +168,7 @@ export class TopicsPage implements OnInit {
     for (const topic of this.topics) {
       const records = selectedRuns(topic.records, this.selected);
       if (this.selected.length && !records.length) continue;
-      const series = seriesFor(records);
+      const series = seriesFor(topic.records, this.selected);
       const hasData = series.some((v) => v > 0);
       let avg = 0;
       let peak = 0;

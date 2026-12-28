@@ -9,7 +9,7 @@ describe('Subject icons', () => {
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const image = host.querySelector('img')!;
-    expect(image.getAttribute('src')).toBe('assets/icons/things/A%26B%20%231%3F.svg');
+    expect(image.getAttribute('src')).toBe('assets/icons/things/A%26B%20%231%3F.svg?v=dusk1');
     expect(image.loading).toBe('lazy');
     expect(image.alt).toBe('');
     image.dispatchEvent(new Event('error'));
@@ -19,7 +19,7 @@ describe('Subject icons', () => {
     fixture.componentRef.setInput('kind', 'people');
     fixture.componentRef.setInput('subjectId', 'Q11571');
     fixture.detectChanges();
-    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/people/Q11571.svg');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/people/Q11571.svg?v=dusk1');
   });
 
   it('keeps Firestore SVG in an image URL without adding its elements to the document', () => {
@@ -34,10 +34,10 @@ describe('Subject icons', () => {
     expect(host.querySelector('img')?.getAttribute('src')).toBe('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
     fixture.componentRef.setInput('svg', '<svg>\ud800</svg>');
     fixture.detectChanges();
-    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg');
-    fixture.componentRef.setInput('svg', 'https://example.org/icon.svg');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg?v=dusk1');
+    fixture.componentRef.setInput('svg', 'https://example.org/icon.svg?v=dusk1');
     fixture.detectChanges();
-    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe('assets/icons/places/3448439.svg?v=dusk1');
   });
 
   function render(priority = false) {
@@ -75,5 +75,26 @@ describe('Subject icons', () => {
     fixture.detectChanges();
     expect(root.querySelector('img, i')).toBeNull();
     expect(root.querySelector('fd-sparkle')).not.toBeNull();
+  });
+});
+
+describe('Dusk for new daily icons', () => {
+  it('includes both themes in one image and retains the original light shapes', () => {
+    const wash = '<path fill="#d1ebf7" opacity=".74" filter="url(#wash)" d="M2 2h60v60z"/>';
+    const figure = '<g transform="translate(2 2)"><path fill="#008fd5" d="M6 8H40V35Z"/>' +
+      '<path fill="#ffffff" d="M11 10H18V15Z"/></g>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg">' + wash + figure + '</svg>';
+    const fixture = TestBed.createComponent(SubjectIconComponent);
+    fixture.componentRef.setInput('subjectId', 'new-place');
+    fixture.componentRef.setInput('kind', 'places');
+    fixture.componentRef.setInput('svg', svg);
+    fixture.detectChanges();
+    const image: HTMLImageElement = fixture.nativeElement.querySelector('img');
+    const asset = decodeURIComponent(image.src.split(',')[1]);
+    expect(asset).toContain('prefers-color-scheme:dark');
+    expect(asset).toContain(wash + figure);
+    expect(asset).toContain('fill="#183347"');
+    expect(asset).toContain('fill="#6dc5ec"');
+    expect(fixture.nativeElement.querySelector('svg')).toBeNull();
   });
 });

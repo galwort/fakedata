@@ -1,23 +1,28 @@
 <ion-content>
-  <fd-page-placeholder *ngIf="state === 'loading'" layout="profile" label="Loading thing"></fd-page-placeholder>
-  <p *ngIf="state === 'failed'" class="fd-page fd-status" role="status">Could not load this thing.</p>
-  <article *ngIf="state === 'ready'" class="fd-page story" [style.--accent]="color">
+  <article class="fd-page story" [style.--accent]="color">
     <header>
       <div class="subject-heading">
-        <fd-subject-icon kind="things" [subjectId]="bundledId" [svg]="icon"></fd-subject-icon>
+        @if (metadataPending && !bundledId && !icon) {
+          <i class="avatar" aria-hidden="true"></i>
+        } @else {
+          <fd-subject-icon kind="things" [subjectId]="bundledId" [svg]="icon" [priority]="true"></fd-subject-icon>
+        }
         <div>
           <a class="fd-kicker" routerLink="/things">← All things</a>
           <h1 class="fd-headline">{{ heading }}</h1>
         </div>
       </div>
-      <div class="controls" *ngIf="models.length">
-        <app-model-filter [models]="models" [selected]="selected"
+      <div class="controls" *ngIf="models.length || state === 'loading'">
+        <i *ngIf="state === 'loading'" aria-hidden="true"></i>
+        <app-model-filter *ngIf="models.length" [models]="models" [selected]="selected"
           (selectedChange)="selectModels($event)"></app-model-filter>
       </div>
     </header>
 
-    <p *ngIf="!records.length" role="status">No relevance data available for this thing.</p>
-    <section class="chart" *ngIf="records.length" aria-label="Relevance over time">
+    <fd-page-placeholder *ngIf="state === 'loading'" layout="things"></fd-page-placeholder>
+    <p *ngIf="state === 'failed'" role="status">Could not load this thing.</p>
+    <p *ngIf="state === 'ready' && !records.length" role="status">No relevance data available for this thing.</p>
+    <section class="chart" *ngIf="state === 'ready' && records.length" aria-label="Relevance over time">
       <div class="chart-wrap">
         <canvas #relevanceChart [style.color]="color" id="relevanceChart" role="img"
           [attr.aria-label]="'Relevance of ' + heading + ' from 1980 to 2020'"></canvas>
@@ -27,11 +32,16 @@
       </div>
     </section>
 
-    <section class="similar" *ngIf="similar.length">
+    <section class="similar" *ngIf="similar.length || similarPending" [attr.aria-busy]="similarPending">
       <h2>Similar things</h2>
       <div class="matches">
+        @if (similarPending) {
+          @for (row of [1,2,3]; track row) {
+            <div class="waiting" aria-hidden="true"><i></i><i></i><i></i></div>
+          }
+        }
         <a *ngFor="let s of similar" [routerLink]="['/on', s.id]" [style.--accent]="s.color" [attr.data-r]="s.r">
-          <fd-subject-icon kind="things" [subjectId]="s.id" [svg]="s.icon"></fd-subject-icon>
+          <fd-subject-icon kind="things" [subjectId]="s.bundledId || ''" [svg]="s.icon"></fd-subject-icon>
           <span class="name">{{ s.title }}</span>
           <span class="correlation" title="Pearson correlation across years">r = {{ s.r.toFixed(3) }}</span>
           <div class="preview" aria-hidden="true">

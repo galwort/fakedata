@@ -18,6 +18,20 @@ describe('Places archive columns', () => {
   };
   const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
+  it('shows the selected headings and keeps the search across a delayed response', () => {
+    const filters = new ProfileFilters();
+    filters.set('places', ['one'], ['cultural_influence']);
+    const page = new PlacesPage(router, filters);
+    expect(page.loading).toBeTrue();
+    expect(page.columns.map(c => c.label)).toEqual(['cultural influence']);
+    page.query = 'B';
+    page.setPlaces(archive);
+    expect(page.loading).toBeFalse();
+    expect(page.selected).toEqual(['one']);
+    expect(page.columns.map(c => c.key)).toEqual(['cultural_influence']);
+    expect(page.view.map(r => r.place.id)).toEqual(['B']);
+  });
+
   it('preserves the original score indexes in the overview, all columns and single selections', () => {
     const page = new PlacesPage(router);
     page.setPlaces(archive);
@@ -45,9 +59,12 @@ describe('Places archive columns', () => {
     expect(page.selectedTraits.length).toBe(6);
     page.selectModels(['two']);
     page.selectTraits(['futurism']);
-    page.selectTraits([]);
     expect(filters.get('places', [])).toEqual({ models: ['two'], traits: ['futurism'] });
     expect(page.view[0].values[9]).toBe(59);
+    page.selectTraits([]);
+    expect(filters.get('places', [])).toEqual({ models: ['two'], traits: [] });
+    expect(page.columns).toEqual([]);
+    expect(page.view.map(row => row.place.id)).toEqual(['A', 'B']);
     filters.set('places', ['one'], ['cultural_influence']);
     page.query = 'B';
     page.ionViewWillEnter();

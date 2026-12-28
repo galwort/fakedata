@@ -12,6 +12,14 @@
 
 .hero .fd-kicker { margin-bottom: .5rem; }
 .hero .fd-dek { margin-top: .5rem; font-size: 1rem; }
+.line i {
+  display: inline-block;
+  width: min(42%, 6em);
+  height: .78em;
+  border-radius: .12em;
+  background: var(--fd-skeleton);
+  vertical-align: -.04em;
+}
 
 // A single nonpainting ruler measures the widest line, including the space
 // occupied by the half-em sparkle and its margin. No duplicate links or SVGs.

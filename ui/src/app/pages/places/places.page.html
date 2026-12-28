@@ -1,9 +1,10 @@
 <ion-content>
-  <app-archive *ngIf="archive as data; else status" kind="places" [count]="data.places.length" [models]="models"
-              [traits]="traits" [defaults]="defaults" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
+  <app-archive kind="places" [loading]="loading" [count]="archive?.places?.length" [models]="models"
+              [error]="failed ? 'Could not load places.' : ''"
+              [traits]="traits" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
               [query]="query" (queryChange)="query = $event; updateView()"
               [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
-    <table class="traits">
+    <table *ngIf="!failed" class="traits">
       <thead>
         <tr>
           <th scope="col" [attr.aria-sort]="field === -1 ? ascending ? 'ascending' : 'descending' : null">
@@ -11,10 +12,13 @@
           </th>
           <th scope="col" *ngFor="let q of columns" class="num"
               [attr.aria-sort]="field === q.index ? ascending ? 'ascending' : 'descending' : null">
-            <button type="button" [title]="q.description" (click)="sortBy(q.index)">{{ q.label }}</button>
+            <button type="button" [disabled]="!archive" [title]="q.description" (click)="sortBy(q.index)">{{ q.label }}</button>
           </th>
         </tr>
       </thead>
+      @if (loading && !view.length) {
+        <tbody fd-archive-rows kind="places" [columns]="columns.length"></tbody>
+      }
       <tbody>
         @for (row of view; track row.place.id) {
           <tr (click)="open(row.place.id)">
@@ -32,12 +36,5 @@
       </tbody>
     </table>
   </app-archive>
-  <ng-template #status>
-    @if (failed) {
-      <p class="fd-page fd-status" role="status">Could not load places.</p>
-    } @else {
-      <fd-page-placeholder layout="archive" label="Loading places"></fd-page-placeholder>
-    }
-  </ng-template>
   <fd-footer *ngIf="archive"></fd-footer>
 </ion-content>

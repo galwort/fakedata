@@ -1,20 +1,13 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { Component, Input } from '@angular/core';
+import { SubjectKind } from './icons';
 
+// Keep the chart's footprint without suggesting a score while its data loads.
 @Component({
   selector: 'fd-page-placeholder',
   standalone: true,
   templateUrl: './page-placeholder.component.html',
   styleUrls: ['./page-placeholder.component.scss'],
 })
-export class PagePlaceholderComponent implements OnDestroy {
-  @Input() layout: 'archive' | 'profile' | 'home' = 'archive';
-  @Input() label = 'Loading';
-
-  // Announce loading immediately, but skip the visual placeholder on fast visits.
-  visible = false;
-  private readonly delay = setTimeout(() => this.visible = true, 160);
-
-  ngOnDestroy() {
-    clearTimeout(this.delay);
-  }
+export class PagePlaceholderComponent {
+  @Input({ required: true }) layout!: SubjectKind;
 }

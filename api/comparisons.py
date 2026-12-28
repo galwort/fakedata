@@ -84,28 +84,44 @@ def trend_strength(a, b):
     return 0
 
 
+@lru_cache(maxsize=1)
+def thing_series():
+    """Historical means come from the same model runs as the homepage."""
+    path = Path(__file__).with_name('thing_comparison_seed.json')
+    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+
+
 def thing_partner(db, topic, series, candidates):
-    """Only the embedding neighbors of this new Thing need reading."""
+    """Compare the published means of up to five embedding neighbors."""
     if not isinstance(candidates, list):
         return None
-    ids = [key for key in candidates if isinstance(key, str)
-           and key not in (topic, 'ai-in-news-media') and re.fullmatch('[a-z0-9-]+', key)][:5]
+    ids = list(dict.fromkeys(key for key in candidates if isinstance(key, str)
+                            and key not in (topic, 'ai-in-news-media') and re.fullmatch('[a-z0-9-]+', key)))[:5]
     if not ids:
         return None
-    collection = db.collection('relevance')
-    refs = [collection.document(key + '_1') for key in ids]
+    seed = thing_series()
+    peers = {key: seed[key] for key in ids if key in seed}
+    missing = [key for key in ids if key not in seed]
+    if missing:
+        # New Things store their six-run mean on the topic itself. An optional
+        # live read must never replace a historical mean with a legacy score.
+        refs = [db.collection('topics').document(key) for key in missing]
+        try:
+            for snapshot in db.get_all(refs, field_paths=['homeSeries'], retry=None, timeout=3):
+                if snapshot.id in missing:
+                    peers[snapshot.id] = (snapshot.to_dict() or {}).get('homeSeries')
+        except Exception as error:
+            logging.warning('Skipped live Thing comparisons (%s)', type(error).__name__)
+
     ranked = []
-    for snapshot in db.get_all(refs, retry=None, timeout=3):
-        data = snapshot.to_dict() or {}
-        key = data.get('topic')
-        if key not in ids or snapshot.id != key + '_1':
-            continue
-        other = [data.get(str(year)) for year in range(1980, 2021)]
-        if not all(type(x) in (float, int) and 0 <= x <= 1 for x in other):
+    for index, key in enumerate(ids):
+        other = peers.get(key)
+        if (not isinstance(other, list) or len(other) != 41
+                or not all(type(x) in (float, int) and 0 <= x <= 1 for x in other)):
             continue
         strength = trend_strength(series, other)
         if strength:
-            ranked.append((strength, -ids.index(key), key))
+            ranked.append((strength, -index, key))
     return max(ranked)[2] if ranked else None
 
 

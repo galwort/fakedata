@@ -6,7 +6,7 @@ import { HomePage } from './home.page';
 
 import { HomePageRoutingModule } from './home-routing.module';
 import { SparkleComponent } from 'src/app/shared/sparkle.component';
-import { PagePlaceholderComponent } from 'src/app/shared/page-placeholder.component';
+import { HomeSkeletonComponent } from './home-skeleton.component';
 import { FooterComponent } from 'src/app/shared/footer.component';
 import { LatestComponent } from './latest.component';
 import { RankingComponent } from './ranking.component';
@@ -20,7 +20,7 @@ import { ComparisonComponent } from './comparison.component';
     HomePageRoutingModule,
     SparkleComponent,
     FooterComponent,
-    PagePlaceholderComponent,
+    HomeSkeletonComponent,
     LatestComponent,
     RankingComponent,
     ComparisonComponent,

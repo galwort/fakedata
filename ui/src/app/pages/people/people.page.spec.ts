@@ -14,6 +14,26 @@ describe('People archive columns', () => {
   const scores = additionalScores(people);
   const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
+  it('keeps search, sort and skill choices when names arrive before scores', () => {
+    const filters = new ProfileFilters();
+    filters.set('people', [astra], ['humor']);
+    const page = new PeoplePage(router, filters);
+    expect(page.loading).toBeTrue();
+    expect(page.columns.map(c => c.key)).toEqual(['humor']);
+    page.searchQuery = 'bob';
+    page.setPeople(people, undefined, true);
+    expect(page.view.map(r => r.person.name)).toEqual(['Bob']);
+    expect(page.scoresPending).toBeTrue();
+    page.selectTraits(['creativity']);
+    page.sortBy('creativity');
+    page.setPeople(people, scores);
+    expect(page.loading).toBeFalse();
+    expect(page.selected).toEqual([astra]);
+    expect(page.columns.map(c => c.key)).toEqual(['creativity']);
+    expect(page.sortField).toBe('creativity');
+    expect(page.view.map(r => r.values.creativity)).toEqual([50]);
+  });
+
   it('starts with the six default skills in profile order, sorts every skill and removes hidden sorts', () => {
     const page = new PeoplePage(router);
     page.setPeople(people, scores);

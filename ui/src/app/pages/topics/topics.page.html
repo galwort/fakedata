@@ -1,10 +1,9 @@
 <ion-content>
-  <fd-page-placeholder *ngIf="!loaded && !failed" layout="archive" label="Loading things"></fd-page-placeholder>
-  <p *ngIf="failed" class="fd-page fd-status" role="status">Could not load things.</p>
-  <app-archive *ngIf="loaded" kind="things" [count]="topics.length" [models]="models"
+  <app-archive kind="things" [loading]="(!loaded && !failed) || scoresPending" [count]="loaded ? topics.length : undefined"
+    [error]="failed ? 'Could not load things.' : scoresFailed ? 'Relevance scores unavailable.' : ''" [models]="models"
     [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"
     [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
-    <table aria-label="Relevance by thing">
+    <table *ngIf="!failed" aria-label="Relevance by thing">
       <thead>
         <tr>
           <th *ngFor="let column of columns" scope="col" [class.num]="column.numeric"
@@ -13,21 +12,26 @@
           </th>
         </tr>
       </thead>
+      @if (!loaded) {
+        <tbody fd-archive-rows kind="things" [columns]="columns.length - 1"></tbody>
+      }
       <tbody>
-        <tr *ngFor="let topic of view" (click)="navigateToTopic(topic.id)">
-          <th scope="row" class="name">
-            <a [routerLink]="['/on', topic.id]" (click)="$event.stopPropagation()">
-              <fd-subject-icon kind="things" [subjectId]="topic.id" [svg]="topic.icon"></fd-subject-icon>
-              {{ topic.title }}
-            </a>
-          </th>
-          <td class="date" [class.sorted]="sortField === 'insertMs'">{{ topic.formattedInsertTime }}</td>
-          <td class="date" [class.sorted]="sortField === 'modifiedMs'">{{ topic.formattedModifiedTime }}</td>
-          <td class="num" [class.sorted]="sortField === 'runs'">{{ topic.runs }}</td>
-          <td class="num" [class.sorted]="sortField === 'avg'">{{ topic.avgDisplay }}</td>
-          <td class="num" [class.sorted]="sortField === 'peak'">{{ topic.peakDisplay }}</td>
-          <td class="num" [class.sorted]="sortField === 'peakYear'">{{ topic.peakYearDisplay }}</td>
-        </tr>
+        @for (topic of view; track topic.id) {
+          <tr (click)="navigateToTopic(topic.id)">
+            <th scope="row" class="name">
+              <a [routerLink]="['/on', topic.id]" (click)="$event.stopPropagation()">
+                <fd-subject-icon kind="things" [subjectId]="topic.id" [svg]="topic.icon"></fd-subject-icon>
+                {{ topic.title }}
+              </a>
+            </th>
+            <td class="date" [class.sorted]="sortField === 'insertMs'">{{ topic.formattedInsertTime }}</td>
+            <td class="date" [class.sorted]="sortField === 'modifiedMs'">{{ topic.formattedModifiedTime }}</td>
+            <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'runs'">{{ scoresPending ? '' : scoresFailed ? '—' : topic.runs }}</td>
+            <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'avg'">{{ scoresPending ? '' : topic.avgDisplay }}</td>
+            <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'peak'">{{ scoresPending ? '' : topic.peakDisplay }}</td>
+            <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'peakYear'">{{ scoresPending ? '' : topic.peakYearDisplay }}</td>
+          </tr>
+        }
       </tbody>
     </table>
   </app-archive>

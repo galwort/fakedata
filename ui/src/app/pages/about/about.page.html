@@ -33,9 +33,9 @@
       <p>
         We then give AI just the name. It has to recall the person’s birth year
         or the city’s country, give specific facts and describe details it could
-        draw. A separate model can decline to score the subject. We add up to
-        one person and one place a day, each with three complete runs from
-        one model. These checks favor subjects with a large public record.
+        draw. We then ask two models to score the subject. Either can decline
+        if it doesn’t know enough. We add up to one person and one place
+        a day, each with three complete runs from each model. These checks favor subjects with a large public record.
       </p>
       <p>
         AI draws each icon as a set of shapes. We check the paths, apply
@@ -155,15 +155,21 @@
         through 2020.
       </p>
       <p>
-        Each run produces 41 scores from 0 to 1. We aim for three runs per
-        topic. The chart uses the first available score for each year.
-        The archive’s <strong>Avg</strong> column averages those 41 annual
-        values. A score of 0.75 appears as 75%. That’s a relevance score.
-        We didn’t survey people to find out how many followed the topic.
+        Two models each score every topic three times. When we rescored
+        the original 373 topics, one model saw one topic at a time. The
+        other saw groups of up to five, reshuffled for each run. We kept
+        the earlier model’s scores, which you can select in the model menu.
+      </p>
+      <p>
+        For each year we average the runs from each selected model,
+        then give those models equal weight. The archive’s <strong>Avg</strong>
+        column averages the 41 yearly scores. A score of 75% means the
+        model rated the topic’s relevance at 75 out of 100. We didn’t
+        survey people to find out how many followed the topic.
       </p>
       <p>
         To find <strong>Similar things</strong>, we compare the chart with
-        a changing sample of other topics. We use Pearson correlation to
+        the other topics in the original archive and recent additions. We use Pearson correlation to
         measure how closely their scores rise and fall together. We show
         up to three matches with a correlation of at least 0.5.
       </p>

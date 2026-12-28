@@ -24,16 +24,53 @@ describe('Things archive', () => {
     const host: HTMLElement = fixture.nativeElement;
     spyOn(page, 'fetchTopics').and.rejectWith(new Error('Offline'));
     fixture.detectChanges();
-    expect(host.querySelector('fd-page-placeholder')).not.toBeNull();
-    expect(host.querySelector('table')).toBeNull();
+    expect(host.querySelector('table')).not.toBeNull();
+    expect(host.querySelectorAll('thead th').length).toBe(7);
+    expect(host.querySelector('tbody[fd-archive-rows] tr')?.children.length).toBe(7);
+    expect(host.querySelector('tbody[fd-archive-rows]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
+    expect(host.querySelector('h1')?.textContent).not.toContain('0 things');
+    expect(host.textContent).not.toContain('No things match');
+    expect(host.querySelector('[role=status]')?.textContent).toContain('Loading things');
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(host.querySelector('fd-page-placeholder')).toBeNull();
+    expect(host.querySelector('tbody[fd-archive-rows],.pending-count,.pending-control')).toBeNull();
+    expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('false');
     expect(host.textContent).toContain('Could not load things.');
     page.setTopics([topic('sports')]);
     fixture.detectChanges();
     expect(host.textContent).not.toContain('Could not load things.');
     expect(host.querySelector('table')).not.toBeNull();
+  });
+
+  it('keeps the live table and search through partial and complete data', () => {
+    const fixture = TestBed.createComponent(TopicsPage);
+    const page = fixture.componentInstance;
+    const host: HTMLElement = fixture.nativeElement;
+    spyOn(page, 'fetchTopics').and.resolveTo();
+    fixture.detectChanges();
+    const search = host.querySelector('input')!;
+    const table = host.querySelector('table');
+    search.value = 'sports';
+    search.dispatchEvent(new Event('input'));
+    page.setTopics([topic('sports'), topic('food')], true);
+    fixture.detectChanges();
+    const link = host.querySelector('.name a');
+    expect(link?.getAttribute('href')).toBe('/on/sports');
+    expect(host.querySelectorAll('.pending-value').length).toBe(4);
+    expect(host.querySelector('tbody[fd-archive-rows]')).toBeNull();
+    expect(host.querySelector('td.num')?.textContent?.trim()).toBe('');
+
+    page.setTopics([topic('sports', [{ model: 'a', 2020: 1 }]), topic('food')]);
+    fixture.detectChanges();
+    expect(host.querySelector('table')).toBe(table);
+    expect(host.querySelector('.name a')).toBe(link);
+    expect(host.querySelector('input')).toBe(search);
+    expect(host.querySelector('input')?.value).toBe('sports');
+    expect(host.querySelector('td.num')?.textContent?.trim()).toBe('1');
+    expect(host.querySelector('.pending-value,.pending-control,.pending-count')).toBeNull();
+    expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('false');
+    expect(host.querySelectorAll('tbody tr').length).toBe(1);
   });
 
   it('keeps withdrawn Things out of counts and accepts both apostrophes and plain search', () => {
@@ -95,6 +132,26 @@ describe('Things archive', () => {
     page.selectModels([]);
     expect(page.view.length).toBe(4);
     expect(page.view[3].peakDisplay).toBe('—');
+  });
+
+  it('counts all runs and weights models equally in the archive and its dropdown', () => {
+    const page = TestBed.createComponent(TopicsPage).componentInstance;
+    const runs = (model: string, values: number[]) => values.map(value => ({ model, 1980: value }));
+    page.setTopics([topic('example', [
+      ...runs('gpt-4o', [0, .3, .6, .3]),
+      ...runs('gpt-6.2-astra', [.9, .9, .9]),
+      ...runs('claude-fable-5-2', [.6, .6, .6]),
+    ])]);
+    expect(page.models).toEqual(['claude-fable-5-2', 'gpt-4o', 'gpt-6.2-astra']);
+    expect(page.selected).toEqual([]);
+    expect(page.view[0].runs).toBe(10);
+    expect(page.view[0].peakDisplay).toBe('60%');
+    page.selectModels(['gpt-4o']);
+    expect(page.view[0].runs).toBe(4);
+    expect(page.view[0].peakDisplay).toBe('30%');
+    page.selectModels(['gpt-6.2-astra', 'claude-fable-5-2']);
+    expect(page.view[0].runs).toBe(6);
+    expect(page.view[0].peakDisplay).toBe('75%');
   });
 
   it('keeps search, sort and available model selections when refreshing cached topics', () => {

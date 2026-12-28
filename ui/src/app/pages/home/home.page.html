@@ -1,27 +1,39 @@
 <ion-content>
-  <fd-page-placeholder *ngIf="!loaded && !rotation.length" layout="home" label="Loading home"></fd-page-placeholder>
-  <section class="hero" *ngIf="rotation[rotationIndex] as item">
+  <section class="hero">
     <div class="fd-page">
       <p class="fd-kicker">The Fake Data Project</p>
-      <h1 class="headline">
-        <span #headlineLine class="fd-headline line">
-          Data on
-          <a class="topic" [style.--c]="item.color" [routerLink]="[item.route, item.id]">{{ item.title }}</a><fd-sparkle
-            class="spark" [style.color]="item.color"></fd-sparkle>
-        </span>
-        <span class="measure" aria-hidden="true">
-          <span class="fd-headline sample" [attr.data-labels]="measureText"></span>
-        </span>
+      <h1 class="headline" *ngIf="!loaded || rotation.length" [attr.aria-busy]="!loaded"
+          [attr.aria-label]="rotation.length ? null : 'Loading home'">
+        @if (rotation[rotationIndex]; as item) {
+          <span #headlineLine class="fd-headline line">
+            Data on
+            <a class="topic" [style.--c]="item.color" [routerLink]="[item.route, item.id]">{{ item.title }}</a><fd-sparkle
+              class="spark" [style.color]="item.color"></fd-sparkle>
+          </span>
+          <span class="measure" aria-hidden="true">
+            <span class="fd-headline sample" [attr.data-labels]="measureText"></span>
+          </span>
+        } @else {
+          <span class="fd-headline line" aria-hidden="true">Data on <i></i></span>
+        }
       </h1>
       <p class="fd-dek">AI estimates of things that are hard to measure.</p>
     </div>
   </section>
 
-  <main class="fd-page layout" *ngIf="loaded || cards.length">
-    <fd-comparison *ngIf="pairs.length" [pairs]="pairs"></fd-comparison>
-    <fd-ranking *ngIf="ranked.length" [archives]="ranked"></fd-ranking>
-    <fd-latest *ngIf="cards.length" class="latest" [cards]="cards"></fd-latest>
-    <p *ngIf="!ranked.length && !cards.length" role="status">Couldn’t load the homepage. Please try again.</p>
+  <main class="fd-page layout">
+    @if (pairs.length && !pending.includes(comparisonKind)) {
+      <fd-comparison [pairs]="pairs" [initialKind]="comparisonKind" />
+    } @else if (!loaded) {
+      <fd-home-skeleton layout="comparison" aria-label="Loading comparison" role="status" />
+    }
+    @if (ranked.length && !pending.includes(rankingKind)) {
+      <fd-ranking [archives]="ranked" [initialKind]="rankingKind" />
+    } @else if (waitingForRanking) {
+      <fd-home-skeleton layout="ranking" aria-label="Loading rankings" role="status" />
+    }
+    <fd-latest *ngIf="!loaded || cards.length" class="latest" [cards]="cards" [pending]="pending"></fd-latest>
+    <p *ngIf="loaded && !ranked.length && !cards.length" role="status">Couldn’t load the homepage. Please try again.</p>
   </main>
 
   <fd-footer *ngIf="loaded" [compact]="true"></fd-footer>

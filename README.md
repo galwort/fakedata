@@ -59,6 +59,23 @@ the archive, home page, related cards and detail routes while keeping its
 scores and duplicate protection. For each year we average the runs within
 each model, then weight the selected models equally.
 
+## Static score supplements
+
+`ui/src/assets/thing-frontier.json` adds 373 Things by stable ID without
+rewriting the 1,174 GPT-4o records. Each model block is a flat array of three
+41-year runs of integer percentages. Astra received one topic at a time
+through Batch. Fable received independently shuffled groups of up to five.
+The `legacyMean` entries are percentage means of every original run per year
+for the homepage and similarity calculations. The archive and detail pages
+use the original GPT-4o records. The three instances of `20111` are read
+as 2011 when that year is missing.
+
+`ui/src/assets/profile-frontier.json` adds three Claude scorecards to each of
+the first six daily People and four daily Places. Check IDs, names and key order
+before merging. The two legacy People use the original 55 keys. The stored
+17-key supplements remain authoritative for the other characteristics.
+A complete set from Firestore supersedes the corresponding static scores.
+
 ## People archive
 
 The subtitle under a person's name comes directly from the English Wikidata
@@ -169,6 +186,10 @@ and travel with their database records, without a new site build.
 
 Run `npm start` or `npm run build` from `ui`. Both verify checksums and expand
 the static archives in `ui/icons` into lazy-loaded images before Angular runs.
+The unpacker and the daily SVG renderer both use `ui/src/app/shared/dusk.mjs`.
+Each icon keeps its original light artwork and a Dusk version. The embedded
+media query follows the page’s color scheme, including manual overrides.
+New icons need no additional model call for dark mode.
 For a new static release, generate one `illustrations.request(subject)` per ID.
 With the API requirements installed, run
 `python tools/pack_icons.py roster.json accepted/` to rebuild the compressed
@@ -187,6 +208,9 @@ For Things we reuse the embedding neighbors from admission, compare up to
 five related subjects and look for a sustained reversal or a large change in
 the gap between their relevance scores. The score batch saves the six-run
 mean in `homeSeries` to avoid fetching all relevance runs on each homepage visit.
+For the original 373 topics, `python tools/thing_comparison_seed.py` builds
+the same three-model averages used by the site. Regenerate this seed after
+updating the static scores and include it in the API deployment.
 
 For People we compare public occupations from the descriptions. For Places
 we compare entries in the same country. We look for three similar scores

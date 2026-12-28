@@ -1,22 +1,36 @@
 <article class="fd-page story" [style.--accent]="color">
   <header>
     <div class="subject-heading">
-      <fd-subject-icon [kind]="data.kind" [subjectId]="data.current.id" [svg]="data.current.iconSvg"></fd-subject-icon>
-      <div>
-        <a class="fd-kicker" [routerLink]="['/', data.kind]">← All {{ data.kind }}</a>
-        <h1 class="fd-headline">{{ data.current.name }}</h1>
-        @if (data.region) { <p class="region">{{ data.region }}</p> }
+      @if (identity) {
+        <fd-subject-icon [kind]="kind" [subjectId]="identity.current.id" [svg]="identity.current.iconSvg" [priority]="true"></fd-subject-icon>
+      } @else {
+        <i class="avatar" aria-hidden="true"></i>
+      }
+      <div [class.pending]="!identity">
+        <a class="fd-kicker" [routerLink]="['/', kind]">← All {{ kind }}</a>
+        @if (identity) {
+          <h1 class="fd-headline">{{ identity.current.name }}</h1>
+          @if (identity.region) { <p class="region">{{ identity.region }}</p> }
+        } @else {
+          <i aria-hidden="true"></i><i aria-hidden="true"></i>
+        }
       </div>
     </div>
     <div class="controls">
-      <app-model-filter class="paired" [models]="data.models" [selected]="selected"
-        (selectedChange)="select($event, selectedTraits)"></app-model-filter>
-      <app-trait-filter [kind]="data.kind" [traits]="data.traits" [defaults]="data.defaults"
-        [selected]="selectedTraits" (selectedChange)="select(selected, $event)"></app-trait-filter>
+      @if (data) {
+        <app-model-filter class="paired" [models]="data.models" [selected]="selected"
+          (selectedChange)="select($event, selectedTraits)"></app-model-filter>
+        <app-trait-filter [kind]="kind" [traits]="data.traits"
+          [selected]="selectedTraits" (selectedChange)="select(selected, $event)"></app-trait-filter>
+      } @else {
+        <i aria-hidden="true"></i><i aria-hidden="true"></i>
+      }
     </div>
   </header>
 
-  @if (result.axes.length) {
+  @if (!data) {
+    <fd-page-placeholder [layout]="kind"></fd-page-placeholder>
+  } @else if (result.axes.length) {
     <section class="chart" [class.radar]="radar" aria-label="Average scores and medians">
       @if (radar) {
         <fd-skill-radar [axes]="result.axes" [color]="color"></fd-skill-radar>
@@ -53,8 +67,8 @@
         </div>
       </section>
     }
-  } @else if (!selectedTraits.length && data.kind === 'people') {
-    <p role="status">Choose a skill to see scores and similar people.</p>
+  } @else if (!selectedTraits.length) {
+    <p role="status">Choose a {{ data.kind === 'people' ? 'skill' : 'quality' }} to see scores and similar {{ data.kind }}.</p>
   } @else {
     <p role="status">Scores unavailable for this selection.</p>
   }

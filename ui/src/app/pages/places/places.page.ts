@@ -3,7 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { ArchiveComponent } from '../../shared/archive.component';
-import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
+import { ArchiveRowsComponent } from '../../shared/archive-rows.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { loadAdditions } from '../../shared/additions';
 import { ProfileFilters } from '../../shared/profile-filters';
@@ -25,7 +25,7 @@ function normalize(text: string): string {
 @Component({
   selector: 'app-places',
   standalone: true,
-  imports: [PagePlaceholderComponent, CommonModule, ArchiveComponent, IonicModule, RouterModule, FooterComponent, SubjectIconComponent],
+  imports: [ArchiveRowsComponent, CommonModule, ArchiveComponent, IonicModule, RouterModule, FooterComponent, SubjectIconComponent],
   templateUrl: './places.page.html',
   styleUrls: ['./places.page.scss'],
 })
@@ -45,16 +45,33 @@ export class PlacesPage implements OnInit {
   private rows: Row[] = [];
   private readonly collator = new Intl.Collator('en', { sensitivity: 'base' });
 
-  constructor(private router: Router, private filters: ProfileFilters = new ProfileFilters()) {}
+  private checkingAdditions = false;
+
+  get loading() {
+    return !this.failed && (!this.archive || (this.checkingAdditions && !this.view.length));
+  }
+
+  constructor(private router: Router, private filters: ProfileFilters = new ProfileFilters()) {
+    // Published keys are the corresponding headings with spaces replaced by
+    // underscores. The archive supplies the descriptions and score indexes.
+    this.selectedTraits = this.filters.get('places', this.defaults).traits;
+    this.columns = this.selectedTraits.map(key => ({
+      key, label: key.replace(/_/g, ' '), description: '', group: '', index: -2,
+    }));
+  }
 
   async ngOnInit() {
     try {
+      const additions = loadAdditions('places');
       const archive = await loadPlaces();
       this.setPlaces(archive);
-      const merged = extendPlaces(archive, await loadAdditions('places'));
+      this.checkingAdditions = true;
+      const merged = extendPlaces(archive, await additions);
       if (merged !== archive) this.setPlaces(merged);
     } catch {
-      this.failed = true;
+      this.failed = !this.archive;
+    } finally {
+      this.checkingAdditions = false;
     }
   }
 
@@ -86,7 +103,7 @@ export class PlacesPage implements OnInit {
   }
 
   selectTraits(selected: string[]) {
-    if (!this.archive || !selected.length) return;
+    if (!this.archive) return;
     this.applyFilters(this.selected, selected);
     this.filters.set('places', this.selected, this.selectedTraits);
   }

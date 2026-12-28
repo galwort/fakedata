@@ -207,8 +207,9 @@ class ScoreChecks(unittest.TestCase):
         self.query.return_value = [topic(comparisonCandidates=['tea'])]
         self.astra.return_value = {'scores': [40] * 41}
         self.fable.return_value = {'coffee': decades([i * 2 for i in range(41)])}
-        neighbor = Mock(id='tea_1')
-        neighbor.to_dict.return_value = {'topic': 'tea', **{y: .4 for y in self.scores.YEARS}}
+        self.install(patch.object(self.scores.comparisons, 'thing_series', return_value={}))
+        neighbor = Mock(id='tea')
+        neighbor.to_dict.return_value = {'homeSeries': [.4] * 41}
         self.db.get_all.return_value = [neighbor]
         self.scores.main()
         saved = self.batch.update.call_args.args[1]
@@ -219,6 +220,7 @@ class ScoreChecks(unittest.TestCase):
 
     def test_failed_neighbor_read_cannot_block_scoring(self):
         self.query.return_value = [topic(comparisonCandidates=['tea'])]
+        self.install(patch.object(self.scores.comparisons, 'thing_series', return_value={}))
         self.db.get_all.side_effect = TimeoutError('private details')
         with self.assertLogs(level='WARNING') as logs:
             self.scores.main()

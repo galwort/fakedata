@@ -3,7 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { ArchiveComponent } from '../../shared/archive.component';
-import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
+import { ArchiveRowsComponent } from '../../shared/archive-rows.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { loadAdditions } from '../../shared/additions';
 import { ProfileFilters } from '../../shared/profile-filters';
@@ -26,12 +26,12 @@ function normalize(value: string): string {
 @Component({
   selector: 'app-people',
   standalone: true,
-  imports: [PagePlaceholderComponent, CommonModule, IonicModule, RouterModule, ArchiveComponent, FooterComponent, SubjectIconComponent],
+  imports: [ArchiveRowsComponent, CommonModule, IonicModule, RouterModule, ArchiveComponent, FooterComponent, SubjectIconComponent],
   templateUrl: './people.page.html',
 })
 export class PeoplePage implements OnInit {
   readonly defaults = PEOPLE_DEFAULTS;
-  traits: typeof PEOPLE_TRAITS = [];
+  traits = PEOPLE_TRAITS;
   columns: typeof PEOPLE_TRAITS = [];
   selectedTraits: string[] = [];
   scores?: ScoreArchive;
@@ -45,23 +45,42 @@ export class PeoplePage implements OnInit {
   loaded = false;
   failed = false;
 
-  constructor(private router: Router, private filters: ProfileFilters = new ProfileFilters()) {}
+  scoresPending = false;
+  private checkingAdditions = false;
+
+  get loading() {
+    return !this.failed && (!this.loaded || this.scoresPending || (this.checkingAdditions && !this.view.length));
+  }
+
+  constructor(private router: Router, private filters: ProfileFilters = new ProfileFilters()) {
+    this.selectedTraits = this.filters.get('people', this.defaults).traits;
+    this.columns = this.traits.filter(({ key }) => this.selectedTraits.includes(key));
+  }
 
   async ngOnInit() {
     try {
-      const [registry, scores] = await Promise.all([loadRegistry(), loadScores().catch(() => undefined)]);
-      this.setPeople(registry.people, scores);
+      const additions = loadAdditions('people');
+      const reviews = loadScores().catch(() => undefined);
+      const { people } = await loadRegistry();
+      // Names and links are useful as soon as the registry arrives.
+      this.setPeople(people, undefined, true);
+      const scores = await reviews;
+      this.setPeople(people, scores);
       if (!scores) return;
-      const merged = extendPeople(registry.people, scores, await loadAdditions('people'));
+      this.checkingAdditions = true;
+      const merged = extendPeople(people, scores, await additions);
       if (merged.scores !== scores) this.setPeople(merged.people, merged.scores);
     } catch {
-      this.failed = true;
+      this.failed = !this.loaded;
+    } finally {
+      this.checkingAdditions = false;
     }
   }
 
-  setPeople(people: Person[], scores?: ScoreArchive) {
+  setPeople(people: Person[], scores?: ScoreArchive, scoresPending = false) {
+    this.scoresPending = scoresPending;
     this.scores = scores;
-    this.traits = scores ? PEOPLE_TRAITS : [];
+    this.traits = scores || scoresPending ? PEOPLE_TRAITS : [];
     this.models = scores ? scores.providers.map(({ id }) => scores.models[id])
       .filter((model): model is string => !!model) : [];
     this.people = people.map(person => ({ person, searchName: normalize(person.name), values: {} }));
@@ -85,9 +104,12 @@ export class PeoplePage implements OnInit {
   }
 
   selectTraits(selected: string[]) {
-    if (!this.scores) return;
-    this.applyFilters(this.selected, selected);
-    this.filters.set('people', this.selected, this.selectedTraits);
+    if (!this.traits.length) return;
+    // The skill list is bundled. A user can pick columns before model IDs
+    // arrive, without clearing a model chosen on a previous profile.
+    const models = this.scores ? this.selected : this.filters.get('people', this.defaults).models;
+    this.applyFilters(models, selected);
+    this.filters.set('people', models, this.selectedTraits);
   }
 
   private applyFilters(models: string[], traits: string[]) {

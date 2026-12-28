@@ -1,5 +1,6 @@
 // Only production SVGs go into the web root. New daily additions carry their
 // own SVG in Firestore, so the build never needs a model key or database access.
+import { themedIcon } from '../src/app/shared/dusk.mjs';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -30,7 +31,9 @@ for (const part of manifest.parts) {
     if (!/^[a-zA-Z0-9_-]+$/.test(id) || !pending[kind].delete(id)
         || !svg.startsWith('<svg ') || !svg.trimEnd().endsWith('</svg>'))
       throw Error('Invalid or duplicate icon ' + kind + '/' + id);
-    files.set(resolve(target, kind, id + '.svg'), svg);
+    const themed = themedIcon(svg, kind);
+    if (!themed.includes('fd-dusk')) throw Error('Unknown icon format ' + kind + '/' + id);
+    files.set(resolve(target, kind, id + '.svg'), themed);
   }
 }
 for (const [kind, ids] of Object.entries(pending)) {

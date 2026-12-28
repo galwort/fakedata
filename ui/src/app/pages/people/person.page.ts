@@ -3,7 +3,6 @@ import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import wikidata from '../../../assets/people/descriptions.json';
 import { loadAdditions } from '../../shared/additions';
-import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { ProfileComponent } from '../../shared/profile.component';
 import { ProfileData } from '../../shared/profile-scores';
@@ -29,12 +28,13 @@ export function personProfile(person: Person, people: Person[], scores: ScoreArc
 @Component({
   selector: 'app-person',
   standalone: true,
-  imports: [PagePlaceholderComponent, IonicModule, FooterComponent, ProfileComponent],
+  imports: [IonicModule, FooterComponent, ProfileComponent],
   templateUrl: './person.page.html',
 })
 export class PersonPage implements OnInit {
   @ViewChild(ProfileComponent) profile?: ProfileComponent;
   data?: ProfileData;
+  preview?: Pick<ProfileData, 'current' | 'region'>;
   error = '';
 
   constructor(private current: ActivatedRoute) {}
@@ -46,12 +46,23 @@ export class PersonPage implements OnInit {
   async ngOnInit() {
     const id = this.current.snapshot.paramMap.get('id');
     try {
-      const person = id && await findPerson(id);
+      if (!id) {
+        this.error = 'Person not found.';
+        return;
+      }
+      // Resolve identity independently of the larger score files. The icon
+      // request can then start as soon as the name appears.
+      const [person, registry, scores] = await Promise.all([
+        findPerson(id).then(found => {
+          if (found) this.preview = { current: found, region: found.description ?? descriptions[id] };
+          return found;
+        }),
+        loadRegistry(), loadScores(),
+      ]);
       if (!person) {
         this.error = 'Person not found.';
         return;
       }
-      const [registry, scores] = await Promise.all([loadRegistry(), loadScores()]);
       // Render the bundled archive immediately, including when Firestore is offline.
       if (scores.people[person.id]) this.data = personProfile(person, registry.people, scores);
       const merged = extendPeople(registry.people, scores, await loadAdditions('people'));

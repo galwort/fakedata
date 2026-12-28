@@ -11,36 +11,54 @@ import { TraitFilterComponent, TraitOption } from './trait-filter.component';
     <main class="fd-page archive">
       <header>
         <p class="fd-kicker">The Archive</p>
-        <h1 class="fd-headline">{{ count | number }} {{ kind }} scored by AI</h1>
+        <h1 class="fd-headline">
+          @if (count != null) {
+            {{ count | number }} {{ kind }} scored by AI
+          } @else if (loading) {
+            <span class="pending-count" aria-hidden="true"></span>{{ kind }} scored by AI
+          } @else {
+            {{ kind | titlecase }}
+          }
+        </h1>
       </header>
-      <div class="controls" [class.paired]="traits.length">
+      <div class="controls" *ngIf="loading || count != null"
+           [class.paired]="traits.length || (loading && kind !== 'things')">
         <input #search type="search" [placeholder]="'Search ' + kind" [attr.aria-label]="'Search ' + kind"
                [value]="query" (input)="reset(); queryChange.emit(search.value)" />
         <app-model-filter *ngIf="models.length" [class.paired]="traits.length" [models]="models" [selected]="selected"
                          (selectedChange)="reset(); selectedChange.emit($event)"></app-model-filter>
+        @if (!models.length && loading) {
+          <span class="pending-control" aria-hidden="true">Model</span>
+        }
         @if (kind !== 'things' && traits.length) {
-          <app-trait-filter [kind]="kind" [traits]="traits" [defaults]="defaults" [selected]="selectedTraits"
+          <app-trait-filter [kind]="kind" [traits]="traits" [selected]="selectedTraits"
                             (selectedChange)="resetColumns(); traitsChange.emit($event)"></app-trait-filter>
+        } @else if (loading && kind === 'places') {
+          <span class="pending-control" aria-hidden="true">Qualities</span>
         }
       </div>
-      <div class="results" #results role="region" [attr.aria-label]="kind + ' scores'" tabindex="0"
+      <p class="empty" *ngIf="error" role="status">{{ error }}</p>
+      <div class="results" [attr.aria-busy]="loading" #results role="region" [attr.aria-label]="kind + ' scores'" tabindex="0"
            (click)="onTableClick($event)">
         <ng-content></ng-content>
-        <p class="empty" *ngIf="!matches">No {{ kind }} match your search.</p>
+        <p class="empty" *ngIf="!loading && !error && !matches">No {{ kind }} match your search.</p>
       </div>
-      <span class="sr-only" role="status">{{ matches | number }} results</span>
+      <span class="sr-only" role="status">
+        @if (loading) { Loading {{ kind }} } @else if (!error) { {{ matches | number }} results }
+      </span>
     </main>
   `,
   styleUrls: ['./archive.component.scss'],
 })
 export class ArchiveComponent {
   @Input({ required: true }) kind!: 'people' | 'places' | 'things';
-  @Input() count = 0;
+  @Input() count?: number;
+  @Input() loading = false;
+  @Input() error = '';
   @Input() matches = 0;
   @Input() models: string[] = [];
   @Input() selected: string[] = [];
   @Input() traits: readonly TraitOption[] = [];
-  @Input() defaults: readonly string[] = [];
   @Input() selectedTraits: readonly string[] = [];
   @Input() query = '';
   @Output() queryChange = new EventEmitter<string>();

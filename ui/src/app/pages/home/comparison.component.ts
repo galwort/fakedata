@@ -18,6 +18,7 @@ const line = (values: number[]) => values.map((v, i) => [32 + step * i, 125 - v 
 })
 export class ComparisonComponent implements OnChanges {
   @Input({ required: true }) pairs: Pair[] = [];
+  @Input() initialKind?: Pair['first']['kind'];
   readonly start = FIRST_YEAR;
   readonly end = LAST_YEAR;
   readonly step = step;
@@ -30,11 +31,15 @@ export class ComparisonComponent implements OnChanges {
   gap = 0;
   widest = '';
 
-  ngOnChanges() { this.shuffle(); }
+  ngOnChanges() {
+    if (this.current && this.pairs.includes(this.current)) return;
+    const first = this.pairs.filter(pair => pair.first.kind === this.initialKind);
+    this.shuffle(first.length ? first : this.pairs);
+  }
 
-  shuffle() {
+  shuffle(pool = this.pairs) {
     this.trend = undefined;
-    this.current = sample(this.pairs, this.current);
+    this.current = sample(pool, this.current);
     if (!this.current) return;
     const { first, second, measures } = this.current;
     if (first.kind === 'things') {

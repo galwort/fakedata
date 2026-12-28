@@ -2,7 +2,6 @@ import { Component, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { loadAdditions } from '../../shared/additions';
-import { PagePlaceholderComponent } from '../../shared/page-placeholder.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { ProfileComponent } from '../../shared/profile.component';
 import { ProfileData } from '../../shared/profile-scores';
@@ -32,7 +31,7 @@ export function placeProfile(place: Place, archive: PlacesArchive): ProfileData 
 @Component({
   selector: 'app-place',
   standalone: true,
-  imports: [PagePlaceholderComponent, IonicModule, FooterComponent, ProfileComponent],
+  imports: [IonicModule, FooterComponent, ProfileComponent],
   templateUrl: './place.page.html',
 })
 export class PlacePage implements OnInit {
