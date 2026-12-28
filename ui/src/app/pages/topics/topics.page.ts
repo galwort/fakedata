@@ -5,7 +5,8 @@ import { environment } from 'src/environments/environment';
 import { Router } from '@angular/router';
 import { topicHeading, withdrawnTopics } from 'src/app/shared/palette';
 import { topicIcon } from 'src/app/shared/icons';
-import { FIRST_YEAR, seriesFor } from 'src/app/shared/trends';
+import { ProfileFilters } from 'src/app/shared/profile-filters';
+import { FIRST_YEAR, modelId, Relevance, selectedRuns, seriesFor } from 'src/app/shared/trends';
 
 const app = getApps().length ? getApp() : initializeApp(environment.firebase);
 const db = getFirestore(app);
@@ -18,8 +19,6 @@ type SortField =
   | 'avg'
   | 'peak'
   | 'peakYear';
-
-type Relevance = Record<string, unknown>;
 
 interface Topic {
   id: string;
@@ -41,11 +40,6 @@ interface TopicRow extends Topic {
   avgDisplay: string;
   peakDisplay: string;
   peakYearDisplay: string;
-}
-
-function modelId(record: Relevance): string {
-  const model = record['model'];
-  return typeof model === 'string' ? model.trim() : '';
 }
 
 // Cache the original records so a revisit never inherits a filtered set of rows.
@@ -77,7 +71,7 @@ export class TopicsPage implements OnInit {
   sortField: SortField = 'modifiedMs';
   sortAsc = false;
 
-  constructor(private router: Router) {}
+  constructor(private router: Router, private filters: ProfileFilters) {}
 
   ngOnInit() {
     if (cachedTopics) this.setTopics(cachedTopics);
@@ -85,6 +79,12 @@ export class TopicsPage implements OnInit {
       // A failed refresh should leave the cached archive usable.
       this.failed = !this.loaded;
     });
+  }
+
+  ionViewWillEnter() {
+    if (!this.loaded) return;
+    const { models } = this.filters.get('things', []);
+    if (models.join() !== this.selected.join()) this.applyModels(models);
   }
 
   async fetchTopics() {
@@ -131,20 +131,22 @@ export class TopicsPage implements OnInit {
       }
     }
     this.models = [...models].sort();
-    this.selectModels(this.selected.filter(id => models.has(id)));
+    this.applyModels(this.filters.get('things', []).models);
     this.failed = false;
     this.loaded = true;
   }
 
   selectModels(selected: string[]) {
-    this.selected = selected;
+    this.filters.set('things', selected, []);
+    this.applyModels(selected);
+  }
+
+  private applyModels(models: string[]) {
+    this.selected = models.filter(id => this.models.includes(id));
     this.rows = [];
     for (const topic of this.topics) {
-      // Preserve Firestore order: the first matching estimate for each year wins.
-      const records = selected.length
-        ? topic.records.filter(record => selected.includes(modelId(record)))
-        : topic.records;
-      if (selected.length && !records.length) continue;
+      const records = selectedRuns(topic.records, this.selected);
+      if (this.selected.length && !records.length) continue;
       const series = seriesFor(records);
       const hasData = series.some((v) => v > 0);
       let avg = 0;

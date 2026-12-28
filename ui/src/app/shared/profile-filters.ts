@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 
 export type Section = 'people' | 'places';
+type FilterSection = Section | 'things';
 export interface Trait {
   key: string;
   label: string;
@@ -16,14 +17,14 @@ interface Selection {
 // Fresh visits always start with the overview and all available models.
 @Injectable({ providedIn: 'root' })
 export class ProfileFilters {
-  private readonly selections = new Map<Section, Selection>();
+  private readonly selections = new Map<FilterSection, Selection>();
 
-  get(kind: Section, defaults: readonly string[]): Selection {
+  get(kind: FilterSection, defaults: readonly string[]): Selection {
     const saved = this.selections.get(kind);
     return { models: [...(saved?.models ?? [])], traits: [...(saved?.traits ?? defaults)] };
   }
 
-  set(kind: Section, models: readonly string[], traits: readonly string[]) {
+  set(kind: FilterSection, models: readonly string[], traits: readonly string[]) {
     this.selections.set(kind, { models: [...models], traits: [...traits] });
   }
 }

@@ -4,6 +4,18 @@ export const FIRST_YEAR = 1980;
 export const LAST_YEAR = 2020;
 export const MIN_MATCH = 0.5;
 
+export type Relevance = Record<string, unknown>;
+
+export function modelId(record: Relevance): string {
+  const model = record['model'];
+  return typeof model === 'string' ? model.trim() : '';
+}
+
+// Preserve Firestore order. All also includes legacy estimates with no named model.
+export function selectedRuns(records: Relevance[], models: string[]): Relevance[] {
+  return models.length ? records.filter(record => models.includes(modelId(record))) : records;
+}
+
 // Collapse a topic's relevance records into one value per year. Records may
 // each cover a subset of years; the first record with a value wins.
 export function seriesFor(records: any[]): number[] {

@@ -15,7 +15,7 @@ import { compareProfile, Comparison, ProfileData, visibleComparison } from './pr
   imports: [RouterModule, ModelFilterComponent, TraitFilterComponent,
     SubjectIconComponent, SkillRadarComponent, ScoreBarsComponent],
   templateUrl: './profile.component.html',
-  styleUrls: ['./profile.component.scss', './subject-heading.scss', './similar.scss'],
+  styleUrls: ['./profile-layout.scss', './profile.component.scss', './subject-heading.scss', './similar.scss'],
 })
 export class ProfileComponent implements OnChanges {
   @Input({ required: true }) data!: ProfileData;

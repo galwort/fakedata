@@ -19,12 +19,16 @@ import {
 import { environment } from 'src/environments/environment';
 import { Chart, registerables } from 'chart.js';
 import { colorFor, topicHeading, topicTitle, withdrawnTopics } from 'src/app/shared/palette';
+import { ProfileFilters } from 'src/app/shared/profile-filters';
 import { topicIcon } from 'src/app/shared/icons';
 import iconManifest from 'icons/index.json';
 import {
   FIRST_YEAR,
   LAST_YEAR,
   MIN_MATCH,
+  modelId,
+  Relevance,
+  selectedRuns,
   seriesFor,
   sparkline,
   pearson,
@@ -42,7 +46,7 @@ interface SimilarCard {
   icon?: string;
   title: string;
   color: string;
-  meta: string;
+  r: number;
   points: string;
   endX: number;
   endY: number;
@@ -51,7 +55,8 @@ interface SimilarCard {
 @Component({
   selector: 'app-on',
   templateUrl: './on.page.html',
-  styleUrls: ['./on.page.scss', '../../shared/subject-heading.scss'],
+  styleUrls: ['../../shared/profile-layout.scss', '../../shared/subject-heading.scss',
+    '../../shared/similar.scss', './on.page.scss'],
 })
 export class OnPage implements OnInit, OnDestroy {
   @ViewChild(IonContent) content?: IonContent;
@@ -68,22 +73,20 @@ export class OnPage implements OnInit, OnDestroy {
   topic = '';
   bundledId = '';
   icon?: string;
-  topic_title = '';
   heading = '';
-  records: any[] = [];
+  records: Relevance[] = [];
+  models: string[] = [];
+  selected: string[] = [];
   chart?: Chart<'line', number[], string>;
   private themeObserver?: MutationObserver;
   color = '#1a1a1a';
-  updated = '';
-  hasData = false;
-  peakYear = '';
-  peakPct = 0;
-  latestPct = 0;
-  lastYear = LAST_YEAR;
+  private sample = new Map<string, Relevance[]>();
+  private names = new Map<string, string>();
+  private comparison = 0;
   similar: SimilarCard[] = [];
   private currentSeries: number[] = [];
 
-  constructor(private route: ActivatedRoute, private router: Router, private title: Title) {
+  constructor(private route: ActivatedRoute, private router: Router, private title: Title, private filters: ProfileFilters) {
     Chart.register(...registerables);
   }
 
@@ -91,12 +94,13 @@ export class OnPage implements OnInit, OnDestroy {
     this.route.paramMap.subscribe(async (params) => {
       const request = ++this.request;
       this.state = 'loading';
-      this.updated = '';
+      this.sample.clear();
+      this.names.clear();
+      this.comparison++;
       this.records = [];
       this.topic = params.get('topic')!;
       this.bundledId = iconManifest.things.includes(this.topic) ? this.topic : '';
       this.icon = topicIcon(this.topic);
-      this.topic_title = topicTitle(this.topic);
       this.heading = topicHeading(this.topic);
       this.color = colorFor(this.topic);
       this.similar = [];
@@ -108,8 +112,8 @@ export class OnPage implements OnInit, OnDestroy {
         return;
       }
       if (request !== this.request) return;
-      this.currentSeries = seriesFor(this.records);
-      this.computeStats(YEARS, this.currentSeries);
+      this.models = [...new Set(this.records.map(modelId).filter(Boolean))].sort();
+      this.applyModels(this.filters.get('things', []).models);
       this.state = 'ready';
       this.fetchSimilar().catch(() => {
         // A failed optional comparison should not replace the loaded chart.
@@ -119,6 +123,7 @@ export class OnPage implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.request++;
+    this.comparison++;
     this.releaseChart();
   }
 
@@ -135,18 +140,33 @@ export class OnPage implements OnInit, OnDestroy {
     const data = snapshot.data() as any;
     if (!data || request !== this.request) return;
     this.icon = topicIcon(requested, data['icon_svg']);
-    this.topic_title = topicTitle(requested, data['displayName']);
     this.heading = topicHeading(requested, data['displayName']);
     // Ionic retains earlier views. Only the active detail can update the tab.
     if (this.router.isActive(this.router.createUrlTree(['/on', requested]), false)) {
-      this.title.setTitle('data on ' + this.topic_title);
+      this.title.setTitle('data on ' + topicTitle(requested, data['displayName']));
     }
-    const modified = data['modified_time']?.toDate?.();
-    this.updated = modified
-      ? `${
-          modified.getMonth() + 1
-        }/${modified.getDate()}/${modified.getFullYear()}`
-      : '';
+  }
+
+  ionViewWillEnter() {
+    if (this.state !== 'ready') return;
+    const { models } = this.filters.get('things', []);
+    if (this.selected.join() !== models.join()) this.applyModels(models);
+  }
+
+  selectModels(models: string[]) {
+    this.filters.set('things', models, []);
+    this.applyModels(models);
+  }
+
+  private applyModels(models: string[]) {
+    this.selected = models.filter(id => this.models.includes(id));
+    this.currentSeries = seriesFor(selectedRuns(this.records, this.selected));
+    if (this.chart) {
+      this.chart.data.datasets[0].data = this.currentSeries;
+      this.chart.update('none');
+    }
+    // A single sample keeps changes to the matches attributable to the filter.
+    if (this.sample.size) this.updateMatches();
   }
 
   async fetchRecords() {
@@ -263,8 +283,9 @@ export class OnPage implements OnInit, OnDestroy {
   // the closest shapes. A sample keeps Firestore reads bounded — the archive
   // holds thousands of topics.
   async fetchSimilar() {
-    if (!this.hasData) return;
+    if (!this.records.length) return;
     const requested = this.topic;
+    const request = this.request;
 
     // Relevance doc ids start with the topic name, so a plain limit() would
     // always sample the same alphabetical head. Start at a random letter and
@@ -292,17 +313,26 @@ export class OnPage implements OnInit, OnDestroy {
       sampleDocs = sampleDocs.concat(topUpSnap.docs);
     }
 
-    const recordsByTopic: Record<string, any[]> = {};
+    if (request !== this.request) return;
     for (const d of sampleDocs) {
-      const data = d.data() as any;
+      const data = d.data();
       const id = data['topic'];
       if (!id || id === requested || withdrawnTopics.has(id)) continue;
-      (recordsByTopic[id] ||= []).push(data);
+      const runs = this.sample.get(id) ?? [];
+      runs.push(data);
+      this.sample.set(id, runs);
     }
+    await this.updateMatches();
+  }
 
-    const matches = Object.entries(recordsByTopic)
+  private async updateMatches() {
+    const comparison = ++this.comparison;
+    this.similar = [];
+    const matches = [...this.sample]
       .map(([id, records]) => {
-        const series = seriesFor(records);
+        const runs = selectedRuns(records, this.selected);
+        if (!runs.length) return null;
+        const series = seriesFor(runs);
         const r = pearson(this.currentSeries, series);
         return r === null ? null : { id, series, r };
       })
@@ -315,43 +345,32 @@ export class OnPage implements OnInit, OnDestroy {
 
     // Relevance records have only IDs. Resolve the saved labels as well as
     // icons for post-snapshot matches, even if the icon was cached earlier.
-    const names = new Map<string, string>();
-    const fresh = matches.map(m => m.id).filter(id => !iconManifest.things.includes(id));
-    if (fresh.length && this.topic === requested) {
+    const fresh = matches.map(m => m.id)
+      .filter(id => !iconManifest.things.includes(id) && !this.names.has(id));
+    if (fresh.length) {
       try {
         const docs = await getDocs(query(collection(db, 'topics'), where(documentId(), 'in', fresh)));
+        if (comparison !== this.comparison) return;
         for (const entry of docs.docs) {
           const data = entry.data();
           topicIcon(entry.id, data['icon_svg']);
-          names.set(entry.id, topicHeading(entry.id, data['displayName']));
+          this.names.set(entry.id, topicHeading(entry.id, data['displayName']));
         }
       } catch {
         // Trends remain available offline with the standard fallback icon.
       }
     }
 
-    // A click may have navigated to another topic while we were fetching.
-    if (this.topic !== requested) return;
+    // Ignore results for a previous model selection or page.
+    if (comparison !== this.comparison) return;
 
     this.similar = matches.map((m) => ({
       id: m.id,
       icon: topicIcon(m.id),
-      title: names.get(m.id) ?? topicHeading(m.id),
+      title: this.names.get(m.id) ?? topicHeading(m.id),
       color: colorFor(m.id),
-      meta: `r = ${m.r.toFixed(3)}`,
+      r: m.r,
       ...sparkline(m.series),
     }));
-  }
-
-  private computeStats(years: string[], scores: number[]) {
-    this.hasData = scores.some((s) => s > 0);
-    if (!this.hasData) return;
-    let peakIndex = 0;
-    scores.forEach((s, i) => {
-      if (s > scores[peakIndex]) peakIndex = i;
-    });
-    this.peakYear = years[peakIndex];
-    this.peakPct = Math.round(scores[peakIndex] * 100);
-    this.latestPct = Math.round(scores[scores.length - 1] * 100);
   }
 }
