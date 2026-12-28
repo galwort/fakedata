@@ -12,7 +12,7 @@
   </fd-section-header>
   <div aria-live="polite" [attr.aria-label]="(list.best ? 'Best ' : 'Worst ') + list.archive.kind + ' by ' + list.archive.measures[list.index]">
     @for (row of list.rows; track row.card.id; let i = $index) {
-      <a [routerLink]="[route(row.card.kind), row.card.id]">
+      <a [routerLink]="route(row.card)">
         <small>{{ row.rank }}</small>
         <fd-subject-icon [kind]="row.card.kind" [subjectId]="row.card.id" [svg]="row.card.icon" />
         <strong>{{ row.card.title }}</strong>

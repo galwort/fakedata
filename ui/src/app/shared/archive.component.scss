@@ -35,23 +35,6 @@ input::placeholder {
   letter-spacing: .12em;
 }
 input:focus, .results:focus-visible { outline: 3px solid var(--fd-gold); }
-.results {
-  min-height: 0;
-  overflow: auto;
-  scroll-padding-top: 3.5rem;
-  scrollbar-gutter: stable;
-}
-.results::-webkit-scrollbar { width: 10px; height: 10px; }
-.results::-webkit-scrollbar-track { background: var(--fd-paper-soft); }
-.results::-webkit-scrollbar-thumb {
-  background: var(--fd-gray-light);
-  border: 2px solid var(--fd-paper-soft);
-  border-radius: 8px;
-}
-.results::-webkit-scrollbar-thumb:hover { background: var(--fd-gray); }
-@supports not selector(::-webkit-scrollbar) {
-  .results { scrollbar-width: thin; scrollbar-color: var(--fd-gray-light) var(--fd-paper-soft); }
-}
 .empty {
   color: var(--fd-gray);
   margin: 1.5rem 0 0;

@@ -5,7 +5,7 @@
               [query]="query" (queryChange)="query = $event; updateView()"
               [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
     <table *ngIf="!failed" class="traits">
-      <thead>
+      <thead #archiveHeader>
         <tr>
           <th scope="col" [attr.aria-sort]="field === -1 ? ascending ? 'ascending' : 'descending' : null">
             <button type="button" (click)="sortBy(-1)">Place</button>
@@ -21,9 +21,9 @@
       }
       <tbody>
         @for (row of view; track row.place.id) {
-          <tr (click)="open(row.place.id)">
+          <tr (click)="open(row.slug)">
             <th scope="row" class="name">
-              <a [routerLink]="['/places', row.place.id]" (click)="$event.stopPropagation()">
+              <a [routerLink]="['/places', row.slug]" (click)="$event.stopPropagation()">
                 <fd-subject-icon kind="places" [subjectId]="row.place.id" [svg]="row.place.iconSvg"></fd-subject-icon>
                 <span>{{ row.place.name }}<small>{{ row.place.country }}</small></span>
               </a>

@@ -6,6 +6,7 @@ import { ArchiveComponent } from '../../shared/archive.component';
 import { ArchiveRowsComponent } from '../../shared/archive-rows.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { loadAdditions } from '../../shared/additions';
+import { profileSlug } from '../../shared/profile-slugs';
 import { ProfileFilters } from '../../shared/profile-filters';
 import { SubjectIconComponent } from '../../shared/subject-icon.component';
 import { average, extendPlaces, loadPlaces, Place, PlacesArchive } from './places-data';
@@ -13,6 +14,7 @@ import { PLACE_DEFAULTS, placeTraits } from './places-traits';
 
 interface Row {
   place: Place;
+  slug: string;
   search: string;
   values: number[];
 }
@@ -77,7 +79,7 @@ export class PlacesPage implements OnInit {
 
   setPlaces(archive: PlacesArchive) {
     this.rows = archive.places.map(place => ({
-      place,
+      place, slug: profileSlug(place),
       search: [place.name, place.admin, place.country, place.continent].map(normalize).join('|'),
       values: [],
     }));
@@ -146,5 +148,5 @@ export class PlacesPage implements OnInit {
     });
   }
 
-  open(id: string) { this.router.navigate(['/places', id]); }
+  open(slug: string) { this.router.navigate(['/places', slug]); }
 }

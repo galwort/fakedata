@@ -48,7 +48,7 @@
         <h2>Similar {{ data.kind }}</h2>
         <div class="matches">
           @for (match of result.matches; track match.subject.id) {
-            <a [routerLink]="['/', data.kind, match.subject.id]" [attr.data-r]="match.r"
+            <a [routerLink]="['/', data.kind, profileSlug(match.subject)]" [attr.data-r]="match.r"
                [style.--accent]="colorFor(match.subject.id)">
               <fd-subject-icon [kind]="data.kind" [subjectId]="match.subject.id" [svg]="match.subject.iconSvg"></fd-subject-icon>
               <span class="name">{{ match.subject.name }}

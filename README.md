@@ -76,6 +76,16 @@ before merging. The two legacy People use the original 55 keys. The stored
 17-key supplements remain authoritative for the other characteristics.
 A complete set from Firestore supersedes the corresponding static scores.
 
+## Profile links
+
+People and Places URLs use names such as `/people/marie-curie` and
+`/places/paris`. Cities with the same name in the original archive include a
+country, as in `/places/cordoba-spain` and `/places/cordoba-argentina`. The
+archive assigns daily additions their URLs in publication order so a new
+namesake keeps earlier links intact. Legacy links such as `/people/6` and
+`/places/2988507` redirect to the corresponding named page. Original IDs
+still identify scores, icons and comparison partners.
+
 ## People archive
 
 The subtitle under a person's name comes directly from the English Wikidata
@@ -90,7 +100,7 @@ The base archive contains 1,981 people at `/people`. The original 1,000 individu
 links and scores. A sample of 1,000 public figures based on recurring
 readership in 93 Wikipedia editions and [QRank](https://qrank.toolforge.org/)
 overlapped with 19 original profiles. The other 981 use [Wikidata](https://www.wikidata.org/)
-IDs such as `/people/Q11571`. The archive overrepresents prize winners and
+IDs such as `Q11571`. The archive overrepresents prize winners and
 people with extensive Wikipedia coverage.
 
 We selected and adapted the added roster from [Pantheon by Datawheel](https://pantheon.world/en/data/permissions)
@@ -127,8 +137,8 @@ python3 tools/fetch_people.py /tmp/nobel-registry.json
 
 ## Places archive
 
-The base archive contains 1,000 places at `/places`. A place page at `/places/:id` uses the
-[GeoNames](https://www.geonames.org/) ID. The project selected places and
+The base archive contains 1,000 places at `/places`. Scores and artwork use
+[GeoNames](https://www.geonames.org/) IDs. The project selected places and
 adapted display names under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The versioned snapshot in `ui/src/assets/places/scores.json` contains ten

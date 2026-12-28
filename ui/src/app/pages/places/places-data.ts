@@ -1,9 +1,11 @@
-import { AdditionDocument, findAddition, parseAddition } from '../../shared/additions';
+import { AdditionDocument, additions, parseAddition } from '../../shared/additions';
+import { withProfileSlugs } from '../../shared/profile-slugs';
 import { withTimeout } from '../../shared/with-timeout';
 
 export interface Place {
   id: string;
   name: string;
+  slug?: string;
   country: string;
   admin: string;
   continent: string;
@@ -102,7 +104,7 @@ export function parsePlaces(data: unknown): PlacesArchive {
       if (!ids.has(placeId) || !validRuns(runs)) throw new Error('Invalid Places scores');
     }
   });
-  return { places, questions, models };
+  return { places: withProfileSlugs(places), questions, models };
 }
 
 export function average(runs: number[][], index: number): number {
@@ -112,7 +114,7 @@ export function average(runs: number[][], index: number): number {
 export function extendPlaces(base: PlacesArchive, docs: AdditionDocument[]): PlacesArchive {
   if (!docs.length) return base;
   const ids = new Set(base.places.map(place => place.id));
-  const places = [...base.places];
+  const daily: Place[] = [];
   const models = base.models.map(model => ({ ...model, scores: { ...model.scores } }));
   for (const doc of docs) {
     if (ids.has(doc.id)) continue;
@@ -121,29 +123,23 @@ export function extendPlaces(base: PlacesArchive, docs: AdditionDocument[]): Pla
     const { country, admin, continent } = doc.data;
     if (!hasText(country) || !hasText(continent) || typeof admin !== 'string') continue;
     const { scores, ...place } = addition;
-    places.push({ ...place, country, admin, continent });
+    daily.push({ ...place, country, admin, continent });
     ids.add(place.id);
     for (const model of models) {
       const runs = scores[model.id];
       if (runs) model.scores[place.id] = runs;
     }
   }
-  return places.length === base.places.length ? base : { ...base, places, models };
+  if (!daily.length) return base;
+  const places = [...base.places, ...withProfileSlugs(daily, base.places)];
+  return { ...base, places, models };
 }
 
-export async function findPlace(id: string) {
-  let archive = await loadPlaces();
-  let place = archive.places.find(candidate => candidate.id === id);
-  if (!place && /^[1-9]\d*$/.test(id)) {
-    const doc = await findAddition('places', id);
-    if (doc) {
-      archive = extendPlaces(archive, [doc]);
-      place = archive.places.find(candidate => candidate.id === id);
-    }
-  }
-  if (!place) return undefined;
-  const models = archive.models.filter(model => model.scores[id]);
-  return { place, models, questions: archive.questions };
+export async function findPlace(key: string) {
+  const archive = await loadPlaces();
+  const matches = (place: Place) => place.id === key || place.slug === key;
+  return archive.places.find(matches)
+    ?? extendPlaces(archive, await additions('places')).places.find(matches);
 }
 
 let pending: Promise<PlacesArchive> | undefined;

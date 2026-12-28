@@ -5,6 +5,7 @@ import { TraitFilterComponent } from './trait-filter.component';
 import { SubjectIconComponent } from './subject-icon.component';
 import { SkillRadarComponent } from './skill-radar.component';
 import { ScoreBarsComponent } from './score-bars.component';
+import { profileSlug } from './profile-slugs';
 import { colorFor } from './palette';
 import { ProfileFilters, Section } from './profile-filters';
 import { PagePlaceholderComponent } from './page-placeholder.component';
@@ -28,6 +29,7 @@ export class ProfileComponent implements OnChanges {
   result!: Comparison;
   private comparison?: Comparison;
   readonly colorFor = colorFor;
+  readonly profileSlug = profileSlug;
   color = '';
   radar = false;
 

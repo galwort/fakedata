@@ -6,6 +6,7 @@ import { ArchiveComponent } from '../../shared/archive.component';
 import { ArchiveRowsComponent } from '../../shared/archive-rows.component';
 import { FooterComponent } from '../../shared/footer.component';
 import { loadAdditions } from '../../shared/additions';
+import { profileSlug } from '../../shared/profile-slugs';
 import { ProfileFilters } from '../../shared/profile-filters';
 import { SubjectIconComponent } from '../../shared/subject-icon.component';
 import { Person, RubricKey, loadRegistry } from './people-data';
@@ -15,6 +16,7 @@ import { PEOPLE_DEFAULTS, PEOPLE_TRAITS } from './people-traits';
 type SortField = 'name' | RubricKey;
 interface PersonRow {
   person: Person;
+  slug: string;
   searchName: string;
   values: Partial<Record<RubricKey, number>>;
 }
@@ -83,7 +85,7 @@ export class PeoplePage implements OnInit {
     this.traits = scores || scoresPending ? PEOPLE_TRAITS : [];
     this.models = scores ? scores.providers.map(({ id }) => scores.models[id])
       .filter((model): model is string => !!model) : [];
-    this.people = people.map(person => ({ person, searchName: normalize(person.name), values: {} }));
+    this.people = people.map(person => ({ person, slug: profileSlug(person), searchName: normalize(person.name), values: {} }));
     const { models, traits } = this.filters.get('people', this.defaults);
     this.applyFilters(models, traits);
     this.loaded = true;
@@ -167,5 +169,5 @@ export class PeoplePage implements OnInit {
     });
   }
 
-  open(id: string) { this.router.navigate(['/people', id]); }
+  open(slug: string) { this.router.navigate(['/people', slug]); }
 }

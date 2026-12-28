@@ -4,7 +4,7 @@
     [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"
     [selected]="selected" (selectedChange)="selectModels($event)" [matches]="view.length">
     <table *ngIf="!failed" aria-label="Relevance by thing">
-      <thead>
+      <thead #archiveHeader>
         <tr>
           <th *ngFor="let column of columns" scope="col" [class.num]="column.numeric"
             [attr.aria-sort]="sortField === column.field ? (sortAsc ? 'ascending' : 'descending') : null">

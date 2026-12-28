@@ -13,8 +13,8 @@ describe('Latest homepage cards', () => {
   }
 
   const things = Array.from({ length: 7 }, (_, i) => card('things', 'item-' + i));
-  const people = [card('people', 'Q123'), card('people', '345')];
-  const places = [card('places', '345'), card('places', '456')];
+  const people = [{ ...card('people', 'Q123'), title: 'George Washington' }, { ...card('people', '345'), title: 'Marie Curie' }];
+  const places = [{ ...card('places', '345'), title: 'Birmingham', slug: 'birmingham-united-kingdom' }, { ...card('places', '456'), title: 'Paris' }];
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -30,13 +30,13 @@ describe('Latest homepage cards', () => {
 
   it('interleaves the two newest of each kind, preserving distinct IDs and previews', () => {
     expect(host.querySelector('[aria-pressed=true]')!.textContent).toBe('All');
-    expect(links()).toEqual(['/on/item-0', '/people/Q123', '/places/345',
-      '/on/item-1', '/people/345', '/places/456']);
+    expect(links()).toEqual(['/on/item-0', '/people/george-washington', '/places/birmingham-united-kingdom',
+      '/on/item-1', '/people/marie-curie', '/places/paris']);
     const line = host.querySelector('polyline')!.getAttribute('points')!;
     expect(line.split(' ').length).toBe(41);
     expect(line).not.toContain('NaN');
-    expect(host.querySelectorAll('a[href="/people/345"] circle').length).toBe(6);
-    expect(host.querySelectorAll('a[href="/places/345"] rect').length).toBe(18);
+    expect(host.querySelectorAll('a[href="/people/marie-curie"] circle').length).toBe(6);
+    expect(host.querySelectorAll('a[href="/places/birmingham-united-kingdom"] rect').length).toBe(18);
   });
 
   it('limits dedicated filters to six, fills mixed gaps and recovers when a source drops out', () => {
@@ -46,15 +46,15 @@ describe('Latest homepage cards', () => {
     expect(links()).toEqual(things.slice(0, 6).map(t => '/on/' + t.id));
     buttons[1].click();
     fixture.detectChanges();
-    expect(links()).toEqual(['/people/Q123', '/people/345']);
+    expect(links()).toEqual(['/people/george-washington', '/people/marie-curie']);
     buttons[2].click();
     fixture.detectChanges();
-    expect(links()).toEqual(['/places/345', '/places/456']);
+    expect(links()).toEqual(['/places/birmingham-united-kingdom', '/places/paris']);
     fixture.componentRef.setInput('cards', [...things, people[0]]);
     fixture.detectChanges();
     expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
     expect(buttons[2].disabled).toBeTrue();
-    expect(links()).toEqual(['/on/item-0', '/people/Q123', '/on/item-1',
+    expect(links()).toEqual(['/on/item-0', '/people/george-washington', '/on/item-1',
       '/on/item-2', '/on/item-3', '/on/item-4']);
   });
 });

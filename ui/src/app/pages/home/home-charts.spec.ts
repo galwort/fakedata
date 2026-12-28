@@ -92,7 +92,7 @@ describe('Homepage charts', () => {
     expect(host.querySelector('a')!.getAttribute('href')).not.toBe(before);
     fixture.componentRef.setInput('archives', [archive('places')]);
     fixture.detectChanges();
-    expect(host.querySelector('a')!.getAttribute('href')).toMatch(/^\/places\//);
+    expect(host.querySelector('a')!.getAttribute('href')).toMatch(/^\/places\/subject-\d$/);
   });
 
   it('shows a different chart on demand and makes every year keyboard accessible', () => {

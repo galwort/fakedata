@@ -11,7 +11,7 @@
     @if (!item) {
       <fd-home-skeleton layout="card" aria-hidden="true" />
     } @else {
-      <a [routerLink]="[item.card.kind === 'things' ? '/on' : '/' + item.card.kind, item.card.id]"
+      <a [routerLink]="route(item.card)"
         [style.--accent]="item.card.color">
         <fd-subject-icon [kind]="item.card.kind" [subjectId]="item.card.id" [svg]="item.card.icon"></fd-subject-icon>
         <div class="label">

@@ -52,6 +52,7 @@ describe('Daily archive additions', () => {
     const daily = person('Q43');
     const { people, scores } = extendPeople([published], original, [person('Q42'), person('bad'), daily, daily]);
     expect(people.map(p => p.name)).toEqual(['Published name', 'Example person']);
+    expect(people[1].slug).toBe('example-person');
     expect(original.people['Q43']).toBeUndefined();
     const i = PUBLIC_WORK_RUBRICS.map(([key]) => key).sort().indexOf('reasoning');
     expect(valueFor(scores, 'Q43', 'openai', 3, 'reasoning')).toBe(i + 3);
@@ -111,6 +112,7 @@ describe('Daily archive additions', () => {
     const archive = extendPlaces(base, [invalid, first, second, first]);
     expect(base.places.length).toBe(0);
     expect(archive.places.map(p => p.id)).toEqual(['1', '2']);
+    expect(archive.places.map(p => p.slug)).toEqual(['sete', 'sete-france']);
     expect(archive.models[1].scores['1']).toBeUndefined();
     expect(archive.models[0].scores['1'][1][9]).toBe(20);
     const page = new PlacesPage(jasmine.createSpyObj<Router>('Router', ['navigate']));

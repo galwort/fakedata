@@ -27,7 +27,7 @@ export function loadAdditions(kind: Archive): Promise<AdditionDocument[]> {
   return additions(kind).catch(() => []);
 }
 
-function additions(kind: Archive): Promise<AdditionDocument[]> {
+export function additions(kind: Archive): Promise<AdditionDocument[]> {
   const cached = pending.get(kind);
   if (cached) return cached;
   const request = withTimeout(readCollection(kind)).catch(error => {
@@ -42,12 +42,11 @@ async function readCollection(kind: Archive): Promise<AdditionDocument[]> {
   const app = getApps().length ? getApp() : initializeApp(environment.firebase);
   const snapshot = await getDocs(collection(getFirestore(app), kind));
   if (snapshot.metadata.fromCache && snapshot.empty) throw new Error('Daily archive unavailable');
-  return snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }));
-}
-
-// Only a successful lookup can establish that a profile does not exist.
-export async function findAddition(kind: Archive, id: string): Promise<AdditionDocument | undefined> {
-  return (await additions(kind)).find(doc => doc.id === id);
+  // Assign readable URLs in publication order, independently of Firestore IDs.
+  const time = (doc: AdditionDocument) =>
+    (doc.data['insert_time'] as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+  return snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }))
+    .sort((a, b) => time(a) - time(b) || a.id.localeCompare(b.id));
 }
 
 export function parseAddition(

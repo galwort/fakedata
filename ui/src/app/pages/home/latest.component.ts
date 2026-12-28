@@ -5,7 +5,7 @@ import { SubjectIconComponent } from '../../shared/subject-icon.component';
 import { sparkline } from '../../shared/trends';
 import { SectionHeaderComponent } from './section-header.component';
 import { HomeSkeletonComponent } from './home-skeleton.component';
-import type { HomeCard } from './home-data';
+import { HomeCard, routeFor } from './home-data';
 
 type Filter = 'all' | HomeCard['kind'];
 const limit = 6;
@@ -65,6 +65,7 @@ function preview(card: HomeCard) {
 export class LatestComponent implements OnChanges {
   @Input({ required: true }) cards: readonly HomeCard[] = [];
   @Input() pending: readonly HomeCard['kind'][] = [];
+  readonly route = routeFor;
   readonly filters: Filter[] = ['all', 'people', 'places', 'things'];
   selected: Filter = 'all';
   visible: (ReturnType<typeof preview> | null)[] = [];

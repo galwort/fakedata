@@ -48,12 +48,11 @@ export class PlacePage implements OnInit {
   async ngOnInit() {
     const id = this.route.snapshot.paramMap.get('id');
     try {
-      const profile = id && await findPlace(id);
-      if (!profile) {
+      const place = id && await findPlace(id);
+      if (!place) {
         this.error = 'Place not found.';
         return;
       }
-      const { place } = profile;
       const base = await loadPlaces();
       if (base.models.some(model => model.scores[place.id])) this.data = placeProfile(place, base);
       const merged = extendPlaces(base, await loadAdditions('places'));

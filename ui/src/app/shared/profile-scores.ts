@@ -4,6 +4,7 @@ import { MIN_MATCH, pearson } from './trends';
 export interface ProfileSubject {
   id: string;
   name: string;
+  slug?: string;
   country?: string;
   iconSvg?: string;
 }

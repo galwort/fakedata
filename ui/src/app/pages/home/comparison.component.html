@@ -2,9 +2,9 @@
   <fd-section-header [heading]="trend ? 'Relevance over time' : pair.first.kind + ' compared'"
     [shuffleLabel]="pairs.length > 1 ? 'Show another comparison' : ''" buttonText="Another" (shuffle)="shuffle()" />
   <h3 aria-live="polite">
-    <a [routerLink]="[route(pair.first.kind), pair.first.id]">{{ pair.first.title }}</a>
+    <a [routerLink]="route(pair.first)">{{ pair.first.title }}</a>
     <span>vs.</span>
-    <a [routerLink]="[route(pair.second.kind), pair.second.id]">{{ pair.second.title }}</a>
+    <a [routerLink]="route(pair.second)">{{ pair.second.title }}</a>
   </h3>
   @if (trend; as t) {
     <div class="graph">

@@ -1,3 +1,38 @@
+app-archive {
+  .table-frame {
+    --header-height: calc(2.75rem + 2px);
+    display: contents;
+  }
+  .results {
+    min-height: 0;
+    overflow: auto;
+    scroll-padding-top: var(--header-height);
+    scrollbar-gutter: stable;
+  }
+  .results::-webkit-scrollbar { width: 10px; height: 10px; }
+  .results::-webkit-scrollbar-track { background: var(--fd-paper-soft); }
+  .results::-webkit-scrollbar-track:vertical { margin-top: var(--header-height); }
+  .results::-webkit-scrollbar-thumb {
+    background: var(--fd-gray-light);
+    border: 2px solid var(--fd-paper-soft);
+    border-radius: 8px;
+  }
+  .results::-webkit-scrollbar-thumb:hover { background: var(--fd-gray); }
+  @supports not selector(::-webkit-scrollbar-track:vertical) {
+    .table-frame { display: flex; flex-direction: column; min-height: 0; position: relative; }
+    .results, .track { scrollbar-width: thin; scrollbar-color: var(--fd-gray-light) var(--fd-paper-soft); }
+    .track {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 0;
+      background: var(--fd-paper);
+      border-top: var(--header-height) solid var(--fd-paper);
+      overflow: hidden auto;
+    }
+    .track > div { width: 1px; height: calc(100% + var(--scroll-range)); }
+  }
+}
+
 // Tables are projected into the same scroller by each archive page.
 app-archive .results {
   table {

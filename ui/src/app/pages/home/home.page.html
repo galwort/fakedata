@@ -7,7 +7,7 @@
         @if (rotation[rotationIndex]; as item) {
           <span #headlineLine class="fd-headline line">
             Data on
-            <a class="topic" [style.--c]="item.color" [routerLink]="[item.route, item.id]">{{ item.title }}</a><fd-sparkle
+            <a class="topic" [style.--c]="item.color" [routerLink]="[item.route, item.slug]">{{ item.title }}</a><fd-sparkle
               class="spark" [style.color]="item.color"></fd-sparkle>
           </span>
           <span class="measure" aria-hidden="true">

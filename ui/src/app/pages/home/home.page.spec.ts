@@ -18,7 +18,7 @@ describe('Homepage rotation', () => {
     for (let i = 0; i < entries.length; i += 3) {
       expect(entries.slice(i, i + 3).map(item => item.route).sort()).toEqual(['/on', '/people', '/places']);
     }
-    expect(new Set(entries.map(item => item.route + '/' + item.id)).size).toBe(6);
+    expect(new Set(entries.map(item => item.route + '/' + item.slug)).size).toBe(6);
     expect(things.map(item => item.id)).toEqual(['ai', 'super-bowl']);
     expect(people.map(item => item.name)).toEqual(['Marie Curie', 'George Washington']);
   });
@@ -52,9 +52,9 @@ describe('HomePage', () => {
   let component: HomePage;
   let fixture: ComponentFixture<HomePage>;
   const entries: Headline[] = [
-    { route: '/people', id: 'Q23', title: 'George Washington', color: 'red' },
-    { route: '/places', id: '2911298', title: 'Hamburg', color: 'green' },
-    { route: '/on', id: 'ai', title: 'AI', color: 'blue' },
+    { route: '/people', slug: 'george-washington', title: 'George Washington', color: 'red' },
+    { route: '/places', slug: 'hamburg', title: 'Hamburg', color: 'green' },
+    { route: '/on', slug: 'ai', title: 'AI', color: 'blue' },
   ];
 
   beforeEach(async () => {
@@ -106,9 +106,9 @@ describe('HomePage', () => {
     expect(host.querySelector('.hero')).toBe(hero);
     expect(host.querySelector('fd-home-skeleton')).toBeNull();
     expect(host.querySelector('fd-comparison a')).not.toBeNull();
-    expect(host.querySelector('fd-ranking a')?.getAttribute('href')).toBe('/people/6');
+    expect(host.querySelector('fd-ranking a')?.getAttribute('href')).toBe('/people/marie-curie');
     expect(buttons[3].getAttribute('aria-pressed')).toBe('true');
-    expect(host.querySelector('fd-latest a[href="/people/6"]')).toBeNull();
+    expect(host.querySelector('fd-latest a[href="/people/marie-curie"]')).toBeNull();
   }));
 
   it('clears all placeholders and shows a single status if every archive fails', async () => {
@@ -122,7 +122,7 @@ describe('HomePage', () => {
     expect(host.querySelector('[role=status]')?.textContent).toContain('Couldn’t load');
   });
 
-  it('links each label to its own section with the original ID', () => {
+  it('links each label to its own section using the public slug', () => {
     component.rotation = buildRotation([{ id: 'ai' }], [{ id: '6', name: 'Marie Curie' }],
       [{ id: '1857910', name: 'Kyoto' }], 12);
     const links: Record<string, string> = {};
@@ -132,7 +132,7 @@ describe('HomePage', () => {
       const a = fixture.nativeElement.querySelector('a.topic') as HTMLAnchorElement;
       links[a.textContent!.trim()] = a.getAttribute('href')!;
     }
-    expect(links).toEqual({ AI: '/on/ai', 'Marie Curie': '/people/6', Kyoto: '/places/1857910' });
+    expect(links).toEqual({ AI: '/on/ai', 'Marie Curie': '/people/marie-curie', Kyoto: '/places/kyoto' });
   });
 
   it('reuses one opaque headline, link and sparkle through long-to-short changes without a blank frame', fakeAsync(() => {
@@ -151,7 +151,7 @@ describe('HomePage', () => {
       expect(heading.querySelectorAll('fd-sparkle').length).toBe(1);
       expect(heading.querySelector('a')).toBe(link);
       expect(heading.querySelector('fd-sparkle')).toBe(sparkle);
-      expect(link.getAttribute('href')).toBe(entry.route + '/' + entry.id);
+      expect(link.getAttribute('href')).toBe(entry.route + '/' + entry.slug);
       expect(sparkle.style.color).toBe(entry.color);
     };
     check(entries[0]);
@@ -199,9 +199,9 @@ describe('HomePage', () => {
       title, id: title, icon, color: '', meta: '', kind: 'things', values: Array(41).fill(.5), modifiedMs: 0,
     }));
     component.rotation = [
-      { route: '/on', id: 'ai', title: 'AI', color: 'blue' },
-      { route: '/people', id: 'Q153815', title: longest, color: 'red' },
-      { route: '/places', id: '1857910', title: 'Kyoto', color: 'green' },
+      { route: '/on', slug: 'ai', title: 'AI', color: 'blue' },
+      { route: '/people', slug: 'princess-margaret-countess-of-snowdon', title: longest, color: 'red' },
+      { route: '/places', slug: 'kyoto', title: 'Kyoto', color: 'green' },
     ];
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;

@@ -106,7 +106,7 @@ export class HomePage implements OnInit, OnDestroy {
     if (this.destroyed) return;
     // Fit one common font size once every available banner label is known.
     const subjects = (archive?: HomeArchive) =>
-      archive?.cards.map(card => ({ id: card.id, name: card.title })) ?? [];
+      archive?.cards.map(card => ({ id: card.id, name: card.title, slug: card.slug })) ?? [];
     this.rotation = buildRotation(this.cards.filter(c => c.kind === 'things').slice(0, 12),
       subjects(archives[1]), subjects(archives[2]), 12);
   }

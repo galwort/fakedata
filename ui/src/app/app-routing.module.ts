@@ -1,6 +1,7 @@
 import { inject, Injectable, NgModule } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRouteSnapshot, Router, PreloadAllModules, RouterModule, RouterStateSnapshot, Routes, TitleStrategy } from '@angular/router';
+import { legacyProfileId } from './shared/profile-slugs';
 import { topicTitle, withdrawnTopics } from './shared/palette';
 
 // Route resolvers block the page, including its loading placeholder. Set the
@@ -23,6 +24,29 @@ class PageTitleStrategy extends TitleStrategy {
       // The section title remains valid while the page reports a load error.
     });
   }
+}
+
+// Only old bookmarks need a lookup before navigation. Name-based routes still
+// paint their loading state immediately, even when the daily read is slow.
+function profileRoute(
+  kind: 'people' | 'places',
+  lookup: (key: string) => Promise<{ name: string; slug?: string } | undefined>,
+) {
+  return {
+    path: kind + '/:id',
+    title: 'data on ' + kind,
+    data: { profileName: async (key: string) => (await lookup(key))?.name },
+    canActivate: [async (route: ActivatedRouteSnapshot) => {
+      const key = route.params['id'];
+      if (!legacyProfileId.test(key)) return true;
+      const router = inject(Router);
+      const profile = await lookup(key).catch(() => undefined);
+      if (!profile?.slug) return true;
+      return router.createUrlTree(['/', kind, profile.slug], {
+        queryParams: route.queryParams, fragment: route.fragment ?? undefined,
+      });
+    }],
+  };
 }
 
 const routes: Routes = [
@@ -56,14 +80,8 @@ const routes: Routes = [
     loadComponent: () => import('./pages/download/download.page').then(m => m.DownloadPage),
   },
   {
-    path: 'people/:id',
-    title: 'data on people',
-    data: {
-      profileName: async (id: string) => {
-        const { findPerson } = await import('./pages/people/people-data');
-        return (await findPerson(id))?.name;
-      },
-    },
+    ...profileRoute('people', async key =>
+      (await import('./pages/people/people-data')).findPerson(key)),
     loadComponent: () => import('./pages/people/person.page').then(m => m.PersonPage),
   },
   {
@@ -72,14 +90,8 @@ const routes: Routes = [
     loadComponent: () => import('./pages/people/people.page').then(m => m.PeoplePage),
   },
   {
-    path: 'places/:id',
-    title: 'data on places',
-    data: {
-      profileName: async (id: string) => {
-        const { findPlace } = await import('./pages/places/places-data');
-        return (await findPlace(id))?.place.name;
-      },
-    },
+    ...profileRoute('places', async key =>
+      (await import('./pages/places/places-data')).findPlace(key)),
     loadComponent: () => import('./pages/places/place.page').then(m => m.PlacePage),
   },
   {

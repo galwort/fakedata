@@ -54,7 +54,7 @@ export class PersonPage implements OnInit {
       // request can then start as soon as the name appears.
       const [person, registry, scores] = await Promise.all([
         findPerson(id).then(found => {
-          if (found) this.preview = { current: found, region: found.description ?? descriptions[id] };
+          if (found) this.preview = { current: found, region: found.description ?? descriptions[found.id] };
           return found;
         }),
         loadRegistry(), loadScores(),

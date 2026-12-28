@@ -4,6 +4,7 @@ import { environment } from 'src/environments/environment';
 import { AdditionDocument, loadAdditions } from '../../shared/additions';
 import { SubjectKind, topicIcon } from '../../shared/icons';
 import { colorFor, topicHeading, withdrawnTopics } from '../../shared/palette';
+import { profileSlug } from '../../shared/profile-slugs';
 import { median, ProfileSubject } from '../../shared/profile-scores';
 import { archivedThingRuns } from '../../shared/thing-frontier';
 import { FIRST_YEAR, LAST_YEAR, seriesFor } from '../../shared/trends';
@@ -16,6 +17,7 @@ import { PLACE_DEFAULTS, placeTraits } from '../places/places-traits';
 
 export interface HomeCard {
   id: string;
+  slug?: string;
   kind: SubjectKind;
   title: string;
   inlineName?: string;
@@ -38,8 +40,9 @@ export interface RankedArchive {
   score: (card: HomeCard, index: number) => number | undefined;
 }
 
-export function routeFor(kind: SubjectKind) {
-  return kind === 'things' ? '/on' : '/' + kind;
+export function routeFor(card: HomeCard) {
+  if (card.kind === 'things') return ['/on', card.id];
+  return ['/' + card.kind, card.slug ?? profileSlug({ id: card.id, name: card.title })];
 }
 
 function timestamp(value: unknown) {
@@ -66,7 +69,7 @@ function profiles(
     const addition = additions.get(id);
     const partner = addition?.['comparisonId'];
     const card: HomeCard = {
-      kind, id, title: name, color: colorFor(id), icon: iconSvg,
+      kind, id, slug: profileSlug(subject), title: name, color: colorFor(id), icon: iconSvg,
       meta: kind === 'people' ? 'Person · ' + measures.length + ' skills' : 'Place · ' + country,
       modifiedMs: timestamp(addition?.['insert_time']),
       comparisonId: typeof partner === 'string' ? partner : undefined,

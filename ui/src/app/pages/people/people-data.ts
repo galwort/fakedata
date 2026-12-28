@@ -1,9 +1,11 @@
-import { Addition, AdditionDocument, findAddition, parseAddition } from '../../shared/additions';
+import { Addition, AdditionDocument, additions, parseAddition } from '../../shared/additions';
+import { withProfileSlugs } from '../../shared/profile-slugs';
 import { withTimeout } from '../../shared/with-timeout';
 
 export interface Person {
   id: string;
   name: string;
+  slug?: string;
   source: string;
   iconSvg?: string;
   description?: string;
@@ -115,7 +117,8 @@ export function loadRegistry(): Promise<Registry> {
   if (!pendingRegistry) {
     pendingRegistry = withTimeout(fetch(peopleAsset('registry')).then(async (response) => {
       if (!response.ok) throw new Error('Registry fetch failed');
-      return await response.json() as Registry;
+      const registry = await response.json() as Registry;
+      return { ...registry, people: withProfileSlugs(registry.people) };
     })).catch((error) => {
       pendingRegistry = undefined;
       throw error;
@@ -136,10 +139,24 @@ export function parsePersonAddition(doc: AdditionDocument): (Person & Addition) 
     ? { ...person, description: description.trim() } : person;
 }
 
-export async function findPerson(id: string): Promise<Person | undefined> {
+export function personAdditions(people: Person[], docs: AdditionDocument[]) {
+  const ids = new Set(people.map(person => person.id));
+  const additions: (Person & Addition)[] = [];
+  for (const doc of docs) {
+    if (ids.has(doc.id)) continue;
+    const addition = parsePersonAddition(doc);
+    if (!addition) continue;
+    additions.push(addition);
+    ids.add(doc.id);
+  }
+  return withProfileSlugs(additions, people);
+}
+
+export async function findPerson(key: string): Promise<Person | undefined> {
   const { people } = await loadRegistry();
-  const person = people.find(candidate => candidate.id === id);
-  if (person || !/^Q[1-9]\d*$/.test(id)) return person;
-  const doc = await findAddition('people', id);
-  return doc && parsePersonAddition(doc);
+  const id = key.toUpperCase();
+  const matches = (person: Person) => person.id === id || person.slug === key;
+  const person = people.find(matches);
+  if (person || /^\d+$/.test(key)) return person;
+  return personAdditions(people, await additions('people')).find(matches);
 }

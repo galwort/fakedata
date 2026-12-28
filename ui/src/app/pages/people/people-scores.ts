@@ -3,7 +3,7 @@ import { withTimeout } from '../../shared/with-timeout';
 import { Addition, AdditionDocument } from '../../shared/additions';
 import {
   EVERYDAY_RUBRICS, EVERYDAY_VERSION, LEGACY_RUBRIC_VERSION, Person, PUBLIC_WORK_RUBRICS,
-  RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry, parsePersonAddition, peopleAsset,
+  RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry, personAdditions, peopleAsset,
 } from './people-data';
 
 export const PROVIDERS = [
@@ -247,15 +247,7 @@ export function additionalScores(additions: Addition[]): ScoreArchive {
 }
 
 export function extendPeople(people: Person[], scores: ScoreArchive, docs: AdditionDocument[]) {
-  const ids = new Set(people.map(person => person.id));
-  const additions: Addition[] = [];
-  for (const doc of docs) {
-    if (ids.has(doc.id)) continue;
-    const addition = parsePersonAddition(doc);
-    if (!addition) continue;
-    additions.push(addition);
-    ids.add(doc.id);
-  }
+  const additions = personAdditions(people, docs);
   if (!additions.length) return { people, scores };
   const extra = additionalScores(additions);
   const peopleScores = { ...scores.people };
