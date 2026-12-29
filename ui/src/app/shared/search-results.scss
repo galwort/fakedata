@@ -1,9 +1,23 @@
+@media (min-width: 721px) {
+  :host {
+    --menu-width: 20rem;
+    --menu-top: calc(50% + 34px);
+  }
+  // Keep the active input in the tab order while giving it the dropdown's full width.
+  .open input, .clear {
+    position: absolute;
+    right: 0;
+    top: var(--menu-top);
+    height: var(--field-height);
+    color: var(--fd-ink);
+  }
+}
 .panel {
   position: absolute;
-  top: calc(100% + 17px);
+  top: calc(var(--menu-top) + var(--field-height));
   right: 0;
-  width: max(100%, 20rem);
-  max-height: min(30rem, 100dvh - 5rem);
+  width: var(--menu-width);
+  max-height: min(30rem, 100dvh - 5rem - var(--field-height));
   background: var(--fd-panel);
   color: var(--fd-ink);
   box-shadow: 0 9px 24px #0002;

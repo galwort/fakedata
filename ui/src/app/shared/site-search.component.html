@@ -17,12 +17,13 @@
 }
 
 <ng-template #search>
-  <div class="bar" role="search">
+  <div class="bar" role="search" [class.open]="open">
     <label>
       <ng-container *ngTemplateOutlet="glass" />
+      @if (open && !compact.matches) { <span aria-hidden="true">Search</span> }
       <input #field type="search" role="combobox" aria-autocomplete="list" autocomplete="off" spellcheck="false"
              enterkeyhint="search" autocorrect="off" autocapitalize="none"
-             aria-label="Search people, places and things" placeholder="Search people, places, things"
+             aria-label="Search people, places and things" placeholder="Search"
              [attr.aria-controls]="open ? 'search-results' : null" [attr.aria-expanded]="open"
              [attr.aria-activedescendant]="active >= 0 ? 'hit-' + active : null"
              [value]="query" (focus)="show()" (input)="filter(field.value)"
