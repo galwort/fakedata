@@ -1,11 +1,10 @@
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import { collection, getDocs, getFirestore, query, where } from 'firebase/firestore';
-import { environment } from 'src/environments/environment';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { AdditionDocument, loadAdditions } from '../../shared/additions';
 import { SubjectKind, topicIcon } from '../../shared/icons';
 import { colorFor, topicHeading, withdrawnTopics } from '../../shared/palette';
 import { profileSlug } from '../../shared/profile-slugs';
 import { median, ProfileSubject } from '../../shared/profile-scores';
+import { loadThingIndex, Thing, thingDatabase, timestamp } from '../../shared/thing-index';
 import { archivedThingRuns } from '../../shared/thing-frontier';
 import { FIRST_YEAR, LAST_YEAR, seriesFor } from '../../shared/trends';
 import { withTimeout } from '../../shared/with-timeout';
@@ -43,10 +42,6 @@ export interface RankedArchive {
 export function routeFor(card: HomeCard) {
   if (card.kind === 'things') return ['/things', card.id];
   return ['/' + card.kind, card.slug ?? profileSlug({ id: card.id, name: card.title })];
-}
-
-function timestamp(value: unknown) {
-  return (value as { toMillis?: () => number } | null)?.toMillis?.() ?? 0;
 }
 
 // Like the detail pages, fall back to the bundled roster if Firestore is offline.
@@ -109,45 +104,19 @@ export async function homePlaces(): Promise<RankedArchive> {
     });
 }
 
-interface Thing {
-  id: string;
-  modifiedMs: number;
-  values: number[];
-  icon?: string;
-  displayName?: string;
-  inlineName?: string;
-  comparisonId?: string;
-}
-
 const years = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
 function complete(values: unknown): values is number[] {
   return Array.isArray(values) && values.length === years.length
     && values.every(v => Number.isFinite(v) && v >= 0 && v <= 1);
 }
 
-async function changes(base: Thing[]): Promise<Thing[]> {
-  const app = getApps().length ? getApp() : initializeApp(environment.firebase);
-  const db = getFirestore(app);
-  const cursor = base.reduce((last, t) => Math.max(last, t.modifiedMs), 0);
-  const updated = await getDocs(query(collection(db, 'topics'), where('modified_time', '>=', new Date(cursor))));
-  const result: Thing[] = [];
-  for (const doc of updated.docs) {
-    const data = doc.data();
-    if (withdrawnTopics.has(doc.id) || !data['runs']) continue;
-    const modifiedMs = timestamp(data['modified_time']);
-    if (base.some(row => row.id === doc.id && row.modifiedMs === Math.floor(modifiedMs))) continue;
-    result.push({
-      id: doc.id, modifiedMs, values: data['homeSeries'], icon: data['icon_svg'],
-      displayName: data['displayName'], inlineName: data['inlineName'], comparisonId: data['comparisonId'],
-    });
-  }
-
+async function withSeries(result: Thing[]): Promise<Thing[]> {
   // Read uncached daily series in batches. The static archive already has
   // complete model means for the backfill, including the GPT-4o history.
   const legacy = result.filter(t => !complete(t.values) && !archivedThingRuns(t.id).length);
   for (let i = 0; i < legacy.length; i += 30) {
     const group = legacy.slice(i, i + 30);
-    const runs = await getDocs(query(collection(db, 'relevance'), where('topic', 'in', group.map(t => t.id))));
+    const runs = await getDocs(query(collection(thingDatabase(), 'relevance'), where('topic', 'in', group.map(t => t.id))));
     const data = runs.docs.map(d => d.data());
     for (const thing of group) {
       const records = data.filter(record => record['topic'] === thing.id);
@@ -176,7 +145,6 @@ export function mergeThings(base: Thing[], updates: Thing[]): HomeArchive {
 }
 
 export async function homeThings(): Promise<HomeArchive> {
-  const base: Thing[] = await withTimeout(fetch('assets/home-things.json')
-    .then(response => response.ok ? response.json() : [])).catch(() => []);
-  return mergeThings(base, await live(changes(base), []));
+  const { base, updates } = await loadThingIndex();
+  return mergeThings(base, await live(updates.then(withSeries), []));
 }

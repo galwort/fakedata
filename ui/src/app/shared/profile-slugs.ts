@@ -10,7 +10,7 @@ interface Subject {
   admin?: string;
 }
 
-function words(name: string) {
+export function words(name: string) {
   return name.normalize('NFKD').toLowerCase()
     .replace(/\p{M}/gu, '').replace(/[’'ʻ]/g, '')
     .replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/ı/g, 'i').replace(/đ/g, 'd').replace(/ß/g, 'ss')

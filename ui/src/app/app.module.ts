@@ -8,6 +8,7 @@ import { AppearanceComponent } from './appearance.component';
 import { AppComponent } from './app.component';
 import { AppRoutingModule } from './app-routing.module';
 import { SparkleComponent } from './shared/sparkle.component';
+import { SiteSearchComponent } from './shared/site-search.component';
 
 @NgModule({
   declarations: [AppComponent],
@@ -17,6 +18,7 @@ import { SparkleComponent } from './shared/sparkle.component';
     AppRoutingModule,
     SparkleComponent,
     AppearanceComponent,
+    SiteSearchComponent,
   ],
   providers: [{ provide: RouteReuseStrategy, useClass: IonicRouteStrategy }],
   bootstrap: [AppComponent],

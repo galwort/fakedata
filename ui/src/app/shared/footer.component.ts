@@ -70,11 +70,6 @@ import { SparkleComponent } from './sparkle.component';
         color: var(--fd-gold);
         transform: translateY(0.1em);
         margin-left: 0.1em;
-        transition: transform 0.35s ease;
-      }
-
-      .wordmark:hover .spark {
-        transform: translateY(0.1em) rotate(90deg);
       }
 
       .line {

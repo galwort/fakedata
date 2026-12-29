@@ -27,6 +27,20 @@ import { Component } from '@angular/core';
         width: 1em;
         height: 1em;
       }
+
+      /* Rotate the artwork only. Its host may already be translated for alignment. */
+      @media (prefers-reduced-motion: no-preference) {
+        svg { transition: transform 0.35s ease; }
+
+        :host(:hover) svg,
+        :host-context(a:hover) svg,
+        :host-context(a:focus-visible) svg,
+        :host-context(.fd-headline:hover) svg,
+        :host-context(.fd-headline:focus-within) svg,
+        :host-context(fd-subject-icon:hover) svg {
+          transform: rotate(90deg);
+        }
+      }
     `,
   ],
 })

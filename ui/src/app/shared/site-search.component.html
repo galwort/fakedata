@@ -1,0 +1,76 @@
+<ng-template #glass>
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="10.5" cy="10.5" r="7.25" />
+    <path d="m16 16 5 5" />
+  </svg>
+</ng-template>
+
+@if (compact.matches) {
+  <button class="opener" type="button" aria-label="Search" aria-haspopup="dialog" (click)="show()">
+    <ng-container *ngTemplateOutlet="glass" />
+  </button>
+  <dialog #modal aria-label="Site search" (cancel)="close()">
+    <ng-container *ngTemplateOutlet="search" />
+  </dialog>
+} @else {
+  <ng-container *ngTemplateOutlet="search" />
+}
+
+<ng-template #search>
+  <div class="bar" role="search">
+    <label>
+      <ng-container *ngTemplateOutlet="glass" />
+      <input #field type="search" role="combobox" aria-autocomplete="list" autocomplete="off" spellcheck="false"
+             enterkeyhint="search" autocorrect="off" autocapitalize="none"
+             aria-label="Search people, places and things" placeholder="Search people, places, things"
+             [attr.aria-controls]="open ? 'search-results' : null" [attr.aria-expanded]="open"
+             [attr.aria-activedescendant]="active >= 0 ? 'hit-' + active : null"
+             [value]="query" (focus)="show()" (input)="filter(field.value)"
+             (keydown.arrowdown)="move($event, 1)" (keydown.arrowup)="move($event, -1)"
+             (keydown.enter)="choose($event)" />
+    </label>
+    @if (query) {
+      <button type="button" class="clear" aria-label="Clear search" (click)="filter(''); field.focus()">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6" /></svg>
+      </button>
+    }
+    @if (compact.matches) {
+      <button type="button" class="cancel" (click)="close()">Cancel</button>
+    }
+  </div>
+  @if (compact.matches) { <div class="fd-strip"></div> }
+  @if (open) {
+    <div #panel class="panel">
+      @if (!query.trim()) { <div class="caption">Suggestions</div> }
+      <div role="listbox" id="search-results" aria-label="Search results">
+        @for (hit of hits.slice(0, limit); track hit.path; let i = $index) {
+          <a [routerLink]="hit.path" role="option" [id]="'hit-' + i" tabindex="-1" [attr.aria-selected]="active === i"
+             (click)="close()">
+            @if (hit.entry.kind === 'page') {
+              <fd-sparkle />
+            } @else {
+              <fd-subject-icon [kind]="hit.entry.kind" [subjectId]="hit.entry.id" [svg]="hit.entry.iconSvg" />
+            }
+            <span>{{ hit.entry.name }}
+              @if (hit.entry.kind === 'places') { <small>{{ hit.entry.country }}</small> }
+            </span>
+            <span class="caption">{{ labels[hit.entry.kind] }}</span>
+          </a>
+        }
+      </div>
+      <div role="status">
+        @if (failed) {
+          <p>Some pages couldn’t load. <button type="button" (click)="load(); field.focus()">Retry</button></p>
+        } @else if (!hits.length) {
+          @if (loading) { <div class="skeleton" aria-label="Searching"></div> }
+          @else { <p>No results found.</p> }
+        } @else {
+          <span class="sr-only">{{ hits.length }} {{ hits.length === 1 ? 'result' : 'results' }}</span>
+        }
+      </div>
+      @if (hits.length > limit) {
+        <button class="more" type="button" (click)="limit = limit + 20">Show more</button>
+      }
+    </div>
+  }
+</ng-template>
