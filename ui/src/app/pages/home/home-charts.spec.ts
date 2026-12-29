@@ -45,8 +45,9 @@ describe('Homepage charts', () => {
     const row = { id: 'new-thing', modifiedMs: 456, values: Array(41).fill(.4) };
     const fresh = { ...row, comparisonId: 'books', displayName: 'New Thing', inlineName: 'new thing' };
     const merged = mergeThings([row], [fresh, { ...row, id: 'books', comparisonId: fresh.id },
-      { ...row, id: 'ai-in-news-media' }, { ...row, id: 'invalid', values: [.9] },
-      { ...row, id: 'orphan', comparisonId: 'bad' }, { ...row, id: 'same', comparisonId: 'same' }]);
+      { ...row, id: 'ai-in-news-media' }, { ...row, id: 'bangladeshi-politics' },
+      { ...row, id: 'invalid', values: [.9] }, { ...row, id: 'orphan', comparisonId: 'bangladeshi-politics' },
+      { ...row, id: 'same', comparisonId: 'same' }]);
     expect(merged.cards.map(c => c.id)).toEqual(['new-thing', 'books', 'orphan', 'same']);
     expect(merged.cards[0].title).toBe('New Thing');
     expect(merged.cards[0].inlineName).toBe('new thing');

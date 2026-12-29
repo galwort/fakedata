@@ -1,3 +1,5 @@
+import withdrawals from '../../../../api/withdrawn_topics.json';
+
 // The classic FiveThirtyEight chart palette.
 export const PALETTE = [
   'var(--fd-blue)', // blue
@@ -54,7 +56,7 @@ const labels = new Map([
 
 // A withdrawn publication keeps its historic ID and score runs in Firestore.
 // This editorial decision is independent of how new candidates are reviewed.
-export const withdrawnTopics: ReadonlySet<string> = new Set(['ai-in-news-media']);
+export const withdrawnTopics: ReadonlySet<string> = new Set(withdrawals);
 
 export function topicTitle(id: string, displayName?: unknown): string {
   if (typeof displayName === 'string' && displayName.trim()) return displayName.trim();

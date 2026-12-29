@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 
 
 UI = Path(__file__).resolve().parents[1] / 'ui'
+WITHDRAWN_TOPICS = frozenset(json.loads((UI.parent / 'api/withdrawn_topics.json').read_text(encoding='utf-8')))
 URL = 'https://firestore.googleapis.com/v1/projects/galwort-fakedata/databases/(default)/documents:runQuery'
 
 
@@ -60,7 +61,7 @@ def snapshot(topics, relevance, bundled):
     for _, run in sorted(relevance):
         series[run['topic']].append(run)
     for key, topic in sorted(topics):
-        if not int(topic.get('runs', 0)) or key == 'ai-in-news-media':
+        if not int(topic.get('runs', 0)) or key in WITHDRAWN_TOPICS:
             continue
         values = series_for(series[key])
         if not all(0 <= v <= 1 for v in values):
@@ -68,7 +69,7 @@ def snapshot(topics, relevance, bundled):
         modified = datetime.fromisoformat(topic['modified_time'].replace('Z', '+00:00'))
         row = dict(id=key, modifiedMs=int(modified.timestamp() * 1000), values=values)
         for field in ('displayName', 'inlineName', 'comparisonId'):
-            if topic.get(field):
+            if topic.get(field) and (field != 'comparisonId' or topic[field] not in WITHDRAWN_TOPICS):
                 row[field] = topic[field]
         if key not in bundled:
             row['icon'] = topic['icon_svg']

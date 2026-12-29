@@ -6,6 +6,11 @@ from pathlib import Path
 import re
 from statistics import mean, median
 
+if __package__:
+    from .topic_catalog import WITHDRAWN_TOPICS
+else:
+    from topic_catalog import WITHDRAWN_TOPICS
+
 
 # Require a field of public work in common. Don't match on nationality, birth
 # dates, awards or generic description words such as "former" and "player".
@@ -96,7 +101,8 @@ def thing_partner(db, topic, series, candidates):
     if not isinstance(candidates, list):
         return None
     ids = list(dict.fromkeys(key for key in candidates if isinstance(key, str)
-                            and key not in (topic, 'ai-in-news-media') and re.fullmatch('[a-z0-9-]+', key)))[:5]
+                            and key != topic and key not in WITHDRAWN_TOPICS
+                            and re.fullmatch('[a-z0-9-]+', key)))[:5]
     if not ids:
         return None
     seed = thing_series()

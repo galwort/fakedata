@@ -11,7 +11,7 @@ from json import loads, dumps
 from typing import NamedTuple
 from openai import OpenAI
 from requests import get, RequestException
-from .dedupe import candidate_slug, indexed_embeddings, normalized_slug, review_topics, surface
+from .dedupe import WITHDRAWN_TOPICS, candidate_slug, indexed_embeddings, normalized_slug, review_topics, surface
 import firebase_admin
 
 if __package__ == "topics":
@@ -37,39 +37,40 @@ TOPIC_MODEL = "gpt-4o"
 EMBEDDING_MODEL = "text-embedding-3-small"
 
 TOPIC_SCOPE = (
-    "Distinguish a standalone subject from a story angle. First expand the "
-    "label mentally into what a reader would track. A story angle focuses "
-    "on the use or impact of one technology or practice within a particular "
-    "industry, profession, setting or task. This includes compact "
-    "names for an application, even if that use is widespread. For example, "
-    "'hotel chatbots' means 'how hotels use chatbots'. Both labels describe "
-    "an angle. Hotels and chatbots each stand alone. "
-    "A standalone subject has its own identity and supports many different "
-    "stories over time. Established fields, practices, beliefs, art forms, "
-    "industries, institutions, historical events and national politics can "
-    "qualify even when a broader category exists. A label naming a whole "
-    "sector covers the sector itself, with no implied application. "
-    "Judge scope by meaning alone, regardless of wording or length."
+    "Choose subjects with a widely recognized identity of their own. "
+    "Reject a topic that simply narrows a broader subject by geography, "
+    "industry, demographic group or context. Apply this test even when the "
+    "broader subject is missing from the list. Mentally expand the label: "
+    "would someone be tracking the same subject filtered to a particular "
+    "country, audience, sector, setting or use? If so, reject it. This "
+    "includes one country's politics, sports or history, and applications "
+    "such as hotel chatbots, meaning how hotels use chatbots. Popularity, "
+    "news coverage and local differences alone do not establish an identity. "
+    "Keep a narrower name when it identifies a distinct institution, event, "
+    "movement, field, art form, sport with its own rules or other established "
+    "subject. For example, the Olympic Games identify a specific competition "
+    "and the Industrial Revolution identifies a historical transformation. "
+    "Judge the meaning of the whole name, regardless of wording or length."
 )
 
 TOPIC_STYLE_GUIDE = (
     f"{TOPIC_SCOPE} "
-    "Propose only standalone subjects in plain language. When a story is "
-    "about an application, choose an underlying subject. If it is already "
-    "covered, look for a different subject instead of narrowing it. "
+    "Propose only standalone subjects in plain language. For a narrow story, "
+    "choose the underlying subject. If it is already covered, choose a "
+    "different subject. "
     "Return each topic as its finished English display name in sentence case. "
     "Check spelling and grammar. Capitalize the first word, proper nouns and "
     "acronyms, respecting established spellings such as iPhone. Preserve "
     "apostrophes, hyphens, accents and other meaningful punctuation. Use natural "
     "word spacing. Do not copy the capitalization of headlines or URL slugs. "
-    "Examples include 'Baseball', 'Coffee', 'Climate change', 'Children’s literature', "
-    "'US elections', 'AI', 'British cinema' and 'Renewable materials'. "
+    "Examples include 'Baseball', 'Coffee', 'Climate change', 'AI', "
+    "'Theatre' and 'Renewable materials'. "
     "In each JSON object put that heading in 'topic' and the same name as it "
     "would appear after 'Data on ' in 'inlineName'. Omit the prefix. Lowercase "
     "only the first letter of a common noun phrase. Keep proper names, national "
     "adjectives, brands and acronyms intact. For example, 'Climate change' becomes "
-    "'climate change', 'History of Rome' becomes 'history of Rome', and 'British "
-    "cinema', 'AI' and 'iPhone sales' stay the same. "
+    "'climate change', 'History' becomes 'history', and 'AI', 'iPhone' "
+    "and 'French Revolution' stay the same. "
     "Bad examples: article headlines, full claims, essay titles, research "
     "questions, speculative combinations, or explanatory phrases with no "
     "stable subject. Keep recognized fields and historical subjects; never "
@@ -197,12 +198,14 @@ def gen_topics_from_topics(model, topics, num_topics=3):
     num_candidates = max(num_topics * 4, 12)
 
     system_message = (
-        f"You are tasked to generate {num_candidates} candidate topics "
-        "given a list of existing topics. "
+        f"Suggest {num_candidates} new subjects missing from the supplied catalog. "
+        "Every name on the list is already published. Exclude those subjects, "
+        "their synonyms and alternate spellings. Look across different fields "
+        "for subjects the list does not yet cover. "
         f"{TOPIC_STYLE_GUIDE} "
-        "Do not create new topics by adding academic modifiers or abstract "
-        "qualifiers to existing topics. "
-        "Silently discard any candidate that does not meet this standard. "
+        "Before replying, check each suggestion against the catalog and the "
+        "other suggestions. Replace repetitions and narrow variations with "
+        "different subjects. "
         "Return the candidates in the 'new_topics' array."
     )
     user_message = {
@@ -381,15 +384,15 @@ def judge_topic_neighbors(model, batch):
                 "Do not rank, mark for removal, or alter any neighbor or existing subject. "
                 f"{TOPIC_SCOPE} "
                 "First evaluate each candidate as written, independently of the "
-                "other rows and neighbors. Mark a story angle unsuitable with "
-                "match null, even if it is unique. Never substitute a broader "
-                "label during review. "
+                "other rows and neighbors. Mark a filtered topic or story angle "
+                "unsuitable with match null, even if it is unique. Never "
+                "substitute a broader label during review. "
                 "For standalone subjects, check for duplicates. "
                 "Mark duplicate only when one listed neighbor means the same subject, "
                 "such as an acronym, alternate spelling, plural, or genuine synonym. "
-                "Set match to that exact neighbor slug. Topics that are merely related "
-                "or broader/narrower are not duplicates: weather is not weather disasters, "
-                "and health is not healthcare. For each other verdict set match to null. "
+                "Set match to that exact neighbor slug. A shared subject area alone "
+                "does not make two standalone topics duplicates. For example, health "
+                "and healthcare are distinct. For each other verdict set match to null. "
                 "Mark unsuitable for vague, speculative, or essay-like labels without a "
                 "clear stable subject, or missing word boundaries such as sportsrivalries. "
                 "Examples of vague labels include Ancient Migration Pathways and Philosophical "
@@ -411,7 +414,8 @@ def main():
     # A missing provider must not leave unscorable Things in the public archive.
     fable_key()
     known = tuple(doc.id for doc in db.collection("topics").stream())
-    catalog = gen_topics_from_topics(TOPIC_MODEL, known)
+    # Keep withdrawn IDs in duplicate review, but out of the examples shown to the generator.
+    catalog = gen_topics_from_topics(TOPIC_MODEL, [key for key in known if key not in WITHDRAWN_TOPICS])
     try:
         candidates = (catalog, gen_topics_from_news(TOPIC_MODEL))
     except Exception:

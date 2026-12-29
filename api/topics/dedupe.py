@@ -5,8 +5,10 @@ from difflib import SequenceMatcher
 
 if __package__ == "topics":  # Isolated Azure worker
     import activity
+    from topic_catalog import WITHDRAWN_TOPICS
 else:
     from api import activity
+    from api.topic_catalog import WITHDRAWN_TOPICS
 
 
 NEIGHBORS = 5
@@ -159,7 +161,7 @@ def review_topics(pools, existing, embed, judge, limit=3, *, comparison_peers=No
                 similarities = [
                     (sum(x*y for x, y in zip(norms[topic], norms[key])), key)
                     for key in jobs[idx]['neighbors']
-                    if key in base and key != 'ai-in-news-media'
+                    if key in base and key not in WITHDRAWN_TOPICS
                 ]
                 comparison_peers[topic] = [
                     key for similarity, key in sorted(similarities, reverse=True)

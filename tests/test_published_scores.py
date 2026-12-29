@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from api import growth
+from tools.home_snapshot import snapshot
 
 
 def asset(name):
@@ -12,6 +13,14 @@ def asset(name):
 
 
 class PublishedScoreTest(TestCase):
+    def test_home_snapshot_omits_withdrawn_things_and_links_to_them(self):
+        topic = {'runs': 6, 'modified_time': '2026-12-29T00:00:00Z', 'comparisonId': 'bangladeshi-politics'}
+        topics = [(key, topic) for key in ('bangladesh', 'ai-in-news-media', 'bangladeshi-politics')]
+        run = {'topic': 'bangladesh', **{str(year): .5 for year in range(1980, 2021)}}
+        rows = list(snapshot(topics, [('1', run)], {'bangladesh'}))
+        self.assertEqual([row['id'] for row in rows], ['bangladesh'])
+        self.assertNotIn('comparisonId', rows[0])
+
     def test_profile_supplement_keys_match_destination(self):
         supplement = asset('profile-frontier')
         original = asset('people/scores')['traits']

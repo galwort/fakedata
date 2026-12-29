@@ -52,9 +52,16 @@
       </p>
       <pre><code>Extract the underlying subject, not the article headline.</code></pre>
       <p>
+        GPT-4o skips topics that simply narrow a subject to a particular
+        country, industry, group or setting. A more specific name can qualify
+        when it has an identity of its own. For example, “American sports”
+        groups sports by country. “American football” names a sport with
+        its own rules.
+      </p>
+      <p>
         The program uses text-embedding-3-small to find similar names.
-        GPT-4o reviews them for duplicates and rejects topics tied to a
-        single story. Up to three topics from each list go on to scoring.
+        GPT-4o checks each proposal against the same rule and looks for
+        duplicates. Up to three topics from each list go on to scoring.
       </p>
 
       <h2>How scoring works</h2>

@@ -17,9 +17,11 @@ describe('Browser tab titles', () => {
     await zone.run(() => router.navigateByUrl('/on/black-holes?run=2#scores'));
     expect(router.url).toBe('/things/black-holes?run=2#scores');
     expect(title.setTitle.calls.mostRecent().args[0]).toBe('data on black holes');
-    await zone.run(() => router.navigateByUrl('/on/ai-in-news-media'));
-    expect(router.url).toBe('/things');
-    expect(title.setTitle.calls.mostRecent().args[0]).toBe('data on things');
+    for (const url of ['/on/ai-in-news-media', '/things/bangladeshi-politics', '/on/bangladeshi-politics?run=2#scores']) {
+      await zone.run(() => router.navigateByUrl(url));
+      expect(router.url).withContext(url).toBe('/things');
+      expect(title.setTitle.calls.mostRecent().args[0]).toBe('data on things');
+    }
   });
 
   it('uses the current page label and restores the lowercase title on return home', async () => {

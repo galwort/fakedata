@@ -75,8 +75,9 @@ describe('Things archive', () => {
 
   it('keeps withdrawn Things out of counts and accepts both apostrophes and plain search', () => {
     const page = TestBed.createComponent(TopicsPage).componentInstance;
-    page.setTopics([topic('children-s-welfare'), topic('ai-in-news-media')]);
-    expect(page.topics.map(row => row.id)).toEqual(['children-s-welfare']);
+    const published = ['children-s-welfare', 'bangladesh', 'politics', 'us-politics'];
+    page.setTopics([...published, 'ai-in-news-media', 'bangladeshi-politics'].map(id => topic(id)));
+    expect(page.topics.map(row => row.id)).toEqual(published);
     for (const query of ["Children's", 'Children’s', 'childrens', 'children-s-welfare']) {
       page.searchQuery = query;
       page.updateView();

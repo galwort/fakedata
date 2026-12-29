@@ -123,6 +123,6 @@ class TrendChecks(unittest.TestCase):
         invalid = Mock(id='soda')
         invalid.to_dict.return_value = {'homeSeries': [True] * 41}
         db.get_all.return_value = [incomplete, missing, invalid]
-        peers = ['coffee', 'ai-in-news-media', 'missing/id', 'milk', 'tea', 'soda']
+        peers = ['coffee', 'ai-in-news-media', 'bangladeshi-politics', 'missing/id', 'milk', 'tea', 'soda']
         self.assertIsNone(comparisons.thing_partner(db, 'coffee', [0.5] * 41, peers))
         self.assertEqual(len(db.get_all.call_args.args[0]), 3)

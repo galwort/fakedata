@@ -58,10 +58,11 @@ history. New topics retain the proposed spelling and punctuation
 in `displayName`. The same generation request supplies `inlineName` for the
 homepage phrase “Data on …”. Only the initial letter may change case. The
 shared label helpers handle earlier ID-only records.
-The editorial withdrawal list in `shared/palette.ts` removes a publication from
-the archive, home page, related cards and detail routes while keeping its
-scores and duplicate protection. For each year we average the runs within
-each model, then weight the selected models equally.
+The editorial withdrawal list in `api/withdrawn_topics.json` hides a publication from
+the archive, search, home page, related cards and detail routes. The generator
+omits these IDs from its examples and comparison candidates. The original
+scores and duplicate checks remain intact. For each year the site averages
+the runs within each model, then weights the selected models equally.
 
 ## Static score supplements
 
@@ -190,15 +191,19 @@ and one city. Either section may have no qualifying additions.
   archives by ID. It averages only available models and preserves both original
   providers. A failed live read leaves the base archives available.
 - Things use the same scope prompt for catalog suggestions, headline suggestions
-  and final review. The model looks for standalone subjects and rejects narrow
-  applications as `unsuitable`. Embeddings identify possible duplicates for the
-  model to check. A new topic needs a Terra SVG before creation. Its relevance
-  scores are generated separately.
+  and final review. The model rejects proposals that simply filter a subject
+  by geography, industry, demographic group or context, even when the broader
+  subject is absent. A narrower label can qualify if it identifies an established
+  subject in its own right, such as a named institution, historical event or
+  distinct sport. The review marks filtered topics `unsuitable` before checking
+  for duplicates among the embedding neighbors. This rule applies to new
+  proposals. It leaves published records intact. A new topic needs a Terra SVG
+  before creation. Its relevance scores are generated separately.
 
 To test the scope prompt with the production model, install the API requirements,
 set `OPENAI_API_KEY` and run
 `RUN_TOPIC_MODEL_TESTS=1 python -m unittest discover -s tests -p test_topic_dedupe.py`.
-This adds one paid review of fixed examples. It never writes to the catalog.
+This adds three paid review requests covering 24 fixed examples. It never writes to the catalog.
 The default test suite runs offline.
 
 All sections use `api/illustrations`. GPT-6.1 Terra supplies drawing commands

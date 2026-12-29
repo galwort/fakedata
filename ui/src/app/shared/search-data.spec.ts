@@ -29,6 +29,7 @@ describe('Site search data', () => {
     expect(bundled.find(e => e.kind === 'things')?.name).toBe('Children’s welfare');
     finish([
       { id: 'children-s-welfare', modifiedMs: 3, icon: svg },
+      { id: 'bangladeshi-politics', modifiedMs: 4, displayName: 'Bangladeshi politics', icon: svg },
       { id: 'new-thing', modifiedMs: 4, displayName: 'iPhone sales', icon: svg },
     ]);
     flushMicrotasks();

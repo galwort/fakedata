@@ -58,11 +58,11 @@ class Checks(unittest.TestCase):
 class EmbeddingChecks(unittest.TestCase):
     def test_comparisons_reuse_only_known_semantic_neighbors(self):
         vectors = {'tea': [3, 1], 'cocoa': [1, 1], 'ai in news media': [1, 0],
-                   'coffer': [0, 1], 'coffee': [1, 0], 'latte': [1, 0]}
+                   'bangladeshi politics': [1, 0], 'coffer': [0, 1], 'coffee': [1, 0], 'latte': [1, 0]}
         embed = Mock(side_effect=lambda labels: [vectors[label] for label in labels])
         peers = {}
         accepted = review_topics(
-            (['coffee'], ['latte']), ['tea', 'cocoa', 'coffer', 'ai-in-news-media'], embed,
+            (['coffee'], ['latte']), ['tea', 'cocoa', 'coffer', 'ai-in-news-media', 'bangladeshi-politics'], embed,
             lambda batch: [dict(index=job['index'], verdict='distinct', match=None) for job in batch],
             comparison_peers=peers)
         self.assertEqual(accepted, [['coffee'], ['latte']])
@@ -303,17 +303,49 @@ class PublicationChecks(unittest.TestCase):
             ('ai-in-news-media', ['media-ethics', 'media', 'social-media'], 'unsuitable'),
             ('psychotherapy', ['psychoanalysis', 'psychology', 'mental-health'], 'distinct'),
             ('opera', ['art', 'poetry', 'entertainment'], 'distinct'),
-            ('us-politics', ['politics', 'political-campaigns'], 'distinct'),
+            ('us-politics', ['politics', 'political-campaigns'], 'unsuitable'),
             ('british-monarchy', ['britain', 'government'], 'distinct'),
             ('newsroom-ai', ['journalism', 'ai'], 'unsuitable'),
             ('in-vitro-fertilization', ['fertility', 'reproductive-health'], 'distinct'),
+            ('british-politics', ['politics', 'britain'], 'unsuitable'),
+            ('french-revolution', ['revolution', 'france'], 'distinct'),
+            ('french-history', ['history', 'france'], 'unsuitable'),
+            ('american-football', ['football', 'sports'], 'distinct'),
+            ('american-sports', ['sports', 'america'], 'unsuitable'),
+            ('bollywood', ['movies', 'india'], 'distinct'),
+            ('indian-entertainment', ['india', 'movies'], 'unsuitable'),
+            ('politics', ['political-campaigns', 'geopolitics'], 'distinct'),
+            ('bangladeshi-politics', ['bangladesh', 'politics', 'us-politics'], 'unsuitable'),
+            ('canadian-politics', ['canada', 'government'], 'unsuitable'),
+            ('airline-chatbots', ['aviation', 'chatbots'], 'unsuitable'),
+            ('podcasts-for-teenagers', ['media'], 'unsuitable'),
+            ('fitness-in-the-workplace', ['technology'], 'unsuitable'),
+            ('brazilian-jiu-jitsu', ['brazil', 'sports'], 'distinct'),
+            ('jazz', ['music', 'opera'], 'distinct'),
+            ('norwegian-politics', ['oil', 'economics'], 'unsuitable'),
         ]
         batch = [dict(index=i, topic=name, neighbors=neighbors)
                  for i, (name, neighbors, _) in enumerate(cases)]
+        decisions = []
         with OpenAI(timeout=45, max_retries=1) as client, patch.object(self.app, 'client', client):
-            decisions = self.app.judge_topic_neighbors(self.app.TOPIC_MODEL, batch)
+            for start in range(0, len(batch), dedupe.JUDGE_BATCH):
+                decisions.extend(self.app.judge_topic_neighbors(
+                    self.app.TOPIC_MODEL, batch[start:start + dedupe.JUDGE_BATCH]))
         self.assertCountEqual(decisions, [dict(index=i, verdict=verdict, match=None)
                                           for i, (_, _, verdict) in enumerate(cases)])
+
+    def test_withdrawals_remain_duplicates_without_guiding_suggestions(self):
+        existing = ['politics', 'bangladesh', 'ai-in-news-media', 'bangladeshi-politics']
+        self.collection.stream.return_value = [SimpleNamespace(id=key) for key in existing]
+        proposals = {key: self.name(key, key) for key in existing}
+        with patch.object(self.app, 'gen_topics_from_topics', return_value=proposals) as generate, \
+             patch.object(self.app, 'gen_topics_from_news', return_value={}), \
+             patch.object(self.app, 'embed_texts') as embed, self.assertLogs(level='WARNING'):
+            self.app.main()
+        generate.assert_called_once_with(self.app.TOPIC_MODEL, ['politics', 'bangladesh'])
+        embed.assert_not_called()
+        self.icon.assert_not_called()
+        self.ref.create.assert_not_called()
 
     def test_rejected_exact_names_do_not_need_a_live_catalog_match(self):
         self.assertEqual(len(dedupe.RETIRED_SLUGS), 31)
