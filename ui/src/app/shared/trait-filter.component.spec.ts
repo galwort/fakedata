@@ -26,29 +26,36 @@ describe('Characteristic filter', () => {
   it('lists skills alphabetically with six defaults and no headings or presets', () => {
     const order = PEOPLE_TRAITS.map(t => t.key);
     click('.trigger');
-    expect(host.querySelectorAll('.option input[type=checkbox]').length).toBe(72);
+    expect(host.querySelectorAll('.option input[type=checkbox]').length).toBe(38);
     expect(host.querySelectorAll('input:checked').length).toBe(6);
     expect(host.querySelector('h3, .options [role=group]')).toBeNull();
     const labels = Array.from(host.querySelectorAll('.option label'), el => el.textContent!.trim());
-    expect(labels).toEqual(PEOPLE_TRAITS.map(t => t.label).sort((a, b) => a.localeCompare(b, 'en')));
+    expect(labels).toEqual([
+      'Adaptability', 'Ambition', 'Assertiveness', 'Candor', 'Charisma', 'Clarity', 'Communication',
+      'Confidence', 'Cooking', 'Creativity', 'Curiosity', 'Delegation', 'Empathy', 'Experimentation',
+      'Extroversion', 'Facilitation', 'Focus', 'Humility', 'Humor', 'Improvisation', 'Independence',
+      'Inquiry', 'Intelligence', 'Memory', 'Musicianship', 'Negotiation', 'Optimism', 'Patience',
+      'Persuasion', 'Planning', 'Reasoning', 'Resourcefulness', 'Self-discipline', 'Sensitivity',
+      'Storytelling', 'Teaching', 'Team coordination', 'Warmth',
+    ]);
     expect(PEOPLE_TRAITS.map(t => t.key)).toEqual(order);
     expect(host.querySelector('.presets, .overview, .all, .only')).toBeNull();
     expect(host.querySelector('.skill-controls')?.firstElementChild?.matches('input[type=search]')).toBeTrue();
     expect(Array.from(host.querySelectorAll<HTMLInputElement>('input:checked'), el => el.value).sort())
       .toEqual([...PEOPLE_DEFAULTS].sort());
-    click('input[value=acting]');
+    click('input[value=adaptability]');
     click('input[value=' + PEOPLE_DEFAULTS[0] + ']');
-    expect(filter.selected).toEqual([...PEOPLE_DEFAULTS.slice(1), 'acting']);
+    expect(filter.selected).toEqual([...PEOPLE_DEFAULTS.slice(1), 'adaptability']);
     click('.trigger');
     click('.trigger');
-    expect(host.querySelector<HTMLInputElement>('input[value=acting]')?.checked).toBeTrue();
+    expect(host.querySelector<HTMLInputElement>('input[value=adaptability]')?.checked).toBeTrue();
   });
 
   it('distinguishes new skills from older skills with related internal keys', () => {
     filter.selected = [];
     click('.trigger');
     for (const [label, key] of [
-      ['Empathy', 'empathy_response'], ['Perspective-taking', 'empathy'],
+      ['Empathy', 'empathy_response'], ['Teaching', 'explanation'], ['Team coordination', 'coordination'],
       ['Curiosity', 'curiosity_interest'], ['Inquiry', 'curiosity'], ['Intelligence', 'intelligence'],
     ]) {
       filter.query = label;
@@ -63,14 +70,16 @@ describe('Characteristic filter', () => {
 
   it('searches visible skill names only', () => {
     click('.trigger');
-    filter.query = 'Physical and performance';
-    fixture.detectChanges();
-    expect(host.querySelectorAll('.option label').length).toBe(0);
-    expect(host.querySelector('[role=status]')?.textContent).toContain('No matching skills');
-    filter.query = '  PERFORMANCE ';
+    for (const query of ['Physical and performance', 'Performance stamina', 'Perspective-taking', 'Reframing']) {
+      filter.query = query;
+      fixture.detectChanges();
+      expect(host.querySelectorAll('.option label').length).toBe(0);
+      expect(host.querySelector('[role=status]')?.textContent).toContain('No matching skills');
+    }
+    filter.query = '  PLANNING ';
     fixture.detectChanges();
     expect(host.querySelectorAll('.option label').length).toBe(1);
-    expect(host.querySelector('.option label')?.textContent?.trim()).toBe('Performance stamina');
+    expect(host.querySelector('.option label')?.textContent?.trim()).toBe('Planning');
   });
 
   it('toggles from mixed to all to none and allows one skill to be selected or cleared', () => {
@@ -85,23 +94,23 @@ describe('Characteristic filter', () => {
     expect(filter.selected).toEqual([]);
     expect(all.checked).toBeFalse();
     expect(all.indeterminate).toBeFalse();
-    click('input[value=acting]');
-    expect(filter.selected).toEqual(['acting']);
+    click('input[value=adaptability]');
+    expect(filter.selected).toEqual(['adaptability']);
     expect(all.indeterminate).toBeTrue();
-    click('input[value=acting]');
+    click('input[value=adaptability]');
     expect(filter.selected).toEqual([]);
   });
 
   it('applies Select all to search matches without disturbing hidden selections', () => {
     click('.trigger');
     const search = host.querySelector<HTMLInputElement>('input[type=search]')!;
-    search.value = 'TIMing';
+    search.value = 'NegoTIation';
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(host.querySelector('.select-all')?.textContent?.trim()).toBe('Select all matches');
     click('.select-all input');
-    expect(filter.selected).toEqual([...PEOPLE_DEFAULTS, 'reaction']);
-    expect(search.value).toBe('TIMing');
+    expect(filter.selected).toEqual([...PEOPLE_DEFAULTS, 'negotiation']);
+    expect(search.value).toBe('NegoTIation');
     click('.select-all input');
     expect(filter.selected).toEqual(PEOPLE_DEFAULTS);
   });

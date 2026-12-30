@@ -41,7 +41,7 @@ describe('People archive columns', () => {
       'creativity', 'intelligence', 'extroversion', 'sensitivity', 'charisma', 'empathy_response',
     ]);
     page.selectTraits(page.traits.map(t => t.key));
-    expect(page.columns.length).toBe(72);
+    expect(page.columns.length).toBe(38);
     for (const column of page.columns) {
       page.sortBy(column.key);
       expect(page.view[0].person.name).toBe('Bob');
@@ -68,18 +68,18 @@ describe('People archive columns', () => {
 
   it('restores filters on load, on daily data merge and on return from profiles', () => {
     const filters = new ProfileFilters();
-    filters.set('people', [astra], ['acting']);
+    filters.set('people', [astra], ['adaptability']);
     const page = new PeoplePage(router, filters);
     page.selectModels([]);
     page.setPeople(people, scores);
-    expect(page.selectedTraits).toEqual(['acting']);
-    page.sortBy('acting');
-    expect(page.view[0].values.acting).toBe(50);
+    expect(page.selectedTraits).toEqual(['adaptability']);
+    page.sortBy('adaptability');
+    expect(page.view[0].values.adaptability).toBe(50);
     page.selectModels([claude]);
-    page.selectTraits(['reasoning', 'acting']);
-    expect(filters.get('people', [])).toEqual({ models: [claude], traits: ['reasoning', 'acting'] });
+    page.selectTraits(['reasoning', 'adaptability']);
+    expect(filters.get('people', [])).toEqual({ models: [claude], traits: ['reasoning', 'adaptability'] });
     page.setPeople(people, scores);
-    expect(page.view[0].values.acting).toBe(60);
+    expect(page.view[0].values.adaptability).toBe(60);
     page.searchQuery = 'bob';
     filters.set('people', [], ['cooking']);
     page.ionViewWillEnter();

@@ -12,12 +12,12 @@ links show charts on desktop and use compact rows at 820px and below.
 
 People use a polygon radar chart for three or more skills. Places and smaller
 skill selections use bars. Each median uses one average per scored profile
-in the archive, independent of the table search. We rank up to three matches
-by Pearson correlation (r ≥ 0.5) across all 72 skills or all 10 place qualities.
-We use unrounded scores from the selected models and skip incomplete or
-constant profiles when ranking. The characteristic filter controls which
-axes appear on the chart and its previews. The defaults live in
-`people-traits.ts` and `places-traits.ts`.
+in the archive, independent of the table search. The site ranks up to three
+matches by Pearson correlation (r ≥ 0.5) across the 38 published People
+skills or all 10 place qualities. It uses unrounded scores from the selected
+models and skips incomplete or constant profiles when ranking.
+The characteristic filter controls which axes appear on the chart and its
+previews. The defaults live in `people-traits.ts` and `places-traits.ts`.
 
 ## Homepage
 
@@ -128,6 +128,10 @@ documents keep their three 55-key runs. The two original daily profiles join the
 55-key Claude backfill to the existing 17-key records. New daily documents contain three
 runs of all 72 keys in alphabetical key order. Empathy and Curiosity have
 distinct keys from the earlier Perspective-taking and Inquiry skills.
+
+The `published` set in `people-traits.ts` controls visibility in the archive,
+profile charts, similarity calculations and homepage rankings. Keep all 72
+keys in `RUBRICS` and the daily scoring contract when changing visibility.
 
 Publish `registry.json`, `scores.json` and `everyday.json` together and update
 `peopleAsset` in `people-data.ts` to version the requests. Each row in the original

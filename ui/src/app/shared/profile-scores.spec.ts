@@ -1,4 +1,5 @@
-import { additionalScores } from '../pages/people/people-scores';
+import { RUBRICS } from '../pages/people/people-data';
+import { additionalScores, skillMean } from '../pages/people/people-scores';
 import { PEOPLE_DEFAULTS } from '../pages/people/people-traits';
 import { personProfile } from '../pages/people/person.page';
 import { placeProfile } from '../pages/places/place.page';
@@ -9,8 +10,9 @@ import { compareProfile, median, ProfileData, visibleComparison } from './profil
 
 describe('Profile comparisons', () => {
   const models = ['gpt-6.2-astra', 'claude-fable-5-2'];
+  const keys = RUBRICS.map(([key]) => key).sort();
   const person = (id: string, a: number, b?: number) => {
-    const run = (n: number) => [...Array(71).fill(n), n + 5];
+    const run = (n: number) => keys.map(key => key === 'warmth' ? n + 5 : n);
     const scores: Record<string, number[][]> = { [models[0]]: [a, a, a + 1].map(run) };
     if (b) scores[models[1]] = [b, b, b].map(run);
     return { id, name: id, scores, iconSvg: '', source: '' };
@@ -32,6 +34,20 @@ describe('Profile comparisons', () => {
     expect(claude.axes[0].median).toBe(80);
     expect(claude.matches.map(m => m.subject.id)).toEqual(['Q3']);
     expect(claude.matches[0].axes).toEqual([{ ...claude.axes[0], value: 90 }]);
+  });
+
+  it('keeps hidden scores in daily records without using them for Similar People', () => {
+    const people = [person('Q1', 40), person('Q2', 40)];
+    // A large difference on a hidden skill would otherwise reverse this match.
+    people.forEach((p, i) => p.scores[models[0]].forEach(run => run[keys.indexOf('stamina')] = i ? 1 : 100));
+    const scores = additionalScores(people);
+    expect(skillMean(scores, 'Q1', 'stamina', [])).toBe(100);
+    expect(skillMean(scores, 'Q2', 'stamina', [])).toBe(1);
+    const comparison = compareProfile(personProfile(people[0], people, scores), []);
+    expect(comparison.axes.length).toBe(38);
+    expect(comparison.axes.some(a => a.key === 'stamina')).toBeFalse();
+    expect(comparison.matches[0].r).toBeCloseTo(1, 10);
+    expect(comparison.matches[0].axes.length).toBe(38);
   });
 
   it('keeps the same comparison population when both models are selected on a one-model addition', () => {
@@ -127,9 +143,9 @@ describe('Profile comparisons', () => {
     const initial = filters.get('people', PEOPLE_DEFAULTS);
     expect(initial.traits.length).toBe(6);
     expect(initial.models).toEqual([]);
-    filters.set('people', [models[0]], ['acting']);
+    filters.set('people', [models[0]], ['planning']);
     filters.get('people', PEOPLE_DEFAULTS).traits.pop();
-    expect(filters.get('people', PEOPLE_DEFAULTS)).toEqual({ models: [models[0]], traits: ['acting'] });
+    expect(filters.get('people', PEOPLE_DEFAULTS)).toEqual({ models: [models[0]], traits: ['planning'] });
     expect(filters.get('places', PLACE_DEFAULTS)).toEqual({ models: [], traits: [...PLACE_DEFAULTS] });
     expect(PLACE_DEFAULTS.length).toBe(6);
   });
