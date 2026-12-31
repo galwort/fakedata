@@ -8,7 +8,7 @@ import { topicIcon } from 'src/app/shared/icons';
 import { ProfileFilters } from 'src/app/shared/profile-filters';
 import { withTimeout } from 'src/app/shared/with-timeout';
 import { mergeThingRuns } from 'src/app/shared/thing-frontier';
-import { FIRST_YEAR, modelId, Relevance, selectedRuns, seriesFor } from 'src/app/shared/trends';
+import { FIRST_YEAR, modelId, Relevance, selectedRuns, seriesFor, volatility } from 'src/app/shared/trends';
 
 const app = getApps().length ? getApp() : initializeApp(environment.firebase);
 const db = getFirestore(app);
@@ -17,7 +17,7 @@ type SortField =
   | 'title'
   | 'insertMs'
   | 'modifiedMs'
-  | 'runs'
+  | 'volatility'
   | 'avg'
   | 'peak'
   | 'peakYear';
@@ -34,7 +34,8 @@ interface Topic {
 }
 
 interface TopicRow extends Topic {
-  runs: number;
+  volatility: number;
+  volatilityDisplay: string;
   hasData: boolean;
   avg: number;
   peak: number;
@@ -53,14 +54,17 @@ let cachedTopics: Topic[] | undefined;
   styleUrls: ['./topics.page.scss'],
 })
 export class TopicsPage implements OnInit {
-  readonly columns: { field: SortField; label: string; numeric?: boolean }[] = [
+  readonly columns: { field: SortField; label: string; numeric?: boolean; description?: string }[] = [
     { field: 'title', label: 'Thing' },
-    { field: 'insertMs', label: 'Created' },
-    { field: 'modifiedMs', label: 'Updated' },
-    { field: 'runs', label: 'Runs', numeric: true },
+    {
+      field: 'volatility', label: 'Volatility', numeric: true,
+      description: 'Standard deviation of yearly changes in relevance, measured in percentage points (pp).',
+    },
     { field: 'avg', label: 'Avg', numeric: true },
     { field: 'peak', label: 'Peak', numeric: true },
     { field: 'peakYear', label: 'Peak year', numeric: true },
+    { field: 'insertMs', label: 'Created' },
+    { field: 'modifiedMs', label: 'Updated' },
   ];
   topics: Topic[] = [];
   models: string[] = [];
@@ -169,7 +173,9 @@ export class TopicsPage implements OnInit {
       const records = selectedRuns(topic.records, this.selected);
       if (this.selected.length && !records.length) continue;
       const series = seriesFor(topic.records, this.selected);
-      const hasData = series.some((v) => v > 0);
+      // A run of all zeroes is a valid flat series. An empty archive row has no scores.
+      const hasData = records.length > 0;
+      const variation = volatility(series);
       let avg = 0;
       let peak = 0;
       let peakYear = 0;
@@ -186,7 +192,8 @@ export class TopicsPage implements OnInit {
       this.rows.push({
         ...topic,
         records,
-        runs: records.length,
+        volatility: variation,
+        volatilityDisplay: hasData ? `${(variation * 100).toFixed(1)} pp` : '—',
         hasData,
         avg,
         peak,
@@ -218,7 +225,7 @@ export class TopicsPage implements OnInit {
   private applySort() {
     const dir = this.sortAsc ? 1 : -1;
     const field = this.sortField;
-    const isStat = field === 'avg' || field === 'peak' || field === 'peakYear';
+    const isStat = field === 'volatility' || field === 'avg' || field === 'peak' || field === 'peakYear';
     this.rows.sort((a, b) => {
       // Topics with no relevance data sort last on stat columns either way.
       if (isStat && a.hasData !== b.hasData) return a.hasData ? -1 : 1;

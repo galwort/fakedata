@@ -1,4 +1,4 @@
-<ion-content>
+<ion-content class="archive-page" [scrollY]="false">
   <app-archive kind="places" [loading]="loading" [count]="archive?.places?.length" [models]="models"
               [error]="failed ? 'Could not load places.' : ''"
               [traits]="traits" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
@@ -36,5 +36,5 @@
       </tbody>
     </table>
   </app-archive>
-  <fd-footer *ngIf="archive"></fd-footer>
+  <fd-footer></fd-footer>
 </ion-content>

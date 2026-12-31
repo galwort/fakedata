@@ -72,6 +72,20 @@ function legacySeries(records: Relevance[]): number[] {
   return series;
 }
 
+// Population standard deviation of the annual changes. Their mean is the
+// slope between the endpoints, so a steady climb is as smooth as a flat line.
+export function volatility(series: readonly number[]): number {
+  const years = series.length - 1;
+  if (years < 2) return 0;
+  const slope = (series[years] - series[0]) / years;
+  let sum = 0;
+  for (let i = 1; i <= years; i++) {
+    const change = series[i] - series[i - 1];
+    sum += (change - slope) ** 2;
+  }
+  return Math.sqrt(sum / years);
+}
+
 // Map a 0–1 series onto a small polyline for inline SVG sparklines.
 export function sparkline(series: number[]) {
   const w = 120;

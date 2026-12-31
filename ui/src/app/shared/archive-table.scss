@@ -1,3 +1,11 @@
+// Ionic sizes this area below the masthead. Reserve the footer's natural
+// height and leave both directions of scrolling to the table.
+ion-content.archive-page::part(scroll) {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+ion-content.archive-page fd-footer { margin-top: 0; }
+
 app-archive {
   .table-frame {
     --header-height: calc(2.75rem + 2px);
@@ -6,6 +14,7 @@ app-archive {
   .results {
     min-height: 0;
     overflow: auto;
+    overscroll-behavior: contain;
     scroll-padding-top: var(--header-height);
     scrollbar-gutter: stable;
   }

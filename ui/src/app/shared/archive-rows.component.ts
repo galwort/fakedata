@@ -16,7 +16,7 @@ import { Component, Input } from '@angular/core';
           </div>
         </th>
         @for (index of cells; track index) {
-          <td [class.date]="kind === 'things' && index < 2" class="pending-value"></td>
+          <td [class.date]="kind === 'things' && index >= cells.length - 2" class="pending-value"></td>
         }
       </tr>
     }

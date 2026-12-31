@@ -1,4 +1,4 @@
-<ion-content>
+<ion-content class="archive-page" [scrollY]="false">
   <app-archive kind="people" [loading]="loading" [count]="loaded ? people.length : undefined" [models]="models"
               [error]="failed ? 'Could not load people.' : loaded && !scores && !scoresPending ? 'Skill scores unavailable.' : ''"
               [traits]="traits" [selectedTraits]="selectedTraits" (traitsChange)="selectTraits($event)"
@@ -50,5 +50,5 @@
       }
     </ng-template>
   </app-archive>
-  <fd-footer *ngIf="loaded"></fd-footer>
+  <fd-footer></fd-footer>
 </ion-content>

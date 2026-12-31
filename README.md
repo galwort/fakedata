@@ -63,6 +63,9 @@ the archive, search, home page, related cards and detail routes. The generator
 omits these IDs from its examples and comparison candidates. The original
 scores and duplicate checks remain intact. For each year the site averages
 the runs within each model, then weights the selected models equally.
+The sortable Volatility column shows the population standard deviation of
+the 40 year-to-year changes in that series, in percentage points (pp).
+A constant slope gives zero volatility.
 
 ## Static score supplements
 

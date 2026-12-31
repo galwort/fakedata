@@ -70,7 +70,9 @@ describe('AppComponent', () => {
     const footer = TestBed.createComponent(FooterComponent);
     header.detectChanges();
     footer.detectChanges();
-    const links = Array.from((footer.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('nav a'));
+    const element = footer.nativeElement as HTMLElement;
+    expect(element.textContent?.replace(/\s+/g, '')).toBe('TheFakeDataProjectAboutDownload');
+    const links = Array.from(element.querySelectorAll<HTMLAnchorElement>('a'));
     expect(links.map(link => link.textContent)).toEqual(['About', 'Download']);
     expect(links.map(link => link.pathname)).toEqual(['/about', '/download']);
     for (const link of links) {

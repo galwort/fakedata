@@ -18,6 +18,34 @@ describe('Things archive', () => {
     }).compileComponents();
   });
 
+  it('keeps the footer in view and scrolls only the table while loading and after filtering', async () => {
+    const fixture = TestBed.createComponent(TopicsPage);
+    const page = fixture.componentInstance;
+    const host: HTMLElement = fixture.nativeElement;
+    host.style.cssText = 'display: block; width: 390px; height: 600px';
+    spyOn(page, 'fetchTopics').and.resolveTo();
+    fixture.detectChanges();
+    const content = host.querySelector('ion-content')!;
+    await content.componentOnReady();
+    const outer = await content.getScrollElement();
+    const results = host.querySelector<HTMLElement>('.results')!;
+    const footer = host.querySelector('footer')!;
+    expect(content.scrollY).toBeFalse();
+    expect(outer.scrollHeight).toBe(outer.clientHeight);
+    expect(results.scrollHeight).toBeGreaterThan(results.clientHeight);
+    const top = footer.getBoundingClientRect().top;
+    page.setTopics(Array.from({ length: 30 }, (_, i) => topic('thing-' + i)));
+    fixture.detectChanges();
+    results.scrollTop = 200;
+    expect(results.scrollTop).toBe(200);
+    expect(footer.getBoundingClientRect().top).toBe(top);
+    page.searchQuery = 'no results';
+    page.updateView();
+    fixture.detectChanges();
+    expect(footer.getBoundingClientRect().top).toBe(top);
+    expect(outer.scrollHeight).toBe(outer.clientHeight);
+  });
+
   it('keeps loading, failed and populated states distinct', async () => {
     const fixture = TestBed.createComponent(TopicsPage);
     const page = fixture.componentInstance;
@@ -67,10 +95,47 @@ describe('Things archive', () => {
     expect(host.querySelector('.name a')).toBe(link);
     expect(host.querySelector('input')).toBe(search);
     expect(host.querySelector('input')?.value).toBe('sports');
-    expect(host.querySelector('td.num')?.textContent?.trim()).toBe('1');
+    expect(host.querySelector('td.num')?.textContent?.trim()).toBe('15.6 pp');
     expect(host.querySelector('.pending-value,.pending-control,.pending-count')).toBeNull();
     expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('false');
     expect(host.querySelectorAll('tbody tr').length).toBe(1);
+  });
+
+  it('sorts by the volatility of the selected trend and keeps unscored rows last', () => {
+    const fixture = TestBed.createComponent(TopicsPage);
+    const page = fixture.componentInstance;
+    const host: HTMLElement = fixture.nativeElement;
+    spyOn(page, 'fetchTopics').and.resolveTo();
+    fixture.detectChanges();
+    const run = (model: string, even: number, odd: number) => {
+      const values: Record<string, unknown> = { model };
+      for (let year = 1980; year <= 2020; year++) values[year] = year % 2 ? odd : even;
+      return values;
+    };
+    const astra = 'gpt-6.2-astra';
+    const fable = 'claude-fable-5-2';
+    page.setTopics([
+      topic('pending'),
+      topic('opposites', [run(astra, .2, .8), run(fable, .8, .2)]),
+      topic('uneven', [run(astra, .4, .6), run(fable, .4, .6)]),
+      topic('flat', [run(astra, 0, 0)]),
+    ]);
+    fixture.detectChanges();
+    const headers = Array.from(host.querySelectorAll<HTMLButtonElement>('thead button'));
+    expect(headers.map(b => b.textContent)).toEqual(['Thing', 'Volatility', 'Avg', 'Peak', 'Peak year', 'Created', 'Updated']);
+    const sort = headers[1];
+    expect(sort.title).toContain('percentage points');
+    sort.click();
+    fixture.detectChanges();
+    expect(sort.parentElement?.getAttribute('aria-sort')).toBe('descending');
+    expect(page.view.map(row => row.id)).toEqual(['uneven', 'opposites', 'flat', 'pending']);
+    expect(Array.from(host.querySelectorAll('td.sorted'), td => td.textContent?.trim()))
+      .toEqual(['20.0 pp', '0.0 pp', '0.0 pp', '—']);
+    sort.click();
+    expect(page.view.map(row => row.id)).toEqual(['opposites', 'flat', 'uneven', 'pending']);
+    page.selectModels([astra]);
+    expect(page.view.map(row => row.id)).toEqual(['flat', 'uneven', 'opposites']);
+    expect(page.view[2].volatilityDisplay).toBe('60.0 pp');
   });
 
   it('keeps withdrawn Things out of counts and accepts both apostrophes and plain search', () => {
@@ -119,11 +184,11 @@ describe('Things archive', () => {
     expect(page.models).toEqual(['a', 'b']);
     expect(page.selected).toEqual([]);
     expect(page.view.length).toBe(4);
-    expect(page.view[0].runs).toBe(3);
+    expect(page.view[0].records.length).toBe(3);
     expect(page.view[0].avg).toBeCloseTo((0.9 + 0.1 + 0.4) / 41);
     page.selectModels(['b']);
     expect(page.view.map(row => row.id)).toEqual(['ocean-conservation']);
-    expect(page.view[0].runs).toBe(2);
+    expect(page.view[0].records.length).toBe(2);
     expect(page.view[0].avg).toBeCloseTo((0.2 + 0.76 + 0.4) / 41);
     expect(page.view[0].peakDisplay).toBe('76%');
     expect(page.view[0].peakYear).toBe(2011);
@@ -145,13 +210,13 @@ describe('Things archive', () => {
     ])]);
     expect(page.models).toEqual(['claude-fable-5-2', 'gpt-4o', 'gpt-6.2-astra']);
     expect(page.selected).toEqual([]);
-    expect(page.view[0].runs).toBe(10);
+    expect(page.view[0].records.length).toBe(10);
     expect(page.view[0].peakDisplay).toBe('60%');
     page.selectModels(['gpt-4o']);
-    expect(page.view[0].runs).toBe(4);
+    expect(page.view[0].records.length).toBe(4);
     expect(page.view[0].peakDisplay).toBe('30%');
     page.selectModels(['gpt-6.2-astra', 'claude-fable-5-2']);
-    expect(page.view[0].runs).toBe(6);
+    expect(page.view[0].records.length).toBe(6);
     expect(page.view[0].peakDisplay).toBe('75%');
   });
 

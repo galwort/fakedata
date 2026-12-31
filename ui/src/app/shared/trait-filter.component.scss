@@ -24,6 +24,10 @@ input[type=search] {
   font: inherit;
 }
 .option { display: flex; }
+@media (max-height: 400px) {
+  .skill-controls { position: static; }
+  .options { scroll-padding-top: 0; }
+}
 .option:hover, .option:focus-within { background: var(--fd-paper-soft); }
 label { flex: 1; line-height: 1.3; min-height: 38px; padding-right: 0; }
 button:focus-visible, input[type=search]:focus-visible { outline-offset: -3px; }

@@ -1,4 +1,4 @@
-<ion-content>
+<ion-content class="archive-page" [scrollY]="false">
   <app-archive kind="things" [loading]="(!loaded && !failed) || scoresPending" [count]="loaded ? topics.length : undefined"
     [error]="failed ? 'Could not load things.' : scoresFailed ? 'Relevance scores unavailable.' : ''" [models]="models"
     [query]="searchQuery" (queryChange)="searchQuery = $event; updateView()"
@@ -8,7 +8,7 @@
         <tr>
           <th *ngFor="let column of columns" scope="col" [class.num]="column.numeric"
             [attr.aria-sort]="sortField === column.field ? (sortAsc ? 'ascending' : 'descending') : null">
-            <button type="button" (click)="sortBy(column.field)">{{ column.label }}</button>
+            <button type="button" [attr.title]="column.description" (click)="sortBy(column.field)">{{ column.label }}</button>
           </th>
         </tr>
       </thead>
@@ -24,17 +24,17 @@
                 {{ topic.title }}
               </a>
             </th>
-            <td class="date" [class.sorted]="sortField === 'insertMs'">{{ topic.formattedInsertTime }}</td>
-            <td class="date" [class.sorted]="sortField === 'modifiedMs'">{{ topic.formattedModifiedTime }}</td>
-            <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'runs'">{{ scoresPending ? '' : scoresFailed ? '—' : topic.runs }}</td>
+            <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'volatility'">{{ scoresPending ? '' : topic.volatilityDisplay }}</td>
             <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'avg'">{{ scoresPending ? '' : topic.avgDisplay }}</td>
             <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'peak'">{{ scoresPending ? '' : topic.peakDisplay }}</td>
             <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'peakYear'">{{ scoresPending ? '' : topic.peakYearDisplay }}</td>
+            <td class="date" [class.sorted]="sortField === 'insertMs'">{{ topic.formattedInsertTime }}</td>
+            <td class="date" [class.sorted]="sortField === 'modifiedMs'">{{ topic.formattedModifiedTime }}</td>
           </tr>
         }
       </tbody>
     </table>
   </app-archive>
 
-  <fd-footer *ngIf="loaded"></fd-footer>
+  <fd-footer></fd-footer>
 </ion-content>

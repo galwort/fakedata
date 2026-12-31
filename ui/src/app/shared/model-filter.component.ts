@@ -19,7 +19,7 @@ export abstract class FilterMenu {
     const below = window.innerHeight - bottom;
     const above = top - 64; // fixed masthead
     this.above = below < 300 && above > below;
-    this.space = Math.max(170, (this.above ? above : below) - 16) + 'px';
+    this.space = Math.max(0, (this.above ? above : below) - 16) + 'px';
   }
 
   focusOptions(event: Event) {

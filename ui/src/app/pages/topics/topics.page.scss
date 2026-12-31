@@ -1,3 +1,7 @@
-.date {
+.date, td.num {
   white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  table .name { min-width: 10.5rem; }
 }

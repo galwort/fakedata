@@ -1,4 +1,18 @@
-import { FIRST_YEAR, pearson, seriesFor } from './trends';
+import { FIRST_YEAR, pearson, seriesFor, volatility } from './trends';
+
+describe('Annual volatility', () => {
+  it('gives flat, steadily rising and steadily falling lines zero volatility', () => {
+    expect(volatility([.5, .5, .5])).toBe(0);
+    expect(volatility([.1, .3, .5, .7])).toBeCloseTo(0, 12);
+    expect(volatility([1, .75, .5, .25, 0])).toBe(0);
+  });
+
+  it('measures the spread of yearly changes around the trend', () => {
+    // +30 and −10 percentage points deviate from the mean change by 20 each.
+    expect(volatility([.2, .5, .4])).toBeCloseTo(.2, 12);
+    expect(volatility([.2, .4, .2])).toBeCloseTo(.2, 12);
+  });
+});
 
 describe('Historical scores', () => {
   it('uses a mistyped year only when no record has a 2011 score', () => {
