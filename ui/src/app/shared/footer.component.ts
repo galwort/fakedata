@@ -23,22 +23,24 @@ import { RouterModule } from '@angular/router';
       background: var(--fd-masthead);
       color: #b5b5b5;
       padding-bottom: env(safe-area-inset-bottom, 0px);
-      font: .6875rem/1.4 var(--fd-mono);
+      font: .6875rem/1.3 var(--fd-mono);
       text-transform: uppercase;
       letter-spacing: .12em;
     }
-    .fd-strip { height: 3px; }
+    .fd-strip { height: 2px; }
     .fd-page, nav { display: flex; align-items: center; gap: 1.5rem; }
     .fd-page { justify-content: space-between; }
     a {
       display: inline-flex;
       align-items: center;
-      min-height: 44px;
+      min-height: 36px;
       color: #e0e0e0;
       font-weight: 700;
-      text-underline-offset: .3em;
+      text-decoration: none;
+      text-underline-offset: .2em;
     }
     a:hover, a:focus-visible, a.active { color: var(--fd-gold); }
+    a:hover, a:focus-visible { text-decoration: underline; }
     @media (max-width: 600px) {
       .fd-page { padding-inline: 1rem; }
       .fd-page, nav { gap: 1rem; }

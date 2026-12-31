@@ -4,7 +4,7 @@
   flex-direction: column;
   height: 100%;
   padding-top: clamp(1.5rem, 5vh, 3.5rem);
-  padding-bottom: 1rem;
+  padding-bottom: clamp(1.25rem, 4vh, 2.5rem);
 }
 h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); text-wrap: balance; }
 .controls {
@@ -55,7 +55,7 @@ input:focus, .results:focus-visible { outline: 3px solid var(--fd-gold); }
   .controls.paired input { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
-  .archive { padding: 2rem 1rem 1rem; }
+  .archive { padding-top: 2rem; padding-inline: 1rem; }
   .controls {
     grid-template-columns: minmax(0, 1fr) minmax(8.6rem, .92fr);
     margin: 1.5rem 0 1rem;
@@ -68,12 +68,12 @@ input:focus, .results:focus-visible { outline: 3px solid var(--fd-gold); }
   input::placeholder { font-size: .6875rem; }
 }
 @media (max-height: 720px) {
-  .archive { padding-block: 1.25rem .75rem; }
+  .archive { padding-top: 1.25rem; }
   h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
   .controls { margin: 1rem 0 .625rem; }
 }
 @media (max-height: 500px) {
-  .archive { padding-block: .625rem .375rem; }
+  .archive { padding-block: .625rem .75rem; }
   .fd-kicker { display: none; }
   h1 { font-size: clamp(1.125rem, 4vw, 1.625rem); }
   .controls { margin: .5rem 0 .25rem; }

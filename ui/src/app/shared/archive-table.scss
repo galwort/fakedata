@@ -7,6 +7,7 @@ ion-content.archive-page::part(scroll) {
 ion-content.archive-page fd-footer { margin-top: 0; }
 
 app-archive {
+  --archive-thumb: color-mix(in srgb, var(--fd-ink) 48%, var(--fd-paper));
   .table-frame {
     --header-height: calc(2.75rem + 2px);
     display: contents;
@@ -18,18 +19,41 @@ app-archive {
     scroll-padding-top: var(--header-height);
     scrollbar-gutter: stable;
   }
-  .results::-webkit-scrollbar { width: 10px; height: 10px; }
-  .results::-webkit-scrollbar-track { background: var(--fd-paper-soft); }
-  .results::-webkit-scrollbar-track:vertical { margin-top: var(--header-height); }
-  .results::-webkit-scrollbar-thumb {
-    background: var(--fd-gray-light);
-    border: 2px solid var(--fd-paper-soft);
-    border-radius: 8px;
+  // Soften partial rows without covering the last result or the scrollbars.
+  @media (min-height: 501px) {
+    .results { container-type: scroll-state; scroll-padding-bottom: 1.5rem; }
+    @container scroll-state(scrollable: bottom) {
+      .results::after {
+        content: '';
+        display: block;
+        position: sticky;
+        bottom: 0;
+        left: 0;
+        z-index: 1;
+        height: 1.5rem;
+        margin-top: -1.5rem;
+        background: linear-gradient(transparent, var(--fd-paper));
+        pointer-events: none;
+      }
+    }
   }
-  .results::-webkit-scrollbar-thumb:hover { background: var(--fd-gray); }
+  // Keep the full drag target while showing just a narrow thumb on the paper.
+  .results::-webkit-scrollbar { width: 12px; height: 12px; }
+  .results::-webkit-scrollbar-track,
+  .results::-webkit-scrollbar-corner { background: var(--fd-paper); }
+  .results::-webkit-scrollbar-track:vertical { margin-top: calc(var(--header-height) + 4px); }
+  .results::-webkit-scrollbar-thumb {
+    background: var(--archive-thumb) padding-box;
+    border: 4px solid transparent;
+    border-radius: 999px;
+  }
+  .results::-webkit-scrollbar-thumb:vertical { min-height: 40px; }
+  .results::-webkit-scrollbar-thumb:horizontal { min-width: 40px; }
+  .results::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: var(--fd-gray); }
+  .results::-webkit-scrollbar-thumb:active { background-color: var(--fd-ink); }
   @supports not selector(::-webkit-scrollbar-track:vertical) {
     .table-frame { display: flex; flex-direction: column; min-height: 0; position: relative; }
-    .results, .track { scrollbar-width: thin; scrollbar-color: var(--fd-gray-light) var(--fd-paper-soft); }
+    .results, .track { scrollbar-width: thin; scrollbar-color: var(--archive-thumb) var(--fd-paper); }
     .track {
       position: absolute;
       inset: 0 0 0 auto;
