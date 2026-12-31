@@ -39,6 +39,25 @@ describe('Latest homepage cards', () => {
     expect(host.querySelectorAll('a[href="/places/birmingham-united-kingdom"] rect').length).toBe(18);
   });
 
+  it('capitalizes the first word of Thing cards only in Latest, in both All and Things', () => {
+    const names = ['United Nations', 'quantum computing', 'nanotechnology', 'government in the US', 'gene therapy', 'iPhone sales'];
+    const cards = names.map((title, i) => ({ ...things[i], title, inlineName: title }));
+    fixture.componentRef.setInput('cards', [...cards, ...people, ...places]);
+    fixture.detectChanges();
+    const titles = () => Array.from(host.querySelectorAll('h3'), heading => heading.textContent);
+    expect(titles()).toEqual([
+      'United Nations', 'George Washington', 'Birmingham', 'Quantum computing', 'Marie Curie', 'Paris',
+    ]);
+
+    host.querySelectorAll('button')[3].click();
+    fixture.detectChanges();
+    expect(titles()).toEqual([
+      'United Nations', 'Quantum computing', 'Nanotechnology', 'Government in the US', 'Gene therapy', 'iPhone sales',
+    ]);
+    expect(cards.map(c => c.title)).toEqual(names);
+    expect(cards.map(c => c.inlineName)).toEqual(names);
+  });
+
   it('limits dedicated filters to six, fills mixed gaps and recovers when a source drops out', () => {
     const buttons = host.querySelectorAll('button');
     buttons[3].click();

@@ -41,7 +41,10 @@ function preview(card: HomeCard) {
     const max = Math.max(...values);
     const span = Math.max(max - min, .22);
     const trend = sparkline(values.map(v => .5 + (v - (max + min) / 2) / span));
-    return { card, trend };
+    // Latest shares its source cards with other views. Capitalize just this
+    // heading, preserving mixed-case names such as iPhone and eBay.
+    const title = card.title.replace(/^\p{Ll}(?!\p{Lu})/u, letter => letter.toUpperCase());
+    return { card: { ...card, title }, trend };
   }
   if (kind === 'people') {
     const ends = values.map((_, i) => {
