@@ -1,4 +1,5 @@
 import { fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
+import { PUBLISHED_RUBRICS } from '../pages/people/people-data';
 import { AdditionDocument } from './additions';
 import { loadSearchEntries, SearchEntry } from './search-data';
 import { Thing } from './thing-index';
@@ -47,7 +48,8 @@ describe('Site search data', () => {
         scores: { 'gpt-6.2-astra': Array(width * 3).fill(60), 'claude-fable-5-2': Array(width * 3).fill(40) },
       },
     });
-    const personDoc = daily('Q12', person.name, 'https://www.wikidata.org/wiki/Q12', 72);
+    const personDoc = daily('Q12', person.name, 'https://www.wikidata.org/wiki/Q12', 38);
+    personDoc.data['scoreKeys'] = PUBLISHED_RUBRICS.map(([key]) => key).sort();
     const placeDoc = daily('12', place.name, 'https://www.geonames.org/12', 10);
     let rows: SearchEntry[] = [];
     await loadSearchEntries(items => rows = items, {

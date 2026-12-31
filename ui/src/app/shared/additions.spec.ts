@@ -1,5 +1,5 @@
 import { Router } from '@angular/router';
-import { PUBLIC_WORK_RUBRICS, RUBRICS, parsePersonAddition } from '../pages/people/people-data';
+import { PUBLISHED_RUBRICS, PUBLIC_WORK_RUBRICS, RUBRICS, parsePersonAddition } from '../pages/people/people-data';
 import { additionalScores, extendPeople, skillMean, valueFor } from '../pages/people/people-scores';
 import { PeoplePage } from '../pages/people/people.page';
 import { extendPlaces, PlacesArchive } from '../pages/places/places-data';
@@ -66,7 +66,7 @@ describe('Daily archive additions', () => {
     expect(page.view.length).toBe(2);
   });
 
-  it('decodes both daily formats without shifting scores or accepting mixed-width documents', () => {
+  it('decodes both historical daily formats without shifting scores or accepting mixed-width documents', () => {
     const keys = RUBRICS.map(([key]) => key).sort();
     const legacy = person('Q42');
     const extended = person('Q43');
@@ -88,6 +88,35 @@ describe('Daily archive additions', () => {
     ]) {
       extended.data['scores'] = invalid;
       expect(parsePersonAddition(extended)).toBeUndefined();
+    }
+  });
+
+  it('combines new 38-key scorecards and old records without shifting or filling hidden scores', () => {
+    const scoreKeys = PUBLISHED_RUBRICS.map(([key]) => key).sort();
+    expect(scoreKeys.length).toBe(38);
+    const compact = person('Q44');
+    const values = Array.from({ length: 3 * 38 }, (_, i) => 1 + i % 38 + Math.floor(i / 38));
+    const scores = { [astra]: values, [claude]: values.map(v => v + 40) };
+    Object.assign(compact.data, { version: 2, scoreKeys, scores });
+    const extended = person('Q43');
+    extended.data['scores'] = { [astra]: Array(216).fill(73) };
+    const merged = extendPeople([], additionalScores([]), [person('Q42'), extended, compact]);
+    expect(merged.people.map(p => p.id)).toEqual(['Q42', 'Q43', 'Q44']);
+    for (const [i, key] of scoreKeys.entries()) {
+      expect(valueFor(merged.scores, 'Q44', 'openai', 1, key)).toBe(i + 1);
+      expect(valueFor(merged.scores, 'Q44', 'anthropic', 3, key)).toBe(i + 43);
+      expect(skillMean(merged.scores, 'Q44', key, [])).toBe(i + 22);
+    }
+    expect(skillMean(merged.scores, 'Q43', 'stamina', [])).toBe(73);
+    expect(skillMean(merged.scores, 'Q44', 'stamina', [])).toBeUndefined();
+    for (const invalid of [
+      { scoreKeys: [...scoreKeys].reverse() }, { scoreKeys: undefined }, { scoreKeys: null },
+      { scoreKeys: [...scoreKeys.slice(0, -1), 'writing'] },
+      { scores: { [astra]: values } }, { scores: { [claude]: values } },
+      { scores: { ...scores, [astra]: values.slice(1) } },
+      { scores: { ...scores, [claude]: Array(216).fill(60) } },
+    ]) {
+      expect(parsePersonAddition({ ...compact, data: { ...compact.data, ...invalid } })).toBeUndefined();
     }
   });
 

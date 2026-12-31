@@ -123,15 +123,18 @@ The group context may affect the scores. The original estimates are unchanged.
 The 17 additional characteristics in `everyday.json` cover the 1,981
 bundled people plus two daily profiles. The two models each scored them three
 times. Each provider block holds three runs of 17 bytes sorted by skill
-key. Join it to the original scores by person ID and provider. Older daily
-documents keep their three 55-key runs. The two original daily profiles join their
-55-key Claude backfill to the existing 17-key records. New daily documents contain three
-runs of all 72 keys in alphabetical key order. Empathy and Curiosity have
-distinct keys from the earlier Perspective-taking and Inquiry skills.
+key. Join it to the original scores by person ID and provider. Historical
+daily documents retain their 55- or 72-key runs. The two original daily
+profiles join their 55-key Claude backfill to the existing 17-key records.
+Keep all 72 keys in `RUBRICS` for decoding these archives.
 
-The `published` set in `people-traits.ts` controls visibility in the archive,
-profile charts, similarity calculations and homepage rankings. Keep all 72
-keys in `RUBRICS` and the daily scoring contract when changing visibility.
+`api/people_skills.json` lists the 38 keys used for new scoring requests,
+archive filters, profile charts, similarity calculations and homepage rankings.
+Each new People document (version 2) includes this ordered list as `scoreKeys`
+and three runs of 38 values per model. The program stores only scores that
+the models supplied. Curiosity and Inquiry use distinct keys, and Empathy
+uses `empathy_response`. Preserve the version 2 key order when introducing
+another format.
 
 Publish `registry.json`, `scores.json` and `everyday.json` together and update
 `peopleAsset` in `people-data.ts` to version the requests. Each row in the original
@@ -178,10 +181,11 @@ and one city. Either section may have no qualifying additions.
 - A separate Terra request sees only article titles. It must recall the birth
   year or country, specific evidence of familiarity and identifying visual features.
   GPT-6.2 Astra and Claude Fable 5.2 each score a profile three times.
-  New requests send the public labels from `api/rubrics.json` with the
-  identity and a 1–100 scale. Historical definitions and place questions
-  stay out of both the prompt and the response schema. The program maps
-  exact labels back to the original field order. New profile records carry
+  New requests send the subject’s identity, a 1–100 scale and the public
+  labels for 38 People skills or ten Places qualities from `api/rubrics.json`.
+  Historical definitions and place questions stay out of both the prompt
+  and the response schema. The program maps exact labels back to storage
+  order. New profile records carry
   `scoring_prompt: "labels-v1"`. This does not change earlier scores.
   Any decline, provider failure or invalid result blocks that profile.
   For Claude, configure the Function App setting `ANTHROPIC_API_KEY` or

@@ -27,7 +27,9 @@ class PublishedScoreTest(TestCase):
         self.assertEqual(len(supplement['people']), 6)
         self.assertEqual(len(supplement['places']), 4)
         for section, profiles in supplement.items():
-            full = growth.contract(section)[2]
+            # Historical supplements use the full key order of the release they extend.
+            full = (sorted(original + asset('people/everyday')['traits']) if section == 'people'
+                    else growth.contract(section)[2])
             for key, profile in profiles.items():
                 with self.subTest(section=section, key=key):
                     keys = original if section == 'people' and key in ('Q23', 'Q91') else full

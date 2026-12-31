@@ -1,3 +1,4 @@
+import peopleSkills from '../../../../../api/people_skills.json';
 import { Addition, AdditionDocument, additions, parseAddition } from '../../shared/additions';
 import { withProfileSlugs } from '../../shared/profile-slugs';
 import { withTimeout } from '../../shared/with-timeout';
@@ -101,6 +102,8 @@ export const RUBRICS = [
 // both public-work releases and the first daily scorecards.
 export const PUBLIC_WORK_RUBRICS = RUBRICS.slice(0, 55);
 export const EVERYDAY_RUBRICS = RUBRICS.slice(PUBLIC_WORK_RUBRICS.length);
+// Shared with the daily scorer. Never use this subset to unpack historical score files.
+export const PUBLISHED_RUBRICS = RUBRICS.filter(([key]) => peopleSkills.includes(key));
 export const EVERYDAY_VERSION = 'everyday-17-v1';
 export type RubricKey = typeof RUBRICS[number][0];
 export const SCORE_MIN = 1;
@@ -127,21 +130,34 @@ export function loadRegistry(): Promise<Registry> {
   return pendingRegistry;
 }
 
-const currentKeys = RUBRICS.map(([key]) => key).sort();
+const dailyKeys = PUBLISHED_RUBRICS.map(([key]) => key).sort();
+const archivedKeys = RUBRICS.map(([key]) => key).sort();
 const legacyKeys = PUBLIC_WORK_RUBRICS.map(([key]) => key).sort();
 
-export function parsePersonAddition(doc: AdditionDocument): (Person & Addition) | undefined {
-  const person = parseAddition('people', doc, currentKeys.length, currentKeys)
-    ?? parseAddition('people', doc, legacyKeys.length, legacyKeys);
-  if (!person) return undefined;
+export type PersonAddition = Person & Addition & { scoreKeys?: readonly RubricKey[] };
+
+export function parsePersonAddition(doc: AdditionDocument): PersonAddition | undefined {
+  const keys = doc.data?.['scoreKeys'];
+  const keyed = doc.data?.['version'] === 2 || keys !== undefined;
+  if (keyed && (!Array.isArray(keys) || keys.length !== dailyKeys.length ||
+    !dailyKeys.every((key, i) => keys[i] === key))) return undefined;
+
+  // Earlier additions had no key list and some originally had only one model.
+  const person = keyed
+    ? parseAddition('people', doc, dailyKeys.length, dailyKeys)
+    : parseAddition('people', doc, archivedKeys.length, archivedKeys)
+      ?? parseAddition('people', doc, legacyKeys.length, legacyKeys);
+  if (!person || (keyed && Object.keys(person.scores).length !== 2)) return undefined;
+  const addition: PersonAddition = person;
+  if (keyed) addition.scoreKeys = dailyKeys;
   const description = doc.data['description'];
-  return typeof description === 'string' && description.trim()
-    ? { ...person, description: description.trim() } : person;
+  if (typeof description === 'string' && description.trim()) addition.description = description.trim();
+  return addition;
 }
 
 export function personAdditions(people: Person[], docs: AdditionDocument[]) {
   const ids = new Set(people.map(person => person.id));
-  const additions: (Person & Addition)[] = [];
+  const additions: PersonAddition[] = [];
   for (const doc of docs) {
     if (ids.has(doc.id)) continue;
     const addition = parsePersonAddition(doc);

@@ -21,6 +21,7 @@ FABLE = "claude-fable-5-2"
 SCORERS = (SCORER, FABLE)
 PUBLISH_LIMIT = {"people": 2, "places": 1}
 RUBRICS = json.loads((ROOT / "rubrics.json").read_text(encoding="utf-8"))
+PEOPLE_KEYS = json.loads((ROOT / "people_skills.json").read_text(encoding="utf-8"))
 SEED = json.loads((ROOT / "subject_seed.json").read_text(encoding="utf-8"))
 
 
@@ -87,6 +88,12 @@ def profile_labels(kind):
         raise ValueError("Unknown section")
     if len(labels) != len(RUBRICS[kind]) or len(set(labels.values())) != len(labels):
         raise ValueError("Duplicate characteristic key or label")
+    if kind == "people":
+        # The full rubric also describes archived scores. Only request the keys
+        # shared with the public People filter, in their storage order.
+        if not PEOPLE_KEYS or PEOPLE_KEYS != sorted(set(PEOPLE_KEYS)) or not set(PEOPLE_KEYS).issubset(labels):
+            raise ValueError("Invalid published People keys")
+        return {key: labels[key] for key in PEOPLE_KEYS}
     return labels
 
 
@@ -182,8 +189,11 @@ def complete(kind, candidate, send):
         vector = drawing.result()
     doc.update(insert_time=datetime.now(timezone.utc), icon_model=illustrations.MODEL,
                icon_svg=vector, scores=scores, scoring_prompt="labels-v1", version=1)
+    keys = contract(kind)[2]
+    if kind == "people":
+        doc.update(version=2, scoreKeys=keys)
     runs = [value for model in SCORERS for value in scores[model]]
-    comparisons.attach(doc, comparisons.profile_partner, kind, candidate, contract(kind)[2], runs)
+    comparisons.attach(doc, comparisons.profile_partner, kind, candidate, keys, runs)
     return doc
 
 

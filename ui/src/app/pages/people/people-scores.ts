@@ -1,8 +1,8 @@
 import { mean } from '../../shared/models';
 import { withTimeout } from '../../shared/with-timeout';
-import { Addition, AdditionDocument } from '../../shared/additions';
+import { AdditionDocument } from '../../shared/additions';
 import {
-  EVERYDAY_RUBRICS, EVERYDAY_VERSION, LEGACY_RUBRIC_VERSION, Person, PUBLIC_WORK_RUBRICS,
+  EVERYDAY_RUBRICS, EVERYDAY_VERSION, LEGACY_RUBRIC_VERSION, Person, PersonAddition, PUBLIC_WORK_RUBRICS,
   RUBRICS, RUBRIC_VERSION, RubricKey, SCORE_MAX, SCORE_MIN, loadRegistry, personAdditions, peopleAsset,
 } from './people-data';
 
@@ -223,7 +223,7 @@ let pending: Promise<ScoreArchive> | undefined;
 
 // Daily scores use the same alphabetical key order as the packed archive,
 // but only models actually present on a document have published a review.
-export function additionalScores(additions: Addition[]): ScoreArchive {
+export function additionalScores(additions: PersonAddition[]): ScoreArchive {
   const people: Record<string, PersonReviews> = {};
   const models: ScoreArchive['models'] = {};
   for (const addition of additions) {
@@ -233,7 +233,8 @@ export function additionalScores(additions: Addition[]): ScoreArchive {
       if (!runs) continue;
       models[id] = model;
       reviews[id] = { model, runs: runs.map(values => {
-        const traits = values.length === publicWorkTraits.length ? publicWorkTraits : allTraits;
+        const traits = addition.scoreKeys ??
+          (values.length === publicWorkTraits.length ? publicWorkTraits : allTraits);
         if (values.length !== traits.length) throw new Error('Invalid daily score width');
         const run: Partial<Record<RubricKey, number>> = {};
         traits.forEach((key, i) => { run[key] = values[i]; });

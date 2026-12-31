@@ -107,7 +107,10 @@ class GrowthTest(unittest.TestCase):
     def test_create_one_complete_person(self):
         self.check_publish('people', PERSON)
         doc = self.ref.create.call_args.args[0]
-        self.assertEqual(len(doc['scores'][growth.SCORER]), 3 * 72)
+        self.assertEqual(doc['version'], 2)
+        self.assertEqual(doc['scoreKeys'], growth.contract('people')[2])
+        for model in growth.SCORERS:
+            self.assertEqual(len(doc['scores'][model]), 3 * 38)
 
     @patch.object(growth.activity, 'record')
     def test_two_people_can_publish_with_six_runs_and_one_drawing_each(self, record):
@@ -123,7 +126,7 @@ class GrowthTest(unittest.TestCase):
             doc = event.args[0]
             self.assertEqual(doc['id'], person['id'])
             self.assertEqual({m: len(s) for m, s in doc['scores'].items()},
-                             {m: 3 * 72 for m in growth.SCORERS})
+                             {m: 3 * 38 for m in growth.SCORERS})
             record.assert_any_call('people', 'published', person['name'])
         record.assert_called_with('people', 'skipped', third['name'], 'daily_limit')
 
@@ -138,6 +141,9 @@ class GrowthTest(unittest.TestCase):
 
     def test_create_one_complete_place(self):
         self.check_publish('places', CITY)
+        doc = self.ref.create.call_args.args[0]
+        self.assertEqual(doc['version'], 1)
+        self.assertNotIn('scoreKeys', doc)
 
     def test_profile_comparison_is_part_of_the_single_create(self):
         for kind, subject in [('places', CITY), ('people', PERSON)]:
@@ -242,12 +248,13 @@ class GrowthTest(unittest.TestCase):
         self.ref.create.assert_not_called()
         self.render.assert_not_called()
 
-    def test_new_people_cannot_be_published_with_only_the_original_skills(self):
-        old = [growth.profile_labels('people')[k] for k in asset('people/scores.json')['traits']]
-        values = card('people')['scores']
-        self.send.return_value = dict(sufficient=True, scores={key: values[key] for key in old})
-        with self.assertRaises(ValueError):
-            self.grow()
+    def test_legacy_scorecards_cannot_be_published_for_new_people(self):
+        labels = {key: label for key, label, *_ in growth.RUBRICS['people']}
+        for old in [asset('people/scores.json')['traits'], sorted(labels)]:
+            with self.subTest(width=len(old)), self.assertRaises(ValueError):
+                values = {labels[key]: i + 1 for i, key in enumerate(old)}
+                self.send.return_value = dict(sufficient=True, scores=values)
+                self.grow()
         self.render.assert_not_called()
         self.ref.create.assert_not_called()
 
@@ -342,7 +349,7 @@ class ArchiveCompatibilityTest(unittest.TestCase):
                 self.assertEqual(len(scores), 3 * len(extra['traits']))
                 self.assertTrue(all(1 <= n <= 100 for n in scores))
 
-    def test_daily_people_contract_combines_both_ui_skill_sets_in_key_order(self):
+    def test_daily_people_contract_uses_only_published_skills_in_key_order(self):
         # The UI keeps the original 55 tuples first, then the 17 everyday skills.
         source = (UI / 'app/pages/people/people-data.ts').read_text(encoding='utf-8')
         tuples, _ = json.JSONDecoder().raw_decode(source.partition('export const RUBRICS =')[2].lstrip())
@@ -357,16 +364,23 @@ class ArchiveCompatibilityTest(unittest.TestCase):
         self.assertEqual(everyday, supplement['traits'])
 
         instruction, schema, keys = growth.contract('people')
-        self.assertEqual(len(set(keys)), 72)
-        self.assertEqual(keys, sorted(original + everyday))
+        self.assertEqual(len(keys), 38)
+        self.assertEqual(keys, sorted(set(keys)))
+        self.assertEqual(keys, growth.PEOPLE_KEYS)
+        self.assertTrue(set(growth.comparisons.profiles()['people']['axes']).issubset(keys))
         scorecard = schema['properties']['scores']['anyOf'][0]
-        public_labels = [row[1] for row in sorted(tuples)]
+        public_labels = [row[1] for row in sorted(tuples) if row[0] in keys]
+        self.assertEqual(list(scorecard['properties']), public_labels)
         self.assertEqual(scorecard['required'], public_labels)
         self.assertEqual(instruction.splitlines()[2:], public_labels)
         self.assertNotIn('typical', instruction)
         for key, label, behavior, _ in tuples:
             self.assertNotIn(behavior, instruction)
-            self.assertEqual(scorecard['properties'][label], {'type': 'integer', 'minimum': 1, 'maximum': 100})
+            if key in keys:
+                self.assertEqual(scorecard['properties'][label], {'type': 'integer', 'minimum': 1, 'maximum': 100})
+            else:
+                self.assertNotIn(label, instruction.splitlines())
+                self.assertNotIn(label, scorecard['properties'])
         labels = {key: label for key, label, _, _ in tuples}
         self.assertEqual([labels[k] for k in ('empathy', 'empathy_response', 'curiosity', 'curiosity_interest')],
                          ['Perspective-taking', 'Empathy', 'Inquiry', 'Curiosity'])
@@ -386,10 +400,11 @@ class ArchiveCompatibilityTest(unittest.TestCase):
             self.assertNotIn(item['question'], instruction)
 
     def test_scoring_uses_public_labels_and_preserves_distinct_storage_keys(self):
-        expected = {'empathy': 25, 'empathy_response': 82, 'curiosity': 71, 'curiosity_interest': 13}
+        expected = {'empathy_response': 82, 'curiosity': 71, 'curiosity_interest': 13}
         def respond(request):
             scores = card('people')
-            scores['scores'].update({'Perspective-taking': 25, 'Empathy': 82, 'Inquiry': 71, 'Curiosity': 13})
+            scores['scores'].update({'Empathy': 82, 'Inquiry': 71, 'Curiosity': 13})
+            self.assertNotIn('Perspective-taking', json.dumps(request))
             self.assertNotIn('empathy_response', json.dumps(request))
             self.assertNotIn('curiosity_interest', json.dumps(request))
             return scores
