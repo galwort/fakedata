@@ -13,23 +13,12 @@ import { FIRST_YEAR, modelId, Relevance, selectedRuns, seriesFor, volatility } f
 const app = getApps().length ? getApp() : initializeApp(environment.firebase);
 const db = getFirestore(app);
 
-type SortField =
-  | 'title'
-  | 'insertMs'
-  | 'modifiedMs'
-  | 'volatility'
-  | 'avg'
-  | 'peak'
-  | 'peakYear';
+type SortField = 'title' | 'volatility' | 'avg' | 'peak' | 'peakYear';
 
 interface Topic {
   id: string;
   title: string;
   icon?: string;
-  formattedInsertTime: string;
-  formattedModifiedTime: string;
-  insertMs: number;
-  modifiedMs: number;
   records: Relevance[];
 }
 
@@ -63,8 +52,6 @@ export class TopicsPage implements OnInit {
     { field: 'avg', label: 'Avg', numeric: true },
     { field: 'peak', label: 'Peak', numeric: true },
     { field: 'peakYear', label: 'Peak year', numeric: true },
-    { field: 'insertMs', label: 'Created' },
-    { field: 'modifiedMs', label: 'Updated' },
   ];
   topics: Topic[] = [];
   models: string[] = [];
@@ -76,8 +63,8 @@ export class TopicsPage implements OnInit {
   failed = false;
   scoresPending = false;
   scoresFailed = false;
-  sortField: SortField = 'modifiedMs';
-  sortAsc = false;
+  sortField: SortField = 'title';
+  sortAsc = true;
 
   constructor(private router: Router, private filters: ProfileFilters) {}
 
@@ -102,21 +89,15 @@ export class TopicsPage implements OnInit {
     // A newly admitted topic remains in the queue until all six runs commit.
     const topics: Topic[] = topicsSnap.docs.filter(doc => doc.data()['runs'] !== 0).map((doc) => {
       const data = doc.data();
-      const insertTime = data['insert_time']?.toDate?.();
-      const modifiedTime = data['modified_time']?.toDate?.();
       return {
         id: doc.id,
         title: topicHeading(doc.id, data['displayName']),
         icon: topicIcon(doc.id, data['icon_svg']),
-        formattedInsertTime: this.formatDate(insertTime),
-        formattedModifiedTime: this.formatDate(modifiedTime),
-        insertMs: insertTime ? insertTime.getTime() : 0,
-        modifiedMs: modifiedTime ? modifiedTime.getTime() : 0,
         records: [],
       };
     });
     // A cached table remains usable while it refreshes. On first visit the
-    // smaller metadata request can supply names and dates before the scores.
+    // smaller metadata request can supply names and icons before the scores.
     if (!this.loaded) this.setTopics(topics, true);
     const relevanceSnap = await reviews;
     if (!relevanceSnap || (relevanceSnap.metadata.fromCache && relevanceSnap.empty)) {
@@ -206,12 +187,6 @@ export class TopicsPage implements OnInit {
     this.applySort();
   }
 
-  private formatDate(date?: Date): string {
-    return date
-      ? `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`
-      : '';
-  }
-
   sortBy(field: SortField) {
     if (this.sortField === field) {
       this.sortAsc = !this.sortAsc;
@@ -225,16 +200,11 @@ export class TopicsPage implements OnInit {
   private applySort() {
     const dir = this.sortAsc ? 1 : -1;
     const field = this.sortField;
-    const isStat = field === 'volatility' || field === 'avg' || field === 'peak' || field === 'peakYear';
     this.rows.sort((a, b) => {
+      if (field === 'title') return a.title.localeCompare(b.title) * dir;
       // Topics with no relevance data sort last on stat columns either way.
-      if (isStat && a.hasData !== b.hasData) return a.hasData ? -1 : 1;
-      const av = a[field];
-      const bv = b[field];
-      if (typeof av === 'string' && typeof bv === 'string') {
-        return av.localeCompare(bv) * dir;
-      }
-      return ((av as number) - (bv as number)) * dir;
+      if (a.hasData !== b.hasData) return a.hasData ? -1 : 1;
+      return (a[field] - b[field]) * dir;
     });
     this.updateView();
   }

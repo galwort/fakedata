@@ -215,7 +215,6 @@ app-archive {
   tr:nth-child(3n) .pending-text::before { width: 94%; }
   .pending-text.place::after { width: 52%; height: .55em; margin-top: .4rem; }
   .pending-value::before { width: 4ch; margin-left: auto; }
-  .pending-value.date::before { width: 10ch; margin-left: 0; }
   .deferred-values {
     background: linear-gradient(to left, transparent .7rem, var(--fd-skeleton) .7rem 2.7rem, transparent 2.7rem)
       left center / 8.5rem .625rem repeat-x;

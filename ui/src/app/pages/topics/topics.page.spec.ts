@@ -7,8 +7,7 @@ import { TopicsPage } from './topics.page';
 
 describe('Things archive', () => {
   const topic = (id: string, records: Record<string, unknown>[] = []) => ({
-    id, title: topicHeading(id), color: '', formattedInsertTime: '', formattedModifiedTime: '',
-    insertMs: 0, modifiedMs: 0, records,
+    id, title: topicHeading(id), records,
   });
 
   beforeEach(async () => {
@@ -53,8 +52,8 @@ describe('Things archive', () => {
     spyOn(page, 'fetchTopics').and.rejectWith(new Error('Offline'));
     fixture.detectChanges();
     expect(host.querySelector('table')).not.toBeNull();
-    expect(host.querySelectorAll('thead th').length).toBe(7);
-    expect(host.querySelector('tbody[fd-archive-rows] tr')?.children.length).toBe(7);
+    expect(host.querySelectorAll('thead th').length).toBe(5);
+    expect(host.querySelector('tbody[fd-archive-rows] tr')?.children.length).toBe(5);
     expect(host.querySelector('tbody[fd-archive-rows]')?.getAttribute('aria-hidden')).toBe('true');
     expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
     expect(host.querySelector('h1')?.textContent).not.toContain('0 things');
@@ -101,6 +100,28 @@ describe('Things archive', () => {
     expect(host.querySelectorAll('tbody tr').length).toBe(1);
   });
 
+  it('sorts A–Z by displayed name while loading scores and allows reversing the order', () => {
+    const fixture = TestBed.createComponent(TopicsPage);
+    const page = fixture.componentInstance;
+    const host: HTMLElement = fixture.nativeElement;
+    spyOn(page, 'fetchTopics').and.resolveTo();
+    fixture.detectChanges();
+    const names = () => Array.from(host.querySelectorAll('.name a'), link => link.textContent?.trim());
+    const rows = [topic('sports'), { ...topic('z-series'), title: 'Art' }, topic('food')];
+    page.setTopics(rows, true);
+    fixture.detectChanges();
+    const header = host.querySelector('thead th')!;
+    expect(header.getAttribute('aria-sort')).toBe('ascending');
+    expect(names()).toEqual(['Art', 'Food', 'Sports']);
+    page.setTopics(rows);
+    fixture.detectChanges();
+    expect(names()).toEqual(['Art', 'Food', 'Sports']);
+    header.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(header.getAttribute('aria-sort')).toBe('descending');
+    expect(names()).toEqual(['Sports', 'Food', 'Art']);
+  });
+
   it('sorts by the volatility of the selected trend and keeps unscored rows last', () => {
     const fixture = TestBed.createComponent(TopicsPage);
     const page = fixture.componentInstance;
@@ -122,17 +143,17 @@ describe('Things archive', () => {
     ]);
     fixture.detectChanges();
     const headers = Array.from(host.querySelectorAll<HTMLButtonElement>('thead button'));
-    expect(headers.map(b => b.textContent)).toEqual(['Thing', 'Volatility', 'Avg', 'Peak', 'Peak year', 'Created', 'Updated']);
+    expect(headers.map(b => b.textContent)).toEqual(['Thing', 'Volatility', 'Avg', 'Peak', 'Peak year']);
     const sort = headers[1];
     expect(sort.title).toContain('percentage points');
     sort.click();
     fixture.detectChanges();
     expect(sort.parentElement?.getAttribute('aria-sort')).toBe('descending');
-    expect(page.view.map(row => row.id)).toEqual(['uneven', 'opposites', 'flat', 'pending']);
+    expect(page.view.map(row => row.id)).toEqual(['uneven', 'flat', 'opposites', 'pending']);
     expect(Array.from(host.querySelectorAll('td.sorted'), td => td.textContent?.trim()))
       .toEqual(['20.0 pp', '0.0 pp', '0.0 pp', '—']);
     sort.click();
-    expect(page.view.map(row => row.id)).toEqual(['opposites', 'flat', 'uneven', 'pending']);
+    expect(page.view.map(row => row.id)).toEqual(['flat', 'opposites', 'uneven', 'pending']);
     page.selectModels([astra]);
     expect(page.view.map(row => row.id)).toEqual(['flat', 'uneven', 'opposites']);
     expect(page.view[2].volatilityDisplay).toBe('60.0 pp');
@@ -184,8 +205,9 @@ describe('Things archive', () => {
     expect(page.models).toEqual(['a', 'b']);
     expect(page.selected).toEqual([]);
     expect(page.view.length).toBe(4);
-    expect(page.view[0].records.length).toBe(3);
-    expect(page.view[0].avg).toBeCloseTo((0.9 + 0.1 + 0.4) / 41);
+    const ocean = page.view.find(row => row.id === 'ocean-conservation')!;
+    expect(ocean.records.length).toBe(3);
+    expect(ocean.avg).toBeCloseTo((0.9 + 0.1 + 0.4) / 41);
     page.selectModels(['b']);
     expect(page.view.map(row => row.id)).toEqual(['ocean-conservation']);
     expect(page.view[0].records.length).toBe(2);
@@ -193,8 +215,8 @@ describe('Things archive', () => {
     expect(page.view[0].peakDisplay).toBe('76%');
     expect(page.view[0].peakYear).toBe(2011);
     page.selectModels(['b', 'a']);
-    expect(page.view.map(row => row.id)).toEqual(['ocean-conservation', 'architecture']);
-    expect(page.view[0].peakDisplay).toBe('90%');
+    expect(page.view.map(row => row.id)).toEqual(['architecture', 'ocean-conservation']);
+    expect(page.view[1].peakDisplay).toBe('90%');
     page.selectModels([]);
     expect(page.view.length).toBe(4);
     expect(page.view[3].peakDisplay).toBe('—');

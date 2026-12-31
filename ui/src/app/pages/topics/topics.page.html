@@ -28,8 +28,6 @@
             <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'avg'">{{ scoresPending ? '' : topic.avgDisplay }}</td>
             <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'peak'">{{ scoresPending ? '' : topic.peakDisplay }}</td>
             <td class="num" [class.pending-value]="scoresPending" [class.sorted]="sortField === 'peakYear'">{{ scoresPending ? '' : topic.peakYearDisplay }}</td>
-            <td class="date" [class.sorted]="sortField === 'insertMs'">{{ topic.formattedInsertTime }}</td>
-            <td class="date" [class.sorted]="sortField === 'modifiedMs'">{{ topic.formattedModifiedTime }}</td>
           </tr>
         }
       </tbody>
