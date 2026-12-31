@@ -54,7 +54,7 @@
               <span class="name">{{ match.subject.name }}
                 @if (match.subject.country) { <small>{{ match.subject.country }}</small> }
               </span>
-              <span class="correlation" title="Pearson correlation across all characteristics">r = {{ match.r.toFixed(3) }}</span>
+              <span class="correlation" title="Pearson correlation across the characteristics shown">r = {{ match.r.toFixed(3) }}</span>
               <div class="preview" aria-hidden="true">
                 @if (radar) {
                   <fd-skill-radar [axes]="match.axes" [color]="colorFor(match.subject.id)" [compact]="true"></fd-skill-radar>
@@ -66,9 +66,12 @@
           }
         </div>
       </section>
+    } @else if (result.axes.length < minMatchTraits) {
+      <p class="comparison-hint" role="status">Select at least {{ minMatchTraits }}
+        {{ data.kind === 'people' ? 'skills' : 'qualities' }} to see similar {{ data.kind }}.</p>
     }
   } @else if (!selectedTraits.length) {
-    <p role="status">Choose a {{ data.kind === 'people' ? 'skill' : 'quality' }} to see scores and similar {{ data.kind }}.</p>
+    <p role="status">Choose a {{ data.kind === 'people' ? 'skill' : 'quality' }} to see scores.</p>
   } @else {
     <p role="status">Scores unavailable for this selection.</p>
   }

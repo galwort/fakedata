@@ -13,11 +13,11 @@ links show charts on desktop and use compact rows at 820px and below.
 People use a polygon radar chart for three or more skills. Places and smaller
 skill selections use bars. Each median uses one average per scored profile
 in the archive, independent of the table search. The site ranks up to three
-matches by Pearson correlation (r ≥ 0.5) across the 38 published People
-skills or all 10 place qualities. It uses unrounded scores from the selected
-models and skips incomplete or constant profiles when ranking.
-The characteristic filter controls which axes appear on the chart and its
-previews. The defaults live in `people-traits.ts` and `places-traits.ts`.
+matches by Pearson correlation (r ≥ 0.5) using the unrounded scores from
+the selected models. Changing the skills or qualities recalculates the
+ranking on the axes shown in the main chart and every preview. Comparisons
+require at least three axes, a score on each axis and variation in both
+profiles. The defaults live in `people-traits.ts` and `places-traits.ts`.
 
 ## Homepage
 

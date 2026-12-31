@@ -1,6 +1,9 @@
 import { Section, Trait } from './profile-filters';
 import { MIN_MATCH, pearson } from './trends';
 
+// One score has no variance. Two nonconstant scores always give ±1.
+export const MIN_MATCH_TRAITS = 3;
+
 export interface ProfileSubject {
   id: string;
   name: string;
@@ -47,45 +50,39 @@ function complete(values: (number | undefined)[], length: number): values is num
   return values.length === length && values.every(v => Number.isFinite(v));
 }
 
-// Compare the full profiles once per model selection. A small set of visible
-// axes can give a misleadingly high correlation, even for very different profiles.
-export function compareProfile(data: ProfileData, selected: string[]): Comparison {
-  const keys = data.traits.map(t => t.key);
-  const own = data.values(data.current.id, keys, selected);
-  const reference = complete(own, keys.length) ? own : null;
+export function compareProfile(data: ProfileData, models: string[], selectedTraits: readonly string[]): Comparison {
+  // The main chart defines the axes for every candidate, in published order.
+  const traits = data.traits.filter(trait => selectedTraits.includes(trait.key));
+  if (!traits.length) return { axes: [], matches: [] };
+  const own = data.values(data.current.id, traits.map(t => t.key), models);
+  const visible: (Trait & { value: number })[] = [];
+  own.forEach((value, i) => {
+    if (value !== undefined && Number.isFinite(value)) visible.push({ ...traits[i], value });
+  });
+  if (!visible.length) return { axes: [], matches: [] };
+  const keys = visible.map(axis => axis.key);
+  const reference = visible.map(axis => axis.value);
   const candidates: Candidate[] = [];
 
   // Each subject has one vote per axis, including the current subject. Never
   // pool individual runs or treat scores missing from a provider as zero.
-  const populations = keys.map((): number[] => []);
+  const populations = reference.map(value => [value]);
   for (const subject of data.subjects) {
-    const self = subject.id === data.current.id;
-    const values = self ? own : data.values(subject.id, keys, selected);
+    if (subject.id === data.current.id) continue;
+    const values = data.values(subject.id, keys, models);
     values.forEach((value, i) => {
       if (value !== undefined && Number.isFinite(value)) populations[i].push(value);
     });
-    if (!self && reference && complete(values, keys.length)) {
+    if (keys.length >= MIN_MATCH_TRAITS && complete(values, keys.length)) {
       const r = pearson(reference, values);
       if (r !== null && r >= MIN_MATCH) candidates.push({ subject, r, values });
     }
   }
-  const axes: Axis[] = [];
-  own.forEach((value, i) => {
-    if (value !== undefined && Number.isFinite(value)) {
-      axes.push({ ...data.traits[i], value, median: median(populations[i]) });
-    }
-  });
+  const axes = visible.map((axis, i) => ({ ...axis, median: median(populations[i]) }));
   candidates.sort((a, b) => Math.abs(a.r - b.r) > 1e-10 ? b.r - a.r
     : a.subject.name.localeCompare(b.subject.name) || a.subject.id.localeCompare(b.subject.id));
   const matches = candidates.slice(0, 3).map(({ subject, r, values }) => ({
     subject, r, axes: axes.map((axis, i) => ({ ...axis, value: values[i] })),
   }));
-  return { axes, matches };
-}
-
-export function visibleComparison(full: Comparison, keys: readonly string[]): Comparison {
-  const visible = (axis: Axis) => keys.includes(axis.key);
-  const axes = full.axes.filter(visible);
-  const matches = axes.length ? full.matches.map(m => ({ ...m, axes: m.axes.filter(visible) })) : [];
   return { axes, matches };
 }

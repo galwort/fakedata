@@ -9,7 +9,7 @@ import { profileSlug } from './profile-slugs';
 import { colorFor } from './palette';
 import { ProfileFilters, Section } from './profile-filters';
 import { PagePlaceholderComponent } from './page-placeholder.component';
-import { compareProfile, Comparison, ProfileData, visibleComparison } from './profile-scores';
+import { compareProfile, Comparison, MIN_MATCH_TRAITS, ProfileData } from './profile-scores';
 
 @Component({
   selector: 'fd-profile',
@@ -27,7 +27,7 @@ export class ProfileComponent implements OnChanges {
   selected: string[] = [];
   selectedTraits: string[] = [];
   result!: Comparison;
-  private comparison?: Comparison;
+  readonly minMatchTraits = MIN_MATCH_TRAITS;
   readonly colorFor = colorFor;
   readonly profileSlug = profileSlug;
   color = '';
@@ -36,7 +36,6 @@ export class ProfileComponent implements OnChanges {
   constructor(private filters: ProfileFilters) {}
 
   ngOnChanges() {
-    this.comparison = undefined;
     this.identity = this.data ?? this.preview;
     this.color = this.identity ? colorFor(this.identity.current.id) : 'var(--fd-gray)';
     this.restore();
@@ -51,9 +50,7 @@ export class ProfileComponent implements OnChanges {
     const available = saved.models.filter(model => data.models.includes(model));
     const models = available.length < saved.models.length && available.length === data.models.length
       ? [] : available;
-    if (!this.comparison || this.selected.join() !== models.join() || this.selectedTraits.join() !== saved.traits.join()) {
-      this.update(models, saved.traits);
-    }
+    this.update(models, saved.traits);
   }
 
   select(models: string[], traits: string[]) {
@@ -64,12 +61,9 @@ export class ProfileComponent implements OnChanges {
 
   private update(models: string[], traits: string[]) {
     if (!this.data) return;
-    if (!this.comparison || this.selected.join() !== models.join()) {
-      this.comparison = compareProfile(this.data, models);
-    }
     this.selected = models;
     this.selectedTraits = traits;
-    this.result = visibleComparison(this.comparison, traits);
+    this.result = compareProfile(this.data, models, traits);
     this.radar = this.data.kind === 'people' && this.result.axes.length >= 3;
   }
 }
