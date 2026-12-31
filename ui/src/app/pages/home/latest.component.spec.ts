@@ -39,7 +39,7 @@ describe('Latest homepage cards', () => {
     expect(host.querySelectorAll('a[href="/places/birmingham-united-kingdom"] rect').length).toBe(18);
   });
 
-  it('capitalizes the first word of Thing cards only in Latest, in both All and Things', () => {
+  it('capitalizes the first word of Thing cards in All and Things without changing the source', () => {
     const names = ['United Nations', 'quantum computing', 'nanotechnology', 'government in the US', 'gene therapy', 'iPhone sales'];
     const cards = names.map((title, i) => ({ ...things[i], title, inlineName: title }));
     fixture.componentRef.setInput('cards', [...cards, ...people, ...places]);

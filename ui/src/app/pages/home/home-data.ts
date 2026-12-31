@@ -1,7 +1,7 @@
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { AdditionDocument, loadAdditions } from '../../shared/additions';
 import { SubjectKind, topicIcon } from '../../shared/icons';
-import { colorFor, topicHeading, withdrawnTopics } from '../../shared/palette';
+import { colorFor, topicLabel, withdrawnTopics } from '../../shared/palette';
 import { profileSlug } from '../../shared/profile-slugs';
 import { median, ProfileSubject } from '../../shared/profile-scores';
 import { loadThingIndex, Thing, thingDatabase, timestamp } from '../../shared/thing-index';
@@ -137,7 +137,7 @@ export function mergeThings(base: Thing[], updates: Thing[]): HomeArchive {
     if (withdrawnTopics.has(id) || !complete(values)) continue;
     cards.set(id, {
       kind: 'things', id, modifiedMs, values, comparisonId, color: colorFor(id),
-      title: topicHeading(id, displayName), inlineName: inlineName ?? displayName,
+      title: topicLabel(id, displayName), inlineName: inlineName ?? displayName,
       icon: topicIcon(id, item.icon), meta: 'Thing · ' + FIRST_YEAR + '–' + LAST_YEAR,
     });
   }

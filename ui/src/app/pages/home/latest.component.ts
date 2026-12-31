@@ -1,6 +1,7 @@
 import { TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { topicHeading } from '../../shared/palette';
 import { SubjectIconComponent } from '../../shared/subject-icon.component';
 import { sparkline } from '../../shared/trends';
 import { SectionHeaderComponent } from './section-header.component';
@@ -41,9 +42,7 @@ function preview(card: HomeCard) {
     const max = Math.max(...values);
     const span = Math.max(max - min, .22);
     const trend = sparkline(values.map(v => .5 + (v - (max + min) / 2) / span));
-    // Latest shares its source cards with other views. Capitalize just this
-    // heading, preserving mixed-case names such as iPhone and eBay.
-    const title = card.title.replace(/^\p{Ll}(?!\p{Lu})/u, letter => letter.toUpperCase());
+    const title = topicHeading(card.id, card.title);
     return { card: { ...card, title }, trend };
   }
   if (kind === 'people') {

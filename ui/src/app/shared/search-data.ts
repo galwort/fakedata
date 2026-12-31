@@ -2,7 +2,7 @@ import { loadRegistry, Person, personAdditions } from '../pages/people/people-da
 import { extendPlaces, loadPlaces, Place } from '../pages/places/places-data';
 import { loadAdditions } from './additions';
 import { SubjectKind, topicIcon } from './icons';
-import { topicHeading, withdrawnTopics } from './palette';
+import { topicLabel, withdrawnTopics } from './palette';
 import { profileSlug } from './profile-slugs';
 import { loadThingIndex, Thing } from './thing-index';
 import { withTimeout } from './with-timeout';
@@ -25,7 +25,7 @@ function profile(kind: 'people' | 'places', row: Person | Place): SearchEntry {
 
 function topics(rows: Thing[]): SearchEntry[] {
   return rows.filter(t => !withdrawnTopics.has(t.id)).map(({ id, displayName, icon }) => ({
-    kind: 'things', id, name: topicHeading(id, displayName), slug: id, iconSvg: topicIcon(id, icon),
+    kind: 'things', id, name: topicLabel(id, displayName), slug: id, iconSvg: topicIcon(id, icon),
   }));
 }
 

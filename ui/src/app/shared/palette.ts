@@ -72,12 +72,15 @@ export function thingTabTitle(id: string, inlineName?: unknown): string {
   return 'data on ' + topicTitle(id, inlineNames.get(id));
 }
 
-// Only infer sentence case for legacy IDs. The saved display name may start
-// with a lowercase letter, as in iPhone.
+// Standalone headings on Things and The Latest use sentence case. Keep
+// mixed-case openings such as iPhone and eBay, and leave later words alone.
 export function topicHeading(id: string, displayName?: unknown): string {
-  const title = topicTitle(id, displayName);
-  return typeof displayName === 'string' && displayName.trim()
-    ? title : title.charAt(0).toUpperCase() + title.slice(1);
+  return topicTitle(id, displayName).replace(/^\p{Ll}(?!\p{Lu})/u, letter => letter.toUpperCase());
+}
+
+// Search and featured comparisons retain the supplied spelling when available.
+export function topicLabel(id: string, displayName?: unknown): string {
+  return typeof displayName === 'string' && displayName.trim() ? displayName.trim() : topicHeading(id);
 }
 
 // Deterministic color per topic, so a topic looks the same everywhere.

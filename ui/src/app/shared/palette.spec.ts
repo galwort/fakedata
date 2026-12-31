@@ -1,4 +1,4 @@
-import { thingTabTitle, topicTitle, topicHeading } from './palette';
+import { thingTabTitle, topicTitle, topicHeading, topicLabel } from './palette';
 
 describe('Thing labels', () => {
   it('uses sentence spelling in the tab while keeping the standalone heading', () => {
@@ -12,7 +12,16 @@ describe('Thing labels', () => {
     expect(thingTabTitle('history-of-rome')).toBe('data on history of Rome');
   });
 
-  it('uses saved labels verbatim and repairs historical slugs', () => {
+  it('capitalizes only the opening letter of saved Thing headings', () => {
+    expect(topicHeading('quantum-computing', 'quantum computing')).toBe('Quantum computing');
+    expect(topicHeading('us-history', ' history of the US ')).toBe('History of the US');
+    expect(topicHeading('children-s-welfare', 'children’s welfare')).toBe('Children’s welfare');
+    expect(topicHeading('ebay', 'eBay')).toBe('eBay');
+    expect(topicLabel('quantum-computing', 'quantum computing')).toBe('quantum computing');
+    expect(thingTabTitle('quantum-computing', 'quantum computing')).toBe('data on quantum computing');
+  });
+
+  it('preserves brand names and repairs historical slugs', () => {
     expect(topicHeading('children-s-welfare')).toBe('Children’s welfare');
     expect(topicHeading('women-s-soccer')).toBe('Women’s soccer');
     expect(topicHeading('us-china-relations')).toBe('US–China relations');

@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
-import { topicTitle } from 'src/app/shared/palette';
+import { topicHeading } from 'src/app/shared/palette';
 import { TopicsPageModule } from './topics.module';
 import { TopicsPage } from './topics.page';
 
 describe('Things archive', () => {
   const topic = (id: string, records: Record<string, unknown>[] = []) => ({
-    id, title: topicTitle(id), color: '', formattedInsertTime: '', formattedModifiedTime: '',
+    id, title: topicHeading(id), color: '', formattedInsertTime: '', formattedModifiedTime: '',
     insertMs: 0, modifiedMs: 0, records,
   });
 
@@ -96,7 +96,7 @@ describe('Things archive', () => {
       page.updateView();
       fixture.detectChanges();
       expect(page.view.map(row => row.id)).toEqual(['sportsrivalries']);
-      expect(fixture.nativeElement.querySelector('.name').textContent.trim()).toBe('sports rivalries');
+      expect(fixture.nativeElement.querySelector('.name').textContent.trim()).toBe('Sports rivalries');
       expect(fixture.nativeElement.querySelector('.name a').getAttribute('href')).toBe('/things/sportsrivalries');
     }
     page.searchQuery = 'self driving';
