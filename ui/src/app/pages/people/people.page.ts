@@ -9,7 +9,7 @@ import { loadAdditions } from '../../shared/additions';
 import { profileSlug } from '../../shared/profile-slugs';
 import { ProfileFilters } from '../../shared/profile-filters';
 import { SubjectIconComponent } from '../../shared/subject-icon.component';
-import { Person, RubricKey, loadRegistry } from './people-data';
+import { Person, RubricKey, loadRegistry, peopleDocuments, personAdditions } from './people-data';
 import { ScoreArchive, extendPeople, loadScores, skillMean } from './people-scores';
 import { PEOPLE_DEFAULTS, PEOPLE_TRAITS } from './people-traits';
 
@@ -63,15 +63,25 @@ export class PeoplePage implements OnInit {
     try {
       const additions = loadAdditions('people');
       const reviews = loadScores().catch(() => undefined);
-      const { people } = await loadRegistry();
+      const registry = await loadRegistry();
+      const { people } = registry;
+      const bundled = peopleDocuments(registry);
+      const roster = [...people, ...personAdditions(people, bundled)];
       // Names and links are useful as soon as the registry arrives.
-      this.setPeople(people, undefined, true);
+      this.setPeople(roster, undefined, true);
       const scores = await reviews;
-      this.setPeople(people, scores);
-      if (!scores) return;
+      if (!scores) {
+        this.setPeople(roster);
+        return;
+      }
+      const local = extendPeople(people, scores, bundled);
+      this.setPeople(local.people, local.scores);
       this.checkingAdditions = true;
-      const merged = extendPeople(people, scores, await additions);
-      if (merged.scores !== scores) this.setPeople(merged.people, merged.scores);
+      const daily = await additions;
+      if (daily.length) {
+        const merged = extendPeople(people, scores, peopleDocuments(registry, daily));
+        this.setPeople(merged.people, merged.scores);
+      }
     } catch {
       this.failed = !this.loaded;
     } finally {

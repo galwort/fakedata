@@ -139,6 +139,22 @@ the models supplied. Curiosity and Inquiry use distinct keys, and Empathy
 uses `empathy_response`. Preserve the version 2 key order when introducing
 another format.
 
+`ui/src/assets/people-supplement.json` holds additional published profiles,
+including U.S. presidents. Each array entry uses the same version 2 document
+as Firestore, including the inline Terra SVG and the UTC `insert_time` in ISO
+8601 format. The site combines these records with daily additions in
+publication order for profile links and Latest. A live record with the same
+Wikidata ID takes precedence. The supplement is bundled with the app and
+remains available if the daily read fails. Add each new ID, name and QID to
+`api/subject_seed.json` so daily discovery can skip it.
+
+For the 27 additions that completed the U.S. presidential roster, `scoreContext`
+records the evidence supplied on each of the three accepted runs for each
+model. All runs used the 38 public labels. `name` means the name and Wikidata
+ID, `office` adds the office and birth year, and `wikipedia` or `miller-center`
+also includes biographical background from English Wikipedia or the University
+of Virginia's Miller Center. Only complete, validated responses are published.
+
 Publish `registry.json`, `scores.json` and `everyday.json` together and update
 `peopleAsset` in `people-data.ts` to version the requests. Each row in the original
 `scores.json` identifies one person and stores a base64 block per provider.

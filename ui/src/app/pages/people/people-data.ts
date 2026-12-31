@@ -1,5 +1,7 @@
+import { Timestamp } from 'firebase/firestore';
 import peopleSkills from '../../../../../api/people_skills.json';
-import { Addition, AdditionDocument, additions, parseAddition } from '../../shared/additions';
+import supplement from '../../../assets/people-supplement.json';
+import { Addition, AdditionDocument, additions, mergeAdditions, parseAddition } from '../../shared/additions';
 import { withProfileSlugs } from '../../shared/profile-slugs';
 import { withTimeout } from '../../shared/with-timeout';
 
@@ -17,6 +19,8 @@ export interface Registry {
   retrieved: string;
   registryEntries: number;
   people: Person[];
+  // Keep the smaller version-2 documents out of the historical packed roster.
+  supplement?: AdditionDocument[];
 }
 
 export const LEGACY_RUBRIC_VERSION = 'public-work-skills-v2';
@@ -116,12 +120,29 @@ export function peopleAsset(name: 'registry' | 'scores' | 'everyday'): string {
 
 let pendingRegistry: Promise<Registry> | undefined;
 
+export function supplementDocuments(rows: Array<{ id: string; insert_time: string }>): AdditionDocument[] {
+  const docs: AdditionDocument[] = [];
+  for (const row of rows) {
+    const time = Date.parse(row.insert_time);
+    if (!Number.isFinite(time)) continue;
+    docs.push({ id: row.id, data: { ...row, insert_time: Timestamp.fromMillis(time) } });
+  }
+  return docs;
+}
+
+export function peopleDocuments(registry: Registry, daily: AdditionDocument[] = []): AdditionDocument[] {
+  return registry.supplement?.length ? mergeAdditions(registry.supplement, daily) : daily;
+}
+
 export function loadRegistry(): Promise<Registry> {
   if (!pendingRegistry) {
     pendingRegistry = withTimeout(fetch(peopleAsset('registry')).then(async (response) => {
       if (!response.ok) throw new Error('Registry fetch failed');
       const registry = await response.json() as Registry;
-      return { ...registry, people: withProfileSlugs(registry.people) };
+      return {
+        ...registry, people: withProfileSlugs(registry.people),
+        supplement: supplementDocuments(supplement),
+      };
     })).catch((error) => {
       pendingRegistry = undefined;
       throw error;
@@ -169,10 +190,17 @@ export function personAdditions(people: Person[], docs: AdditionDocument[]) {
 }
 
 export async function findPerson(key: string): Promise<Person | undefined> {
-  const { people } = await loadRegistry();
+  const registry = await loadRegistry();
+  const { people } = registry;
   const id = key.toUpperCase();
   const matches = (person: Person) => person.id === id || person.slug === key;
   const person = people.find(matches);
   if (person || /^\d+$/.test(key)) return person;
-  return personAdditions(people, await additions('people')).find(matches);
+  // Give existing daily links priority over a newer namesake. As in search,
+  // bound the wait when a complete local profile is already available.
+  const local = personAdditions(people, peopleDocuments(registry)).find(matches);
+  const live = additions('people');
+  const daily = local ? await withTimeout(live, 4000).catch(() => undefined) : await live;
+  if (!daily) return local;
+  return personAdditions(people, peopleDocuments(registry, daily)).find(matches);
 }

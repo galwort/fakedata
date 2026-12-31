@@ -8,7 +8,7 @@ import { loadThingIndex, Thing, thingDatabase, timestamp } from '../../shared/th
 import { archivedThingRuns } from '../../shared/thing-frontier';
 import { FIRST_YEAR, LAST_YEAR, seriesFor } from '../../shared/trends';
 import { withTimeout } from '../../shared/with-timeout';
-import { loadRegistry } from '../people/people-data';
+import { loadRegistry, peopleDocuments } from '../people/people-data';
 import { extendPeople, loadScores, skillMean } from '../people/people-scores';
 import { PEOPLE_DEFAULTS, PEOPLE_TRAITS } from '../people/people-traits';
 import { average, extendPlaces, loadPlaces } from '../places/places-data';
@@ -84,9 +84,10 @@ function profiles(
 }
 
 export async function homePeople(): Promise<RankedArchive> {
-  const [registry, base, docs] = await Promise.all([
+  const [registry, base, daily] = await Promise.all([
     loadRegistry(), loadScores(), live(loadAdditions('people'), []),
   ]);
+  const docs = peopleDocuments(registry, daily);
   const { people, scores } = extendPeople(registry.people, base, docs);
   return profiles('people', people, docs, PEOPLE_TRAITS.map(t => t.label), PEOPLE_DEFAULTS.length,
     (card, index) => skillMean(scores, card.id, PEOPLE_TRAITS[index].key, []));

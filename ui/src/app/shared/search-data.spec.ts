@@ -77,4 +77,27 @@ describe('Site search data', () => {
     tick(4000);
     expect(error?.message).toBe('Registry unavailable');
   }));
+
+  it('indexes the supplemental roster by name and icon before the daily read finishes', fakeAsync(() => {
+    const row = {
+      id: 'Q88', data: {
+        id: 'Q88', name: 'Supplemental person', source: 'https://www.wikidata.org/wiki/Q88',
+        version: 2, scoreKeys: PUBLISHED_RUBRICS.map(([key]) => key).sort(),
+        scores: { 'gpt-6.2-astra': Array(114).fill(56), 'claude-fable-5-2': Array(114).fill(64) },
+        icon_svg: svg, icon_model: 'gpt-6.1-terra',
+      },
+    };
+    let rows: SearchEntry[] = [];
+    loadSearchEntries(items => rows = items, {
+      ...sources,
+      loadRegistry: async () => ({ ...await sources.loadRegistry(), supplement: [row] }),
+      loadAdditions: () => new Promise(() => {}),
+    });
+    flushMicrotasks();
+    expect(rows.find(item => item.id === 'Q88')).toEqual(jasmine.objectContaining({
+      kind: 'people', slug: 'supplemental-person', iconSvg: svg,
+    }));
+    tick(4000);
+    expect(rows.filter(item => item.id === 'Q88').length).toBe(1);
+  }));
 });

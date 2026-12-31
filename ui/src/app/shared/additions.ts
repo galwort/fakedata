@@ -42,10 +42,16 @@ async function readCollection(kind: Archive): Promise<AdditionDocument[]> {
   const app = getApps().length ? getApp() : initializeApp(environment.firebase);
   const snapshot = await getDocs(collection(getFirestore(app), kind));
   if (snapshot.metadata.fromCache && snapshot.empty) throw new Error('Daily archive unavailable');
-  // Assign readable URLs in publication order, independently of Firestore IDs.
+  return mergeAdditions([], snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() })));
+}
+
+// Keep namesake routes in publication order. If a supplemental record has
+// since been published to Firestore, its live version is authoritative.
+export function mergeAdditions(bundled: AdditionDocument[], live: AdditionDocument[]): AdditionDocument[] {
+  const byId = new Map([...bundled, ...live].map(doc => [doc.id, doc]));
   const time = (doc: AdditionDocument) =>
     (doc.data['insert_time'] as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-  return snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }))
+  return [...byId.values()]
     .sort((a, b) => time(a) - time(b) || a.id.localeCompare(b.id));
 }
 

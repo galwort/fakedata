@@ -1,4 +1,4 @@
-import { loadRegistry, Person, personAdditions } from '../pages/people/people-data';
+import { loadRegistry, peopleDocuments, Person, personAdditions } from '../pages/people/people-data';
 import { extendPlaces, loadPlaces, Place } from '../pages/places/places-data';
 import { loadAdditions } from './additions';
 import { SubjectKind, topicIcon } from './icons';
@@ -46,8 +46,13 @@ export async function loadSearchEntries(
   const places = daily('places');
   const requests = [
     sources.loadRegistry().then(async registry => {
-      add(registry.people.map(row => profile('people', row)));
-      add(personAdditions(registry.people, await people).map(row => profile('people', row)));
+      const bundled = personAdditions(registry.people, peopleDocuments(registry));
+      add([...registry.people, ...bundled].map(row => profile('people', row)));
+      const updates = await people;
+      if (updates.length) {
+        const docs = peopleDocuments(registry, updates);
+        add(personAdditions(registry.people, docs).map(row => profile('people', row)));
+      }
     }),
     sources.loadPlaces().then(async base => {
       add(base.places.map(row => profile('places', row)));

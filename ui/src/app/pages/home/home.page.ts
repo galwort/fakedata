@@ -95,7 +95,7 @@ export class HomePage implements OnInit, OnDestroy {
       if (this.destroyed) return;
       this.pending = this.pending.filter(k => k !== kind);
       if (!archive?.cards.length) return;
-      // Only daily profiles have a publication time. Use the original
+      // Only profile additions have a publication time. Use the original
       // roster for rankings and the banner without marking it as new.
       this.cards = this.cards.concat(archive.cards.filter(c => c.modifiedMs > 0))
         .sort((a, b) => b.modifiedMs - a.modifiedMs);

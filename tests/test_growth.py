@@ -329,11 +329,28 @@ class ArchiveCompatibilityTest(unittest.TestCase):
     def test_people_seed_matches_static_archive(self):
         people = asset('people/registry.json')['people']
         scores = asset('people/scores.json')
+        supplement = asset('people-supplement.json')
         seed = growth.SEED['people']
         self.assertCountEqual([(p['id'], p['name']) for p in seed],
-                              [(p['id'], p['name'].strip()) for p in people])
+                              [(p['id'], p['name'].strip()) for p in people + supplement])
         self.assertEqual(len({p['qid'] for p in seed}), len(seed))
-        self.assertCountEqual([p['id'] for p in seed], [r[0] for r in scores['rows']])
+        self.assertEqual(len({p['id'] for p in seed}), len(seed))
+        self.assertCountEqual([p['id'] for p in people], [r[0] for r in scores['rows']])
+
+    def test_supplemental_people_have_complete_icons_and_scorecards(self):
+        qids = {p['id']: p['qid'] for p in growth.SEED['people']}
+        for doc in asset('people-supplement.json'):
+            with self.subTest(name=doc['name']):
+                self.assertEqual(qids[doc['id']], doc['qid'])
+                self.assertEqual(doc['id'], doc['qid'])
+                self.assertEqual(doc['version'], 2)
+                self.assertEqual(doc['icon_model'], growth.illustrations.MODEL)
+                self.assertTrue(doc['icon_svg'].startswith('<svg'))
+                self.assertEqual(doc['scoreKeys'], growth.PEOPLE_KEYS)
+                self.assertCountEqual(doc['scores'], growth.SCORERS)
+                for values in doc['scores'].values():
+                    self.assertEqual(len(values), 3 * len(doc['scoreKeys']))
+                    self.assertTrue(all(type(x) is int and 1 <= x <= 100 for x in values))
 
     def test_everyday_scores_cover_both_models_for_every_original_and_daily_id_in_the_release(self):
         original = asset('people/scores.json')

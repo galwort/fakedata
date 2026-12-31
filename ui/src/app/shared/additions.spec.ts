@@ -1,10 +1,13 @@
 import { Router } from '@angular/router';
-import { PUBLISHED_RUBRICS, PUBLIC_WORK_RUBRICS, RUBRICS, parsePersonAddition } from '../pages/people/people-data';
+import {
+  PUBLISHED_RUBRICS, PUBLIC_WORK_RUBRICS, RUBRICS, parsePersonAddition, peopleDocuments, supplementDocuments,
+} from '../pages/people/people-data';
 import { additionalScores, extendPeople, skillMean, valueFor } from '../pages/people/people-scores';
 import { PeoplePage } from '../pages/people/people.page';
 import { extendPlaces, PlacesArchive } from '../pages/places/places-data';
 import { PlacesPage } from '../pages/places/places.page';
 import { AdditionDocument, parseAddition } from './additions';
+import { timestamp } from './thing-index';
 
 describe('Daily archive additions', () => {
   const astra = 'gpt-6.2-astra';
@@ -16,6 +19,41 @@ describe('Daily archive additions', () => {
       icon_model: 'gpt-6.1-terra', icon_svg: svg,
       scores: { [astra]: Array.from({ length: 165 }, (_, i) => i % 55 + 1 + Math.floor(i / 55)) },
     },
+  });
+
+  it('keeps a bundled profile complete without live reads and uses its publication time for Latest', () => {
+    const date = '2026-12-31T18:33:10.325Z';
+    const keys = PUBLISHED_RUBRICS.map(([key]) => key).sort();
+    const row = {
+      ...person('Q42').data, id: 'Q42', version: 2, scoreKeys: keys, insert_time: date,
+      description: 'Example description', comparisonId: 'Q43',
+      scores: { [astra]: Array(114).fill(82), [claude]: Array(114).fill(46) },
+    };
+    const registry = {
+      source: '', retrieved: '', registryEntries: 0, people: [], supplement: supplementDocuments([row]),
+    };
+    const docs = peopleDocuments(registry, []);
+    expect(timestamp(docs[0].data['insert_time'])).toBe(Date.parse(date));
+    expect(docs[0].data['comparisonId']).toBe('Q43');
+    const { people, scores } = extendPeople([], additionalScores([]), docs);
+    expect(people[0]).toEqual(jasmine.objectContaining({
+      id: 'Q42', name: 'Example person', slug: 'example-person', description: row.description, iconSvg: svg,
+    }));
+    expect(skillMean(scores, 'Q42', 'intelligence', [])).toBe(64);
+    expect(valueFor(scores, 'Q42', 'anthropic', 3, 'charisma')).toBe(46);
+  });
+
+  it('keeps older daily slugs and uses the live document once per shared ID', () => {
+    const docs = supplementDocuments(['Q9', 'Q8', 'Q7'].map((id, i) => ({
+      ...person(id).data, id, insert_time: '2026-12-0' + (i + 1) + 'T00:00:00Z',
+    })));
+    const registry = { source: '', retrieved: '', registryEntries: 0, people: [], supplement: [docs[1], docs[2]] };
+    const live = { id: 'Q7', data: { ...docs[2].data, name: 'Current name' } };
+    const merged = peopleDocuments(registry, [live, docs[0]]);
+    const { people } = extendPeople([], additionalScores([]), merged);
+    expect(people.map(row => row.id)).toEqual(['Q9', 'Q8', 'Q7']);
+    expect(people.map(row => row.slug)).toEqual(['example-person', 'example-person-q8', 'current-name']);
+    expect(peopleDocuments(registry, [])[1].data['name']).toBe('Example person');
   });
 
   it('isolates malformed IDs, sources, icons and partial or invalid model runs', () => {

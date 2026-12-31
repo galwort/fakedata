@@ -6,7 +6,7 @@ import { loadAdditions } from '../../shared/additions';
 import { FooterComponent } from '../../shared/footer.component';
 import { ProfileComponent } from '../../shared/profile.component';
 import { ProfileData } from '../../shared/profile-scores';
-import { findPerson, loadRegistry, Person, RubricKey } from './people-data';
+import { findPerson, loadRegistry, peopleDocuments, Person, RubricKey } from './people-data';
 import { extendPeople, loadScores, ScoreArchive, skillMean } from './people-scores';
 import { PEOPLE_DEFAULTS, PEOPLE_TRAITS } from './people-traits';
 
@@ -52,6 +52,7 @@ export class PersonPage implements OnInit {
       }
       // Resolve identity independently of the larger score files. The icon
       // request can then start as soon as the name appears.
+      const additions = loadAdditions('people');
       const [person, registry, scores] = await Promise.all([
         findPerson(id).then(found => {
           if (found) this.preview = { current: found, region: found.description ?? descriptions[found.id] };
@@ -64,10 +65,13 @@ export class PersonPage implements OnInit {
         return;
       }
       // Render the bundled archive immediately, including when Firestore is offline.
-      if (scores.people[person.id]) this.data = personProfile(person, registry.people, scores);
-      const merged = extendPeople(registry.people, scores, await loadAdditions('people'));
-      if (merged.scores !== scores || !this.data) {
-        this.data = personProfile(person, merged.people, merged.scores);
+      const local = extendPeople(registry.people, scores, peopleDocuments(registry));
+      if (local.scores.people[person.id]) this.data = personProfile(person, local.people, local.scores);
+      const daily = await additions;
+      if (daily.length || !this.data) {
+        const merged = extendPeople(registry.people, scores, peopleDocuments(registry, daily));
+        const current = merged.people.find(item => item.id === person.id) ?? person;
+        this.data = personProfile(current, merged.people, merged.scores);
       }
     } catch {
       this.error = 'Could not load this person.';
