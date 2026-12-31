@@ -65,6 +65,26 @@ describe('AppComponent', () => {
     }
   });
 
+  it('centers the footer lettering while keeping the whole row tappable for each link', () => {
+    const fixture = TestBed.createComponent(FooterComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const row = element.querySelector<HTMLElement>('.fd-page')!;
+    const labels = element.querySelectorAll('span');
+    expect(labels.length).toBe(3);
+    for (const height of [34, 48]) {
+      row.style.minHeight = height + 'px';
+      const bounds = row.getBoundingClientRect();
+      labels.forEach(label => {
+        const rect = label.getBoundingClientRect();
+        expect(rect.top - bounds.top).toBeCloseTo(bounds.bottom - rect.bottom, 1);
+      });
+      element.querySelectorAll('a').forEach(link => {
+        expect(link.getBoundingClientRect().height).toBe(bounds.height);
+      });
+    }
+  });
+
   it('links to About and Download from the footer without highlighting an archive', async () => {
     const header = TestBed.createComponent(AppComponent);
     const footer = TestBed.createComponent(FooterComponent);
