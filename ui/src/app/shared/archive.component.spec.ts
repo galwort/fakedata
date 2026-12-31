@@ -41,18 +41,22 @@ describe('Archive scrollbar', () => {
     expect(results.scrollTop).toBe(120);
   });
 
-  it('keeps the start of the scroll track aligned with the measured header as it changes size', async () => {
+  it('keeps the full scrollbar gutter under the header rule as the header changes size', async () => {
     const fixture = TestBed.createComponent(TestArchive);
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const header = host.querySelector('thead')!;
     const results = host.querySelector('.results')!;
+    const frame = host.querySelector('.table-frame')!;
     for (const height of [72, 48]) {
       header.querySelector('button')!.style.height = height + 'px';
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       const reserved = parseFloat(getComputedStyle(results).getPropertyValue('--header-height'));
       expect(reserved).toBeGreaterThanOrEqual(height);
       expect(reserved).toBeCloseTo(header.getBoundingClientRect().height, 1);
+      const rule = getComputedStyle(frame, '::after');
+      expect(parseFloat(rule.width)).toBeCloseTo(results.getBoundingClientRect().width, 1);
+      expect(parseFloat(rule.top) + parseFloat(rule.borderBottomWidth)).toBeCloseTo(reserved, 1);
     }
   });
 });

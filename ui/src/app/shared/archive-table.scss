@@ -10,7 +10,19 @@ app-archive {
   --archive-thumb: color-mix(in srgb, var(--fd-ink) 48%, var(--fd-paper));
   .table-frame {
     --header-height: calc(2.75rem + 2px);
-    display: contents;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+  }
+  // The sticky cells stop at the scrollbar gutter. Carry their rule across
+  // the full frame, including the gutter, even when columns scroll sideways.
+  .table-frame:has(thead)::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--header-height) - 2px) 0 auto;
+    border-bottom: 2px solid var(--fd-ink);
+    pointer-events: none;
   }
   .results {
     min-height: 0;
@@ -52,7 +64,6 @@ app-archive {
   .results::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: var(--fd-gray); }
   .results::-webkit-scrollbar-thumb:active { background-color: var(--fd-ink); }
   @supports not selector(::-webkit-scrollbar-track:vertical) {
-    .table-frame { display: flex; flex-direction: column; min-height: 0; position: relative; }
     .results, .track { scrollbar-width: thin; scrollbar-color: var(--archive-thumb) var(--fd-paper); }
     .track {
       position: absolute;
