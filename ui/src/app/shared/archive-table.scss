@@ -15,19 +15,21 @@ app-archive {
     min-height: 0;
     position: relative;
   }
-  // The sticky cells stop at the scrollbar gutter. Carry their rule across
-  // the full frame, including the gutter, even when columns scroll sideways.
+  // The sticky cells own the rule. Extend it only over a reserved scrollbar
+  // gutter so an iOS rubber-band gesture can't expose a second line.
   .table-frame:has(thead)::after {
     content: '';
     position: absolute;
-    inset: calc(var(--header-height) - 2px) 0 auto;
+    top: calc(var(--header-height) - 2px);
+    right: 0;
+    width: var(--gutter-width, 0px);
     border-bottom: 2px solid var(--fd-ink);
     pointer-events: none;
   }
   .results {
     min-height: 0;
     overflow: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
     scroll-padding-top: var(--header-height);
     scrollbar-gutter: stable;
   }
@@ -68,7 +70,7 @@ app-archive {
     .track {
       position: absolute;
       inset: 0 0 0 auto;
-      width: 0;
+      width: var(--gutter-width, 0px);
       background: var(--fd-paper);
       border-top: var(--header-height) solid var(--fd-paper);
       overflow: hidden auto;

@@ -80,11 +80,12 @@ export class ArchiveComponent implements AfterViewInit, OnDestroy {
   private header?: HTMLElement;
   private readonly sizes = new ResizeObserver(() => {
     const results = this.results.nativeElement;
+    const frame = results.parentElement!;
     const height = this.header?.getBoundingClientRect().height ?? 0;
-    results.parentElement!.style.setProperty('--header-height', height + 'px');
+    frame.style.setProperty('--header-height', height + 'px');
+    frame.style.setProperty('--gutter-width', (results.offsetWidth - results.clientWidth) + 'px');
     const track = this.track?.nativeElement;
     if (track) {
-      track.style.width = (results.offsetWidth - results.clientWidth) + 'px';
       track.style.bottom = (results.offsetHeight - results.clientHeight) + 'px';
       track.style.setProperty('--scroll-range', (results.scrollHeight - results.clientHeight) + 'px');
       track.scrollTop = results.scrollTop;
@@ -97,9 +98,9 @@ export class ArchiveComponent implements AfterViewInit, OnDestroy {
     this.header = header?.nativeElement;
     if (!this.header) return;
     this.sizes.observe(this.header);
+    this.sizes.observe(this.results.nativeElement);
     if (this.separateTrack) {
       this.sizes.observe(this.header.closest('table')!);
-      this.sizes.observe(this.results.nativeElement);
     }
   }
 

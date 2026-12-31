@@ -41,22 +41,33 @@ describe('Archive scrollbar', () => {
     expect(results.scrollTop).toBe(120);
   });
 
-  it('keeps the full scrollbar gutter under the header rule as the header changes size', async () => {
+  it('extends the header rule only over the scrollbar gutter as the header changes size', async () => {
     const fixture = TestBed.createComponent(TestArchive);
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const header = host.querySelector('thead')!;
-    const results = host.querySelector('.results')!;
+    const results = host.querySelector<HTMLElement>('.results')!;
     const frame = host.querySelector('.table-frame')!;
+    expect(getComputedStyle(results).overscrollBehaviorX).toBe('none');
+    expect(getComputedStyle(results).overscrollBehaviorY).toBe('none');
+    const nextLayout = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     for (const height of [72, 48]) {
       header.querySelector('button')!.style.height = height + 'px';
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      await nextLayout();
       const reserved = parseFloat(getComputedStyle(results).getPropertyValue('--header-height'));
       expect(reserved).toBeGreaterThanOrEqual(height);
       expect(reserved).toBeCloseTo(header.getBoundingClientRect().height, 1);
       const rule = getComputedStyle(frame, '::after');
-      expect(parseFloat(rule.width)).toBeCloseTo(results.getBoundingClientRect().width, 1);
+      expect(rule.right).toBe('0px');
+      expect(parseFloat(rule.width)).toBe(results.offsetWidth - results.clientWidth);
       expect(parseFloat(rule.top) + parseFloat(rule.borderBottomWidth)).toBeCloseTo(reserved, 1);
     }
+    // An overlay scrollbar reserves no space. During an edge pull the table
+    // must be the only element drawing the rule.
+    results.style.scrollbarGutter = 'auto';
+    results.style.overflow = 'hidden';
+    await nextLayout();
+    expect(getComputedStyle(frame, '::after').width).toBe('0px');
+    expect(getComputedStyle(header.querySelector('th')!).borderBottomWidth).toBe('2px');
   });
 });
