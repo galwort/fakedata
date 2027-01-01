@@ -7,6 +7,7 @@ import { IonicModule, IonicRouteStrategy } from '@ionic/angular';
 import { AppearanceComponent } from './appearance.component';
 import { AppComponent } from './app.component';
 import { AppRoutingModule } from './app-routing.module';
+import { pageFade } from './page-fade';
 import { SparkleComponent } from './shared/sparkle.component';
 import { SiteSearchComponent } from './shared/site-search.component';
 
@@ -14,7 +15,7 @@ import { SiteSearchComponent } from './shared/site-search.component';
   declarations: [AppComponent],
   imports: [
     BrowserModule,
-    IonicModule.forRoot(),
+    IonicModule.forRoot({ navAnimation: pageFade }),
     AppRoutingModule,
     SparkleComponent,
     AppearanceComponent,
